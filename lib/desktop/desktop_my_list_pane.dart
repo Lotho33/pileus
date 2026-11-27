@@ -3,14 +3,23 @@ import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
 import '../features/media/my_list.dart';
+import '../features/media/plugin_filter.dart';
 import '../shared/responsive.dart';
+import '../shared/widgets/plugin_filter.dart';
 import 'widgets/desktop_card.dart';
 
 /// "La mia lista" pane: every saved title of the profile, whatever the
-/// plugin — the home row only shows the active plugin's.
-class DesktopMyListPane extends StatelessWidget {
+/// plugin — the home row only shows the active plugin's. The calendar's
+/// plugin chips narrow it to one.
+class DesktopMyListPane extends StatefulWidget {
   const DesktopMyListPane({super.key});
 
+  @override
+  State<DesktopMyListPane> createState() => _DesktopMyListPaneState();
+}
+
+class _DesktopMyListPaneState extends State<DesktopMyListPane>
+    with MyListPluginFilter {
   @override
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
@@ -18,7 +27,54 @@ class DesktopMyListPane extends StatelessWidget {
         listenable: MyList.instance,
         builder: (context, _) {
           final list = MyList.instance;
-          final items = list.items;
+          final items = filterItems(list.items);
+          final choices = filterChoices(list.items);
+          // The calendar's unit, so the chips match it.
+          final u =
+              (MediaQuery.sizeOf(context).height / 1080).clamp(0.45, 0.75);
+          final header = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('La mia lista',
+                  style: TextStyle(
+                      color: AppTheme.textHigh,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w700)),
+              if (showsFilter(choices)) ...[
+                const SizedBox(height: 16),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  child: Row(
+                    children: pluginFilterChips(
+                      u: u,
+                      plugin: filterPlugin,
+                      choices: choices,
+                      name: pluginDir.name,
+                      onPlugin: setFilterPlugin,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
+          if (items.isEmpty && filterPlugin.isNotEmpty) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(bp.gutter, 28, bp.gutter, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  header,
+                  Expanded(
+                    child: Center(
+                      child: Text(emptyFilterText,
+                          style: const TextStyle(color: AppTheme.textMid)),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
           if (items.isEmpty) {
             return Center(
               child: Text(
@@ -35,13 +91,7 @@ class DesktopMyListPane extends StatelessWidget {
             slivers: [
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(bp.gutter, 28, bp.gutter, 16),
-                sliver: const SliverToBoxAdapter(
-                  child: Text('La mia lista',
-                      style: TextStyle(
-                          color: AppTheme.textHigh,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700)),
-                ),
+                sliver: SliverToBoxAdapter(child: header),
               ),
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(bp.gutter, 0, bp.gutter, 24),

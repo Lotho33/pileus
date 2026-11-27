@@ -6,13 +6,16 @@ import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/media_catalog_card.dart';
 import '../../../shared/widgets/open_catalog_item.dart';
+import '../../../shared/widgets/plugin_filter.dart';
 import '../../../shared/widgets/tv_back_button.dart';
 import '../../../shared/widgets/tv_focusable.dart';
 import '../my_list.dart';
+import '../plugin_filter.dart';
 
 /// "La mia lista" on the TV: every saved title of the profile, whatever the
 /// plugin — the home row only shows the active plugin's. Reached from the
-/// single entry above Impostazioni in the side menu.
+/// single entry above Impostazioni in the side menu. A row of plugin chips
+/// (the calendar's) narrows it to one plugin.
 class MyListScreen extends StatefulWidget {
   const MyListScreen({super.key});
 
@@ -20,24 +23,36 @@ class MyListScreen extends StatefulWidget {
   State<MyListScreen> createState() => _MyListScreenState();
 }
 
-class _MyListScreenState extends State<MyListScreen> {
+class _MyListScreenState extends State<MyListScreen> with MyListPluginFilter {
   static const _columns = 7;
 
   final _backFn = FocusNode();
+  final _chipsFn = FocusNode();
+  final _firstCardFn = FocusNode();
 
   @override
   void dispose() {
     _backFn.dispose();
+    _chipsFn.dispose();
+    _firstCardFn.dispose();
     super.dispose();
   }
 
-  // With nothing in the grid Back is the only stop: on opening, and when the
-  // last title was removed from its details page. autofocus alone loses to
-  // the menu entry still holding focus while the route comes in.
-  void _focusBackIfEmpty(bool empty) {
+  // With nothing in the grid the header is the only stop (the chips, else
+  // Back): on opening, and when the last title was removed from its
+  // details page. autofocus alone loses to the menu entry still holding
+  // focus while the route comes in. Not while a chip has it (a plugin
+  // with nothing saved is a fine place to be).
+  void _focusHeaderIfEmpty(bool empty, FocusNode node) {
     if (!empty || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_backFn.hasPrimaryFocus) _backFn.requestFocus();
+      if (!mounted) return;
+      final f = FocusManager.instance.primaryFocus;
+      if (f == _backFn || f == node) return;
+      final onChip =
+          f?.context?.findAncestorWidgetOfExactType<FilterChipButton>() != null;
+      if (node == _chipsFn && onChip) return;
+      node.requestFocus();
     });
   }
 
@@ -56,8 +71,15 @@ class _MyListScreenState extends State<MyListScreen> {
         body: ListenableBuilder(
           listenable: MyList.instance,
           builder: (context, _) {
-            final items = MyList.instance.items;
-            _focusBackIfEmpty(items.isEmpty);
+            final all = MyList.instance.items;
+            final items = filterItems(all);
+            final choices = filterChoices(all);
+            final chips = showsFilter(choices);
+            // Above the grid: the chips when there are, else Back.
+            final above = chips ? _chipsFn : _backFn;
+            _focusHeaderIfEmpty(items.isEmpty, above);
+            // The calendar's unit, so the chips match it.
+            final u = (size.height / 1080).clamp(0.45, 0.75);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -68,8 +90,13 @@ class _MyListScreenState extends State<MyListScreen> {
                     children: [
                       TvBackButton(
                         focusNode: _backFn,
-                        autofocus: items.isEmpty,
+                        autofocus: items.isEmpty && !chips,
                         onTap: () => context.pop(),
+                        onFocusDown: chips
+                            ? _chipsFn.requestFocus
+                            : (items.isEmpty
+                                ? null
+                                : _firstCardFn.requestFocus),
                       ),
                       SizedBox(width: AppScale.space(context, 16)),
                       Text('La mia lista',
@@ -80,11 +107,33 @@ class _MyListScreenState extends State<MyListScreen> {
                     ],
                   ),
                 ),
+                if (chips)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                        hPad, AppScale.space(context, 20), hPad, 0),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
+                      child: Row(
+                        children: pluginFilterChips(
+                          u: u,
+                          plugin: filterPlugin,
+                          choices: choices,
+                          name: pluginDir.name,
+                          onPlugin: setFilterPlugin,
+                          selectedFocusNode: _chipsFn,
+                          onUp: _backFn.requestFocus,
+                          onDown:
+                              items.isEmpty ? null : _firstCardFn.requestFocus,
+                        ),
+                      ),
+                    ),
+                  ),
                 Expanded(
                   child: items.isEmpty
                       ? Center(
                           child: Text(
-                            'Non hai ancora salvato nessun titolo.',
+                            emptyFilterText,
                             style: TextStyle(
                                 color: AppTheme.textMid,
                                 fontSize: AppScale.label(context)),
@@ -114,10 +163,11 @@ class _MyListScreenState extends State<MyListScreen> {
                                 badge: it.badge,
                                 width: cardW,
                                 height: cardH,
+                                focusNode: i == 0 ? _firstCardFn : null,
                                 autofocus: i == 0,
                                 centerTitle: true,
                                 onNavigateUp:
-                                    i < _columns ? _backFn.requestFocus : null,
+                                    i < _columns ? above.requestFocus : null,
                                 onTap: () => openCatalogItem(context,
                                     it.pluginId, MyList.toCatalogItem(it)),
                               );

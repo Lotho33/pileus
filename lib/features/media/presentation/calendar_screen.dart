@@ -10,17 +10,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/auth_interceptor.dart';
 import '../../../core/grpc/clients/media_client.dart'
-    show CalendarEntry, CalendarResponse, CatalogItem, PluginInfo;
+    show CalendarEntry, CalendarResponse, CatalogItem;
 import '../../../core/grpc/grpc_errors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/image_sizing.dart';
 import '../../../shared/widgets/language_badge.dart';
 import '../../../shared/widgets/open_catalog_item.dart';
+import '../../../shared/widgets/plugin_filter.dart';
 import '../../../shared/widgets/tv_back_button.dart';
 import '../../../shared/widgets/tv_focusable.dart';
 import '../calendar.dart';
 import '../data/media_repository.dart';
-import 'widgets/plugin_nav.dart' show pluginLabel;
+import '../plugin_filter.dart';
 
 /// "Calendario": what comes out in the next [kCalendarDays] days, every
 /// plugin together (like La mia lista), grouped by day. Filters: "Solo le
@@ -52,7 +53,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
   bool _loading = false;
   bool _followedOnly = false;
   String _plugin = ''; // '' = every plugin
-  Map<String, String> _pluginNames = const {};
+  PluginDirectory _dir = PluginDirectory.empty;
+  // Every plugin the calendar has had something from on this screen, both
+  // filters: "Solo le mie" keeps the plugin choice of "Tutti" (a long
+  // watchlist needs it as much).
+  final Set<String> _seen = {};
 
   // The filters are remembered per profile (CalendarFilters).
   String get _profileId => getIt<AuthInterceptor>().profileId ?? '';
@@ -77,13 +82,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
       _plugin = f.plugin;
     } catch (_) {}
     _load();
-    _repo.listPlugins().then((ps) {
-      if (mounted) {
-        setState(() => _pluginNames = {
-              for (final PluginInfo p in ps) p.pluginId: pluginLabel(p)
-            });
-      }
-    }).catchError((_) {});
+    PluginDirectory.load(_repo).then((d) {
+      if (!mounted) return;
+      setState(() {
+        _dir = d;
+        // Hidden from the side menu since it was chosen: back to "Tutti".
+        if (!d.shows(_plugin)) _plugin = '';
+      });
+    });
   }
 
   @override
@@ -105,7 +111,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
       setState(() {
         _data = r;
         _loading = false;
+        _seen.addAll(r.entries.map((e) => e.pluginId));
       });
+      // Opened on "Solo le mie": which plugins the whole calendar has, for
+      // the choice (the server keeps it cached; quiet on failure).
+      if (_followedOnly && !_everyPluginAsked) {
+        _everyPluginAsked = true;
+        _repo.getCalendar(days: kCalendarDays).then((all) {
+          if (mounted) {
+            setState(() => _seen.addAll(all.entries.map((e) => e.pluginId)));
+          }
+        }).catchError((_) {});
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -115,13 +132,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
+  bool _everyPluginAsked = false;
+
   void _toggleMine() {
     _followedOnly = !_followedOnly;
     _saveFilters();
     _load();
   }
 
-  String _name(String pluginId) => _pluginNames[pluginId] ?? pluginId;
+  String _name(String pluginId) => _dir.name(pluginId);
 
   void _open(CalendarEntry e) {
     final target = calendarOpenTarget(e);
@@ -156,21 +175,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final u = (size.height / 1080).clamp(0.45, 0.75);
     final hPad = (size.width * 0.04).clamp(16.0, 72.0);
 
+    // A plugin hidden from the side menu is hidden here too.
     final entries = [
       for (final e in _data?.entries ?? const <CalendarEntry>[])
-        if (_plugin.isEmpty || e.pluginId == _plugin) e
+        if (_dir.shows(e.pluginId) &&
+            (_plugin.isEmpty || e.pluginId == _plugin))
+          e
     ];
-    final plugins = {
-      for (final e in _data?.entries ?? const <CalendarEntry>[]) e.pluginId
-    }.toList();
     // A phone: a "Solo seguite" switch and a plugin menu instead of the
     // row of chips (made for the D-pad, and too wide for a phone).
     final compact = size.width < 600;
-    // The remembered plugin stays a choice even when nothing of it came back.
-    final choices = [
-      ...plugins,
-      if (_plugin.isNotEmpty && !plugins.contains(_plugin)) _plugin,
-    ];
+    // In the side menu's order; the remembered plugin stays a choice even
+    // when nothing of it came back.
+    final choices = _dir.choices(_seen, remembered: _plugin);
     final days = groupCalendar(entries);
     final failed = _data?.failedPlugins ?? const <String>[];
 
@@ -208,7 +225,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               scrollDirection: Axis.horizontal,
               clipBehavior: Clip.none,
               child: Row(children: [
-                _Chip(
+                FilterChipButton(
                   u: u,
                   focusNode: _mineFn,
                   label: 'Solo le mie',
@@ -221,23 +238,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
                 if (choices.length > 1 || _plugin.isNotEmpty) ...[
                   SizedBox(width: 20 * u),
-                  _Chip(
+                  ...pluginFilterChips(
                     u: u,
-                    label: 'Tutti',
-                    selected: _plugin.isEmpty,
-                    onTap: () => _setPlugin(''),
+                    plugin: _plugin,
+                    choices: choices,
+                    name: _name,
+                    onPlugin: _setPlugin,
                     onDown: () => _firstRowFn.requestFocus(),
                   ),
-                  for (final p in choices) ...[
-                    SizedBox(width: 10 * u),
-                    _Chip(
-                      u: u,
-                      label: _name(p),
-                      selected: _plugin == p,
-                      onTap: () => _setPlugin(p),
-                      onDown: () => _firstRowFn.requestFocus(),
-                    ),
-                  ],
                 ],
               ]),
             ),
@@ -285,7 +293,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               _Row(
                 u: u,
                 entry: e,
-                pluginName: _plugin.isEmpty && plugins.length > 1
+                pluginName: _plugin.isEmpty && choices.length > 1
                     ? _name(e.pluginId)
                     : '',
                 focusNode: () {
@@ -345,44 +353,6 @@ class _PhoneFilters extends StatelessWidget {
     required this.onPlugin,
   });
 
-  // The plugins as a bottom sheet, like the app's other phone choices.
-  void _pick(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppTheme.surface,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        Widget option(String id, String label) => ListTile(
-              title: Text(label,
-                  style: TextStyle(
-                      color:
-                          id == plugin ? AppTheme.textHigh : AppTheme.textMid,
-                      fontWeight:
-                          id == plugin ? FontWeight.w700 : FontWeight.w400)),
-              trailing: id == plugin
-                  ? const Icon(Icons.check_rounded, color: AppTheme.primary)
-                  : null,
-              onTap: () {
-                Navigator.of(ctx).pop();
-                onPlugin(id);
-              },
-            );
-        return SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              option('', 'Tutti i plugin'),
-              for (final p in plugins) option(p, name(p)),
-            ]),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     // The menu takes what it needs (up to all the room left), the switch
@@ -390,33 +360,8 @@ class _PhoneFilters extends StatelessWidget {
     return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
       if (plugins.length > 1 || plugin.isNotEmpty)
         Flexible(
-          child: Material(
-            color: AppTheme.surface2,
-            shape:
-                const StadiumBorder(side: BorderSide(color: AppTheme.border)),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => _pick(context),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Flexible(
-                    child: Text(
-                        plugin.isEmpty ? 'Tutti i plugin' : name(plugin),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: AppTheme.textHigh,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600)),
-                  ),
-                  const SizedBox(width: 2),
-                  const Icon(Icons.expand_more_rounded,
-                      size: 20, color: AppTheme.textMid),
-                ]),
-              ),
-            ),
-          ),
+          child: PluginFilterPill(
+              plugin: plugin, plugins: plugins, name: name, onPlugin: onPlugin),
         ),
       if (plugins.length <= 1 && plugin.isEmpty) const Spacer(),
       const SizedBox(width: 12),
@@ -440,62 +385,6 @@ class _PhoneFilters extends StatelessWidget {
       ]),
     ]);
   }
-}
-
-class _Chip extends StatelessWidget {
-  final double u;
-  final String label;
-  final IconData? icon;
-  final bool selected;
-  final VoidCallback onTap;
-  final VoidCallback? onDown;
-  final FocusNode? focusNode;
-  final bool autofocus;
-  const _Chip({
-    required this.u,
-    required this.onTap,
-    this.label = '',
-    this.icon,
-    this.selected = false,
-    this.onDown,
-    this.focusNode,
-    this.autofocus = false,
-  });
-
-  @override
-  Widget build(BuildContext context) => TvFocusable(
-        focusNode: focusNode,
-        autofocus: autofocus,
-        onActivate: onTap,
-        onDown: onDown,
-        builder: (context, focused) => Container(
-          padding: EdgeInsets.symmetric(
-              horizontal: (label.isEmpty ? 12 : 22) * u, vertical: 12 * u),
-          decoration: BoxDecoration(
-            color: selected
-                ? AppTheme.primary.withValues(alpha: 0.25)
-                : Colors.white.withValues(alpha: focused ? 0.14 : 0.06),
-            borderRadius: BorderRadius.circular(40 * u),
-            border: Border.all(
-              color: focused
-                  ? AppTheme.primary
-                  : (selected ? AppTheme.primary : Colors.transparent),
-              width: 2,
-            ),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null)
-              Icon(icon, size: 26 * u, color: AppTheme.textHigh),
-            if (icon != null && label.isNotEmpty) SizedBox(width: 10 * u),
-            if (label.isNotEmpty)
-              Text(label,
-                  style: TextStyle(
-                      color: AppTheme.textHigh,
-                      fontSize: 22 * u,
-                      fontWeight: FontWeight.w600)),
-          ]),
-        ),
-      );
 }
 
 class _Row extends StatelessWidget {
@@ -704,7 +593,8 @@ class _Message extends StatelessWidget {
               style: TextStyle(color: AppTheme.textMid, fontSize: 24 * u)),
           if (action != null) ...[
             SizedBox(height: 18 * u),
-            _Chip(u: u, label: action!, autofocus: true, onTap: onAction!),
+            FilterChipButton(
+                u: u, label: action!, autofocus: true, onTap: onAction!),
           ],
         ]),
       );
