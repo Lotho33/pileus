@@ -19,6 +19,9 @@ class UpdateInfo {
   final bool isPrerelease;
   final DateTime? publishedAt;
 
+  /// The release's files: name → download URL.
+  final Map<String, String> assets;
+
   const UpdateInfo({
     required this.currentVersion,
     required this.latestVersion,
@@ -27,7 +30,16 @@ class UpdateInfo {
     required this.releaseUrl,
     required this.isPrerelease,
     this.publishedAt,
+    this.assets = const {},
   });
+
+  /// The download URL of the first file whose name ends with [suffix].
+  String? assetEndingWith(String suffix) {
+    for (final e in assets.entries) {
+      if (e.key.endsWith(suffix)) return e.value;
+    }
+    return null;
+  }
 
   bool get updateAvailable =>
       compareVersions(latestVersion, currentVersion) > 0;
@@ -118,6 +130,13 @@ class UpdateService {
             : UpdateConfig.releasesPageUrl,
         isPrerelease: picked['prerelease'] == true,
         publishedAt: DateTime.tryParse(picked['published_at'] as String? ?? ''),
+        assets: {
+          for (final a in (picked['assets'] as List? ?? const []))
+            if (a is Map<String, dynamic> &&
+                a['name'] is String &&
+                a['browser_download_url'] is String)
+              a['name'] as String: a['browser_download_url'] as String,
+        },
       );
     } catch (_) {
       return null;

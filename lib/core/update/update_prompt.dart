@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../di/injection.dart';
 import '../theme/app_scale.dart';
@@ -14,7 +16,14 @@ import 'update_service.dart';
 /// Non-blocking and best-effort: any failure — feature disabled, offline,
 /// rate-limited — is a silent no-op. Safe to call unconditionally from a
 /// screen's post-frame callback.
-Future<void> maybePromptForUpdate(BuildContext context) async {
+///
+/// [download]: a "Scarica" button — on Windows the new installer itself
+/// (the browser downloads it; run, it updates in place), elsewhere the
+/// release page. Off on a TV: no browser to send it to.
+Future<void> maybePromptForUpdate(BuildContext context,
+    {bool download = false}) async {
+  // The web app is served by mycelium: it updates with the server.
+  if (kIsWeb) return;
   final UpdateService service;
   try {
     service = getIt<UpdateService>();
@@ -43,7 +52,7 @@ Future<void> maybePromptForUpdate(BuildContext context) async {
             Expanded(child: Text('Aggiornamento disponibile')),
           ],
         ),
-        content: _UpdateBody(info: info),
+        content: _UpdateBody(info: info, download: download),
         actions: [
           DialogActionButton(
             label: 'Ignora questa versione',
@@ -54,19 +63,60 @@ Future<void> maybePromptForUpdate(BuildContext context) async {
           ),
           DialogActionButton(
             label: 'Più tardi',
-            primary: true,
-            autofocus: true,
+            primary: !download,
+            autofocus: !download,
             onPressed: () => Navigator.of(dialogCtx).pop(),
           ),
+          if (download)
+            DialogActionButton(
+              label: 'Scarica',
+              primary: true,
+              autofocus: true,
+              onPressed: () {
+                Navigator.of(dialogCtx).pop();
+                launchUrl(Uri.parse(updateDownloadUrl(info)),
+                        mode: LaunchMode.externalApplication)
+                    .catchError((_) => false);
+              },
+            ),
         ],
       ),
     ),
   );
 }
 
+/// Where "Scarica" goes: on Windows the installer of the new version, else
+/// (or without one) the release page.
+String updateDownloadUrl(UpdateInfo info, {TargetPlatform? platform}) {
+  if ((platform ?? defaultTargetPlatform) == TargetPlatform.windows) {
+    final setup = info.assetEndingWith('-windows-x64-setup.exe');
+    if (setup != null) return setup;
+  }
+  return info.releaseUrl;
+}
+
+/// How this install gets the new version.
+String _howToUpdate(bool download) {
+  switch (defaultTargetPlatform) {
+    case TargetPlatform.windows:
+      return 'Scarica il nuovo installer e aprilo: aggiorna Pileus '
+          'mantenendo profili e impostazioni.';
+    case TargetPlatform.linux:
+      return 'Con il Flatpak: «flatpak update» (o il tuo gestore software). '
+          'Altrimenti scarica il nuovo archivio dalla pagina della versione.';
+    default:
+      return download
+          ? 'Aggiorna da Obtainium, oppure scarica il nuovo APK dalla '
+              'pagina della versione.'
+          : 'Aggiorna dal gestore che usi per il sideload (es. Obtainium su '
+              'Android).';
+  }
+}
+
 class _UpdateBody extends StatelessWidget {
   final UpdateInfo info;
-  const _UpdateBody({required this.info});
+  final bool download;
+  const _UpdateBody({required this.info, required this.download});
 
   @override
   Widget build(BuildContext context) {
@@ -120,8 +170,7 @@ class _UpdateBody extends StatelessWidget {
           ],
           const SizedBox(height: 14),
           Text(
-            'Aggiorna dal gestore che usi per il sideload (es. Obtainium su '
-            'Android) o dal gestore pacchetti su Linux.',
+            _howToUpdate(download),
             style: TextStyle(
                 color: AppTheme.textLow, fontSize: AppScale.caption(context)),
           ),

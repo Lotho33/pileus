@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../core/di/injection.dart';
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../core/theme/app_theme.dart';
+import '../core/update/update_prompt.dart';
 import '../core/utils/metrics.dart';
 import '../shared/widgets/offline_banner.dart';
 import '../features/auth/bloc/auth_bloc.dart';
@@ -84,6 +85,10 @@ class _DesktopShellState extends State<DesktopShell> {
     if (cw.state is ContinueWatchingInitial) {
       cw.add(const LoadContinueWatchingEvent());
     }
+    // "A newer release is out", as on the TV home, with its download.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybePromptForUpdate(context, download: true);
+    });
   }
 
   @override

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/update/update_prompt.dart';
 import '../core/utils/metrics.dart';
 import '../features/media/presentation/calendar_screen.dart';
 import 'mobile_live_sheet.dart';
@@ -36,6 +37,11 @@ class _MobileShellState extends State<MobileShell> {
     super.initState();
     // Startup clock (Metrics.startup) ends on the home's first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) => Metrics.homeShown());
+    // "A newer release is out" (sideloaded APKs only: off in store builds),
+    // as on the TV home, with the release page to download from.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybePromptForUpdate(context, download: true);
+    });
   }
 
   void _onBack(bool didPop, Object? _) {
