@@ -60,6 +60,21 @@ jobs:
             --dart-define=PILEUS_GITHUB_REPO="${{ github.repository }}" `
             --dart-define=PILEUS_MYCELIUM_HOST="${{ vars.PILEUS_MYCELIUM_HOST }}"
 
+      # What a Windows without Visual Studio needs next to the exe: the VC++
+      # runtime (windows/CMakeLists.txt installs it), and no DLL built
+      # against the debug runtime (only a developer machine has that).
+      - name: Check bundled runtime
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $rel = "build/windows/x64/runner/Release"
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            if (-not (Test-Path "$rel/$dll")) { throw "missing $dll in $rel" }
+          }
+          Get-ChildItem "$rel/*.dll" | ForEach-Object {
+            $text = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($_.FullName))
+            if ($text -match 'VCRUNTIME140D\.dll|ucrtbased\.dll') { throw "$($_.Name) needs the debug VC++ runtime" }
+          }
+
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
 

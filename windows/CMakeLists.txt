@@ -81,9 +81,30 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
+# media_kit's ANGLE archive ships a debug zlib.dll (needs ucrtbased.dll and
+# VCRUNTIME140D.dll, only present where Visual Studio is installed). Nothing
+# imports it — ANGLE has zlib built in — so it isn't shipped: a broken DLL in
+# the folder is what antivirus and "missing component" reports trip on.
+list(FILTER PLUGIN_BUNDLED_LIBRARIES EXCLUDE REGEX "/zlib\\.dll$")
+
 if(PLUGIN_BUNDLED_LIBRARIES)
   install(FILES "${PLUGIN_BUNDLED_LIBRARIES}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    COMPONENT Runtime)
+endif()
+
+# The Visual C++ runtime (MSVCP140, VCRUNTIME140, VCRUNTIME140_1) next to the
+# exe: the app and every plugin DLL import it, and a Windows without the
+# "Visual C++ Redistributable" installed refuses to start the app ("MSVCP140.dll
+# not found"). App-local copies are what Microsoft allows for this. The UCRT
+# is part of Windows 10 and later.
+set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP TRUE)
+set(CMAKE_INSTALL_UCRT_LIBRARIES FALSE)
+include(InstallRequiredSystemLibraries)
+if(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS)
+  install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS}
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    CONFIGURATIONS Profile;Release
     COMPONENT Runtime)
 endif()
 
