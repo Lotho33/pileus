@@ -12,7 +12,7 @@ import '../../features/player/episode_poster.dart';
 import '../../features/player/resolve_and_play.dart';
 import '../../shared/responsive.dart';
 import '../../shared/widgets/open_catalog_item.dart';
-import 'meta_line.dart';
+import '../../shared/widgets/meta_line.dart';
 import 'bleed_backdrop.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;

@@ -19,7 +19,7 @@ import '../../shared/widgets/open_catalog_item.dart';
 import '../../shared/sdui/sport_theme.dart'
     show isLiveNow, liveStartAt, liveWhenLabel, livePlotWithoutStatus;
 import '../../shared/utils/tap_guard.dart';
-import 'meta_line.dart';
+import '../../shared/widgets/meta_line.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
 

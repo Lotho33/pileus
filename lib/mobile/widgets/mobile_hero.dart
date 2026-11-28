@@ -9,6 +9,7 @@ import '../../core/utils/image_sizing.dart';
 import '../../core/widgets/smart_logo.dart';
 import '../../features/media/data/media_repository.dart';
 import '../../shared/widgets/open_catalog_item.dart';
+import '../../shared/widgets/meta_line.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
 
@@ -229,11 +230,10 @@ class _MobileHeroState extends State<MobileHero>
                 ),
                 if (meta.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Text(
+                  MetaLine(
                     meta,
                     maxLines: 2,
                     textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: AppTheme.textMid,
                       fontSize: 13,

@@ -500,7 +500,7 @@ class _MediaDetailsPopupState extends State<_MediaDetailsPopup> {
                           if (rating > 0)
                             _PopupMetaChip(
                                 Icons.star_rounded, rating.toStringAsFixed(1),
-                                color: const Color(0xFFFFB300)),
+                                iconColor: const Color(0xFFFFD700)),
                           if (contentRating.isNotEmpty)
                             _PopupMetaChip(
                                 Icons.shield_outlined, contentRating),
@@ -754,10 +754,11 @@ class _TvKey extends StatelessWidget {
 class _PopupMetaChip extends StatelessWidget {
   final IconData icon;
   final String label;
-  final Color color;
+  // Only the icon: a rating's star is yellow, its number like the rest.
+  final Color? iconColor;
+  static const color = Color(0xFF9E9EA8);
 
-  const _PopupMetaChip(this.icon, this.label,
-      {this.color = const Color(0xFF9E9EA8)});
+  const _PopupMetaChip(this.icon, this.label, {this.iconColor});
 
   @override
   Widget build(BuildContext context) {
@@ -766,7 +767,7 @@ class _PopupMetaChip extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: fs * 1.08, color: color),
+        Icon(icon, size: fs * 1.08, color: iconColor ?? color),
         SizedBox(width: fs * 0.31),
         Text(label,
             style: TextStyle(

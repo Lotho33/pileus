@@ -36,6 +36,7 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 import '../shared/utils/tap_guard.dart';
 import '../shared/widgets/my_list_button.dart';
 import '../shared/widgets/trailer_button.dart';
+import '../shared/widgets/meta_line.dart';
 
 class MobileDetailsScreen extends StatelessWidget {
   final String pluginId;
@@ -214,14 +215,13 @@ class _Body extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Text(
+        MetaLine(
           [
             if (item.rating > 0) '★ ${item.rating.toStringAsFixed(1)}',
             if (item.year > 0) '${item.year}',
             if (_isSeries && seasons.isNotEmpty) '${seasons.length} stagioni',
           ].join('  ·  '),
           maxLines: 2,
-          overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: AppTheme.textMid, fontSize: 13),
         ),
       ],

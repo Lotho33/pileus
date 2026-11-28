@@ -32,7 +32,7 @@ import '../shared/widgets/language_badge.dart';
 import '../shared/widgets/language_chips.dart';
 import '../shared/responsive.dart';
 import '../shared/widgets/error_retry_view.dart';
-import 'widgets/meta_line.dart';
+import '../shared/widgets/meta_line.dart';
 import 'widgets/bleed_backdrop.dart';
 import '../shared/widgets/my_list_button.dart';
 import '../shared/widgets/trailer_button.dart';

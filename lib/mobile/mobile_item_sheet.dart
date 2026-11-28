@@ -18,6 +18,7 @@ import '../features/player/resume_lookup.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
 import '../shared/utils/tap_guard.dart';
+import '../shared/widgets/meta_line.dart';
 
 /// Long-press context sheet for a catalog item (home cards, search results):
 /// poster + quick metadata + Info / Riproduci. The mobile equivalent of the
@@ -259,9 +260,8 @@ class _ItemSheetState extends State<_ItemSheet> {
                               fontWeight: FontWeight.w700)),
                       if (meta.isNotEmpty) ...[
                         const SizedBox(height: 4),
-                        Text(meta,
+                        MetaLine(meta,
                             maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                                 color: AppTheme.textMid, fontSize: 12)),
                       ],
