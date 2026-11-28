@@ -16,6 +16,8 @@ import '../../features/player/episode_poster.dart';
 import '../../features/player/resolve_and_play.dart';
 import '../../features/player/source_tree_list.dart';
 import '../../shared/widgets/open_catalog_item.dart';
+import '../../shared/sdui/sport_theme.dart'
+    show isLiveNow, liveStartAt, liveWhenLabel, livePlotWithoutStatus;
 import '../../shared/utils/tap_guard.dart';
 import 'meta_line.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
@@ -375,7 +377,14 @@ class _LivePanelState extends State<_LivePanel> {
     final ex = it.extra;
     final competition = ex['competition'] ?? '';
     final sportCat = (ex['sport_cat'] ?? '').replaceAll('-', ' ');
-    final plot = ex['plot'] ?? '';
+    // On air, or when it starts — as on the phone's sheet and the TV popup
+    // (an event not started yet is not "IN DIRETTA").
+    final onAir = isLiveNow(ex);
+    final startAt = onAir ? null : liveStartAt(ex);
+    final startTime = startAt == null ? null : liveWhenLabel(startAt);
+    // Without what the line above already says ("IN DIRETTA", "Inizio: …").
+    final plot =
+        livePlotWithoutStatus(ex['plot'] ?? '', startShown: startTime != null);
 
     return Padding(
       padding: const EdgeInsets.all(20),
@@ -383,19 +392,33 @@ class _LivePanelState extends State<_LivePanel> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              _LiveDot(),
-              SizedBox(width: 6),
-              Text('IN DIRETTA',
-                  style: TextStyle(
-                      color: Color(0xFFFF3B3B),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2)),
-            ],
-          ),
-          const SizedBox(height: 6),
+          if (onAir)
+            const Row(
+              children: [
+                _LiveDot(),
+                SizedBox(width: 6),
+                Text('IN DIRETTA',
+                    style: TextStyle(
+                        color: Color(0xFFFF3B3B),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2)),
+              ],
+            )
+          else if (startTime != null)
+            Row(
+              children: [
+                const Icon(Icons.schedule_rounded,
+                    size: 13, color: AppTheme.textMid),
+                const SizedBox(width: 4),
+                Text(startTime,
+                    style: const TextStyle(
+                        color: AppTheme.textMid,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600)),
+              ],
+            ),
+          if (onAir || startTime != null) const SizedBox(height: 6),
           Text(it.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -407,7 +430,12 @@ class _LivePanelState extends State<_LivePanel> {
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
-                [competition, sportCat].where((s) => s.isNotEmpty).join(' · '),
+                [
+                  competition,
+                  sportCat.isEmpty
+                      ? sportCat
+                      : sportCat[0].toUpperCase() + sportCat.substring(1),
+                ].where((s) => s.isNotEmpty).join(' · '),
                 style: const TextStyle(color: AppTheme.textMid, fontSize: 12),
               ),
             ),

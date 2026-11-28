@@ -11,6 +11,7 @@ import '../../shared/widgets/open_catalog_item.dart';
 import '../../features/media/catalog_ranking.dart';
 import '../../shared/widgets/card_badge.dart';
 import '../../shared/widgets/language_badge.dart';
+import '../../shared/widgets/live_card_pills.dart';
 import 'desktop_dialogs.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
@@ -154,6 +155,10 @@ class _DesktopCardState extends State<DesktopCard> {
                             )
                           else
                             _Fallback(title: widget.item.title),
+                          // On air / when it starts, as on the phone and TV.
+                          if (liveCardPill(widget.item, fontSize: 11)
+                              case final pill?)
+                            Positioned(top: 6, left: 6, child: pill),
                           Positioned(
                             top: 6,
                             right: 6,

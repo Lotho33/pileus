@@ -5,12 +5,11 @@ import 'package:flutter/material.dart';
 import '../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/image_sizing.dart';
-import '../../shared/sdui/sport_theme.dart'
-    show isLiveNow, liveStartAt, liveWhenShort;
 import '../../shared/widgets/open_catalog_item.dart';
 import '../../features/media/catalog_ranking.dart';
 import '../../shared/widgets/card_badge.dart';
 import '../../shared/widgets/language_badge.dart';
+import '../../shared/widgets/live_card_pills.dart';
 import '../mobile_item_sheet.dart';
 import '../mobile_live_sheet.dart';
 import 'press_scale.dart';
@@ -77,14 +76,8 @@ class MobilePosterCard extends StatelessWidget {
                                 _Fallback(live: isLive),
                           )
                         : _Fallback(live: isLive),
-                    if (isLive && isLiveNow(item.extra))
-                      const Positioned(top: 6, left: 6, child: _LivePill())
-                    else if (isLive && liveStartAt(item.extra) != null)
-                      Positioned(
-                          top: 6,
-                          left: 6,
-                          child: _StartPill(
-                              label: liveWhenShort(liveStartAt(item.extra)!))),
+                    if (liveCardPill(item) case final pill?)
+                      Positioned(top: 6, left: 6, child: pill),
                     Positioned(
                       top: 6,
                       right: 6,
@@ -133,51 +126,6 @@ class _Fallback extends StatelessWidget {
           color: AppTheme.textLow,
         ),
       ),
-    );
-  }
-}
-
-// Not on air yet: when it starts ("Oggi 20:45"), like the TV live card.
-class _StartPill extends StatelessWidget {
-  final String label;
-  const _StartPill({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(label,
-          style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.3)),
-    );
-  }
-}
-
-// Same cue as the TV live card.
-class _LivePill extends StatelessWidget {
-  const _LivePill();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFF3B3B).withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: const Text('• LIVE',
-          style: TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.8)),
     );
   }
 }
