@@ -96,7 +96,9 @@ class _MobilePreferencesScreenState extends State<MobilePreferencesScreen> {
               'meno interruzioni, al costo di un po\' di memoria (per le '
               'dirette anche più ritardo).'),
           // ExoPlayer-only (patched better_player_plus): no effect on iOS.
-          if (Platform.isAndroid)
+          // kIsWeb first: dart:io's Platform throws on the web, which turned
+          // this whole page grey in the PWA.
+          if (!kIsWeb && Platform.isAndroid)
             ListTile(
               title: const Text('Qualità video massima',
                   style: TextStyle(color: AppTheme.textHigh)),
