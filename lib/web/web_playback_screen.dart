@@ -285,6 +285,12 @@ class _ViewState extends State<_View> {
   // frame", the one thing web never had — this platform has no PlayerEngine
   // to reveal a poster/black behind, just the bare <video> element).
   bool _videoStarted = false;
+
+  // iOS (iPhone and iPad): the video's own native player is the only real
+  // fullscreen — see _PhoneLandscape. True once it has been shown for this
+  // player, which hides the big "Schermo intero" button (the top bar keeps
+  // a small one).
+  bool _nativeFullscreenSeen = false;
   // Backstop for _videoStarted's own resume-confirmation gate — re-armed on
   // every _attachSource, cancelled the moment _videoStarted flips on its
   // own.
@@ -592,6 +598,26 @@ class _ViewState extends State<_View> {
       'playing',
       ((web.Event _) => _buffering = false).toJS,
     );
+    if (_PhoneLandscape.isIOS) {
+      _video.addEventListener(
+        'webkitbeginfullscreen',
+        ((web.Event _) {
+          if (mounted && !_nativeFullscreenSeen) {
+            setState(() => _nativeFullscreenSeen = true);
+          }
+        }).toJS,
+      );
+      // Without a tap the request is normally refused (it needs user
+      // activation): then the big button below does it. Worth trying once
+      // the metadata is in — it's also what the request needs.
+      _video.addEventListener(
+        'loadedmetadata',
+        ((web.Event _) {
+          if (!_nativeFullscreenSeen) _enterNativeFullscreen();
+        }).toJS,
+        web.AddEventListenerOptions(once: true),
+      );
+    }
     _video.addEventListener(
       'canplay',
       ((web.Event _) => _buffering = false).toJS,
@@ -642,6 +668,27 @@ class _ViewState extends State<_View> {
   void _onLifecycle() {
     if (!mounted) return;
     _heartbeat.setBackgrounded(AppLifecycleReactor.instance.isBackgrounded);
+  }
+
+  /// iOS's own video player, fullscreen and in landscape by itself. Called
+  /// from a tap (Flutter runs onPressed inside the pointer event, so the
+  /// request still has the user activation WebKit wants) or, as an attempt,
+  /// when the metadata arrives. Starts playback too: an unmuted autoplay is
+  /// refused on iOS, and the same tap is what lets it play.
+  void _enterNativeFullscreen() {
+    final v = _video as JSObject;
+    try {
+      if (_video.paused) _video.play().toDart.catchError((Object _) => null);
+    } catch (_) {}
+    try {
+      if (v.has('webkitEnterFullscreen')) {
+        v.callMethod('webkitEnterFullscreen'.toJS);
+      } else if (v.has('requestFullscreen')) {
+        _video.requestFullscreen().toDart.catchError((Object _) => null);
+      }
+    } catch (_) {
+      // No activation, or no metadata yet: the button stays up.
+    }
   }
 
   @override
@@ -1621,7 +1668,7 @@ class _ViewState extends State<_View> {
                     onBack: _exit,
                   );
                 }
-                return Align(
+                final topBar = Align(
                   alignment: Alignment.topLeft,
                   child: SafeArea(
                     child: Padding(
@@ -1767,10 +1814,44 @@ class _ViewState extends State<_View> {
                                   _resolvingEpisode ? null : _goToNextEpisode,
                             ),
                           ],
+                          if (_PhoneLandscape.isIOS)
+                            IconButton(
+                              tooltip: 'Schermo intero',
+                              icon: const Icon(Icons.fullscreen_rounded,
+                                  color: Colors.white70),
+                              onPressed: _enterNativeFullscreen,
+                            ),
                         ],
                       ),
                     ),
                   ),
+                );
+                if (!_PhoneLandscape.isIOS || _nativeFullscreenSeen) {
+                  return topBar;
+                }
+                // iOS, until its player has been opened once: one big
+                // button where the play button would be — the tap that
+                // starts the video also takes it fullscreen, in landscape.
+                return Stack(
+                  children: [
+                    topBar,
+                    Center(
+                      child: FilledButton.icon(
+                        onPressed: _enterNativeFullscreen,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.black.withValues(alpha: .6),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 22, vertical: 14),
+                          shape: const StadiumBorder(),
+                        ),
+                        icon: const Icon(Icons.fullscreen_rounded, size: 28),
+                        label: const Text('Guarda a schermo intero',
+                            style: TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -1877,10 +1958,11 @@ class _ViewState extends State<_View> {
 //
 // iPhone Safari (browser tab and home-screen PWA alike) has no fullscreen
 // for a page and no orientation lock at all — only the <video>'s own native
-// fullscreen, which needs a fresh tap and the metadata loaded. There, and
-// wherever the lock failed, [rotateUi] turns the player itself 90° while the
-// viewport is portrait: turning the phone sideways (rotation lock on or off)
-// then shows it the right way up, as a native app would.
+// fullscreen, which needs a tap and the metadata loaded: on iOS the player
+// offers that (WebPlaybackScreen._enterNativeFullscreen) and this class does
+// nothing. Wherever else the lock failed, [rotateUi] turns the player itself
+// 90° while the viewport is portrait: turning the phone sideways (rotation
+// lock on or off) then shows it the right way up, as a native app would.
 class _PhoneLandscape {
   bool _entered = false;
   bool _disposed = false;
@@ -1888,6 +1970,22 @@ class _PhoneLandscape {
 
   /// True while the player should be drawn rotated in a portrait viewport.
   final rotateUi = ValueNotifier<bool>(false);
+
+  /// iPhone or iPad (iPadOS presents itself as a Mac with a touch screen).
+  /// There the page can't lock the orientation and the <video>'s own player
+  /// is the real fullscreen: the player offers that instead of turning
+  /// itself sideways — a rotated <video> also broke the native controls'
+  /// own fullscreen button.
+  static final bool isIOS = () {
+    try {
+      final nav = web.window.navigator;
+      final ua = nav.userAgent;
+      return RegExp(r'iPhone|iPad|iPod').hasMatch(ua) ||
+          (ua.contains('Macintosh') && nav.maxTouchPoints > 1);
+    } catch (_) {
+      return false;
+    }
+  }();
 
   static bool get _isPhone {
     try {
@@ -1909,7 +2007,7 @@ class _PhoneLandscape {
   }
 
   Future<void> enter() async {
-    if (_disposed || !_isPhone) return;
+    if (_disposed || isIOS || !_isPhone) return;
     if (!_canFullscreen) {
       rotateUi.value = true;
       return;
