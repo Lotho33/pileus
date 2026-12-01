@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../core/di/injection.dart';
 import '../core/theme/app_theme.dart';
+import '../core/utils/web_render_scale.dart';
 import '../features/player/android_video_settings.dart';
 import '../features/player/source_preference.dart' show PreferredLanguage;
 import '../features/settings/data/settings_repository.dart';
@@ -33,6 +34,7 @@ class _MobilePreferencesScreenState extends State<MobilePreferencesScreen> {
   late bool _original =
       _s.getPreferredLanguage() == PreferredLanguage.original.id;
   late int _maxHeight = _s.getMaxVideoHeight();
+  final bool? _fluid = webFluidRendering();
 
   static const _swatches = <Color>[
     Colors.white,
@@ -188,6 +190,19 @@ class _MobilePreferencesScreenState extends State<MobilePreferencesScreen> {
             }),
           ),
           _header('Avanzate'),
+          // Web on a touch screen only (web_render_scale.dart): the rendering
+          // resolution, the one thing that decides how smooth the home
+          // scrolls in the browser. Reloads the page to apply.
+          if (_fluid case final fluid?)
+            SwitchListTile(
+              value: fluid,
+              onChanged: (v) => setWebFluidRendering(v),
+              title: const Text('Resa fluida',
+                  style: TextStyle(color: AppTheme.textHigh)),
+              subtitle: const Text(
+                  'Disegna l\'app a una risoluzione un po\' più bassa: scorre più leggera, testi e copertine sono appena meno nitidi. Cambiandola l\'app si ricarica.',
+                  style: TextStyle(color: AppTheme.textLow, fontSize: 12)),
+            ),
           // The perf log goes to adb logcat: nothing to read it with on web.
           if (!kIsWeb)
             SwitchListTile(

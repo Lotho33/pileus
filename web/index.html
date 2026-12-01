@@ -162,6 +162,43 @@
         window.addEventListener('orientationchange', resetScroll);
       } catch (_) {}
 
+      // Rendering resolution on touch screens. Flutter web (CanvasKit) draws
+      // the whole scene again every frame — nothing is cached between
+      // frames — into a canvas of CSS size × devicePixelRatio, so scrolling
+      // a home full of posters costs in proportion to the pixels. Measured
+      // on an iPad-sized page scrolling the home (30/11/2026): slow frames
+      // 63 at 2×, 21 at 1.5×, 2 at 1×; the Dart side stayed under 12 ms.
+      //   - "nitida": at most 2× (an iPhone's 3× is 2.25 times the pixels
+      //     of 2× for text that's hard to tell apart at phone distance);
+      //   - "fluida": 1.5×, the default on tablets.
+      // Preferenze → "Resa fluida" (lib/core/utils/web_render_scale*.dart)
+      // stores the choice as flutter.web.fluidRendering and reloads.
+      // Layout doesn't change (logical size = physical / ratio); desktops
+      // and TVs are untouched. Must run before flutter_bootstrap.js: the
+      // engine reads window.devicePixelRatio.
+      try {
+        var realDpr = window.devicePixelRatio || 1;
+        var coarse = window.matchMedia &&
+            window.matchMedia('(pointer: coarse)').matches;
+        if (coarse) {
+          var tablet = Math.min(screen.width, screen.height) >= 600;
+          var stored = localStorage.getItem('flutter.web.fluidRendering');
+          var fluid = stored === null ? tablet : stored === 'true';
+          var cap = fluid ? 1.5 : 2;
+          window.pileusRenderScale = {
+            fluid: fluid,
+            adjustable: realDpr > 1.5,
+            nativeDpr: realDpr
+          };
+          if (realDpr > cap) {
+            Object.defineProperty(window, 'devicePixelRatio', {
+              configurable: true,
+              get: function () { return cap; }
+            });
+          }
+        }
+      } catch (_) {}
+
       // Called by lib/core/utils/app_exit_web.dart — SystemNavigator.pop()
       // is a no-op on web. A plain browser tab ignores window.close().
       window.pileusExitApp = function () {
