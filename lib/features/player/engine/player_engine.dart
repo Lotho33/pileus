@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:io' show Platform;
 
 import 'package:better_player_plus/better_player_plus.dart';
@@ -15,6 +16,7 @@ import 'buffer_policy.dart';
 import 'decoder_capability_fallback.dart';
 import 'media_track.dart';
 import 'stream_format.dart';
+import 'subtitle_dedupe.dart';
 import 'video_view_mode.dart';
 
 export 'buffer_policy.dart' show appliedReserveSec;
@@ -1359,7 +1361,16 @@ class _MpvPlayerEngine extends PlayerEngine {
     if (track == null) {
       await _player.setSubtitleTrack(mk.SubtitleTrack.no());
     } else if (track.raw is mk.SubtitleTrack) {
+      final wasOff = _track.subtitle == mk.SubtitleTrack.no();
       await _player.setSubtitleTrack(track.raw as mk.SubtitleTrack);
+      // mpv's demuxer reads only the selected streams: switched off and on
+      // again, the subtitle packets around the playhead were never read (an
+      // HLS stream won't refetch them on its own), and nothing showed until
+      // a seek. Seeking to where we are, inside the buffered range, reads
+      // them again; repeated cues are dropped on display (subtitle_dedupe).
+      if (wasOff) {
+        await _player.seek(_player.state.position);
+      }
     }
   }
 
@@ -1403,6 +1414,32 @@ class _MpvPlayerEngine extends PlayerEngine {
   }
 
   Widget _mkVideo(mkv.VideoController vc, VideoViewMode mode) {
+    final style = TextStyle(
+      fontSize: _style.fontSize,
+      color: _style.color,
+      backgroundColor:
+          _style.backgroundEnabled ? const Color(0xAA000000) : Colors.transparent,
+      fontWeight: FontWeight.w500,
+      height: 1.4,
+    );
+    // media_kit's own subtitle view shows mpv's text as is, duplicates
+    // included (subtitle_dedupe.dart): ours, same look, drawn over it.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _mkVideoOnly(vc, mode),
+        Positioned.fill(
+          child: _DedupedSubtitleView(
+            player: _player,
+            style: style,
+            padding: EdgeInsets.only(bottom: _style.bottomPadding),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _mkVideoOnly(mkv.VideoController vc, VideoViewMode mode) {
     return mkv.Video(
       controller: vc,
       controls: null,
@@ -1414,17 +1451,48 @@ class _MpvPlayerEngine extends PlayerEngine {
         _ => BoxFit.contain,
       },
       aspectRatio: mode.forcedAspect,
-      subtitleViewConfiguration: mkv.SubtitleViewConfiguration(
-        style: TextStyle(
-          fontSize: _style.fontSize,
-          color: _style.color,
-          backgroundColor: _style.backgroundEnabled
-              ? const Color(0xAA000000)
-              : Colors.transparent,
-          fontWeight: FontWeight.w500,
-          height: 1.4,
-        ),
-        padding: EdgeInsets.only(bottom: _style.bottomPadding),
+      subtitleViewConfiguration:
+          const mkv.SubtitleViewConfiguration(visible: false),
+    );
+  }
+}
+
+/// media_kit's SubtitleView (same placement and text scaling: √ of the area
+/// against 1080p), with mpv's duplicated cues dropped.
+class _DedupedSubtitleView extends StatelessWidget {
+  const _DedupedSubtitleView(
+      {required this.player, required this.style, required this.padding});
+
+  final mk.Player player;
+  final TextStyle style;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: StreamBuilder<List<String>>(
+        stream: player.stream.subtitle,
+        initialData: player.state.subtitle,
+        builder: (context, snap) {
+          final text = dedupeSubtitleLines(snap.data ?? const []).join('\n');
+          if (text.isEmpty) return const SizedBox.shrink();
+          return LayoutBuilder(builder: (context, c) {
+            final scale = math.sqrt(
+                (c.maxWidth * c.maxHeight / (1920.0 * 1080.0)).clamp(0.0, 1.0));
+            return Padding(
+              padding: padding,
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: Text(
+                  text,
+                  style: style,
+                  textAlign: TextAlign.center,
+                  textScaler: TextScaler.linear(scale),
+                ),
+              ),
+            );
+          });
+        },
       ),
     );
   }
