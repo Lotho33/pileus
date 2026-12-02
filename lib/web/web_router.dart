@@ -10,6 +10,7 @@ import '../core/theme/app_theme.dart';
 import '../desktop/desktop_details_screen.dart';
 import '../desktop/desktop_pairing_screen.dart';
 import '../desktop/desktop_profiles_screen.dart';
+import '../mobile/mobile_profiles_screen.dart';
 import '../desktop/desktop_shell.dart';
 import '../desktop/desktop_splash_screen.dart';
 // Below `Breakpoint.compact` width (phone/PWA), the mobile flavor's own
@@ -45,7 +46,14 @@ final GoRouter webRouter = GoRouter(
     GoRoute(path: '/discovery', builder: (_, __) => const WebDiscoveryScreen()),
     GoRoute(path: '/pairing', builder: (_, __) => const DesktopPairingScreen()),
     GoRoute(
-        path: '/profiles', builder: (_, __) => const DesktopProfilesScreen()),
+      path: '/profiles',
+      // The phone picker on a touch screen or a narrow window, like the home.
+      builder: (context, __) => webResponsive(
+        context,
+        mobile: (_) => const MobileProfilesScreen(),
+        desktop: (_) => const DesktopProfilesScreen(),
+      ),
+    ),
     GoRoute(
       path: '/home',
       builder: (context, __) => webResponsive(
