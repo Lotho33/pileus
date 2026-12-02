@@ -40,7 +40,7 @@ class MobileSettingsScreen extends StatelessWidget {
           const Divider(color: AppTheme.border),
           // "Cambia profilo" and "Esci" live on the home profile button
           // (top-right avatar) — not duplicated here.
-          _row(context, Icons.info_outline, 'Server',
+          _row(context, Icons.lan_outlined, 'Server',
               () => showServerInfoDialog(context)),
           _row(context, Icons.dns_outlined, 'Cambia server', () {
             _confirm(context, 'Cambiare server?',

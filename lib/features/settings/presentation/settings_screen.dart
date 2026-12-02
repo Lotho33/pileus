@@ -85,7 +85,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SettingsSectionHeader('Connessione'),
                   SettingsNavRow(
-                    icon: Icons.info_outline_rounded,
+                    icon: Icons.lan_rounded,
                     label: 'Server',
                     subtitle: 'Indirizzo, porte, versione e stato del server',
                     focusNode: _serverInfoFn,

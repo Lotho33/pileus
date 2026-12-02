@@ -794,7 +794,7 @@ class _AdvancedSectionState extends State<_AdvancedSection> {
         Card(
           color: AppTheme.surface,
           child: ListTile(
-            leading: const Icon(Icons.info_outline, color: AppTheme.textMid),
+            leading: const Icon(Icons.lan_outlined, color: AppTheme.textMid),
             title: const Text('Server',
                 style: TextStyle(color: AppTheme.textHigh)),
             subtitle: const Text('Indirizzo, porte, versione e stato',
