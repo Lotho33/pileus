@@ -72,7 +72,9 @@ class _ShakaButton extends StatelessWidget {
               decoration: BoxDecoration(
                 color: focused
                     ? AppTheme.textHigh
-                    : AppTheme.textHigh.withValues(alpha: 0.12),
+                    // Dark glass, as on Vega: a 12% white tint vanished on
+                    // a bright live picture.
+                    : const Color(0x9E101018),
                 borderRadius: BorderRadius.circular(d / 2),
               ),
               child: Row(

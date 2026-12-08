@@ -27,6 +27,10 @@ class PlayerLiveOverlay extends StatefulWidget {
   // fast path for the frozen-picture-but-audio-plays-on freeze some Android
   // TV boxes hit, instead of backing out to the library and re-entering.
   final VoidCallback onRestart;
+
+  /// Sound off (a live can't be paused). Null: no mute button.
+  final VoidCallback? onToggleMute;
+  final bool muted;
   // Loading state — mirrors PlayerOverlay's: shows a centre spinner / buffer
   // ring + the plugin's resolve step while the picture is still coming up.
   final bool loading;
@@ -42,6 +46,8 @@ class PlayerLiveOverlay extends StatefulWidget {
     this.onOpenInfo,
     required this.onSwitchSource,
     required this.onRestart,
+    this.onToggleMute,
+    this.muted = false,
     this.title,
     this.sourceLabel = '',
     this.liveSources = const [],
@@ -66,6 +72,7 @@ class PlayerLiveOverlayState extends State<PlayerLiveOverlay> {
 
   FocusNode? _swapFn;
   final _restartFn = FocusNode();
+  final _muteFn = FocusNode();
   final _settingsFn = FocusNode();
   final _infoFn = FocusNode();
 
@@ -100,6 +107,7 @@ class PlayerLiveOverlayState extends State<PlayerLiveOverlay> {
   void dispose() {
     _swapFn?.dispose();
     _restartFn.dispose();
+    _muteFn.dispose();
     _settingsFn.dispose();
     _infoFn.dispose();
     super.dispose();
@@ -114,6 +122,7 @@ class PlayerLiveOverlayState extends State<PlayerLiveOverlay> {
   // then "Riavvia" and settings at the far right.
   List<FocusNode> get _chain => [
         if (_swapFn != null) _swapFn!,
+        if (widget.onToggleMute != null) _muteFn,
         _restartFn,
         if (widget.onOpenInfo != null) _infoFn,
         _settingsFn,
@@ -254,6 +263,16 @@ class PlayerLiveOverlayState extends State<PlayerLiveOverlay> {
                               _focusedSource = 0;
                             })),
                   const Spacer(),
+                  if (widget.onToggleMute != null) ...[
+                    rowButton(_muteFn,
+                        icon: widget.muted
+                            ? Icons.volume_off_rounded
+                            : Icons.volume_up_rounded,
+                        label: widget.muted ? 'Audio' : 'Muto',
+                        semantic: widget.muted ? 'Riattiva audio' : 'Silenzia',
+                        onPressed: widget.onToggleMute),
+                    SizedBox(width: 16 * u),
+                  ],
                   rowButton(_restartFn,
                       icon: Icons.refresh_rounded,
                       label: 'Riavvia',

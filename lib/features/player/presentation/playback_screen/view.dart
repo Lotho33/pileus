@@ -30,6 +30,14 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // as a last-resort recovery for a frozen live picture that a mere re-open
   // can't fix (see _restartPlayerInPlace).
   late PlayerEngine _engine;
+
+  // A live can't be paused: its sound can at least go off (the live
+  // overlay's "Muto"). Re-applied to the engine a "Riavvia" builds.
+  bool _muted = false;
+  void _toggleMute() {
+    setState(() => _muted = !_muted);
+    _engine.setVolume(_muted ? 0 : 100);
+  }
   late final PlayerUiCubit _uiCubit;
   // Read once from settings in initState, reused verbatim by
   // _restartPlayerInPlace so a manual restart doesn't have to re-read
@@ -773,6 +781,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
       return;
     }
     setState(() => _engine = fresh);
+    if (_muted) fresh.setVolume(0);
     old.dispose();
     // resumeAt is where this stream actually was when it froze — never
     // _resumeSeek's original Continue-Watching target, which would rewind
@@ -1644,6 +1653,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
       genres: _genres,
       plot: _plot,
       isLive: widget.args.isLive,
+
+      numbering: EpisodeNumberings.of(s.pluginId, s.parentId),
     );
     final idx = _currentEpisodeIndex;
     final itemId = widget.args.isLive && widget.args.liveMediaId.isNotEmpty
@@ -1917,6 +1928,13 @@ class _PlaybackViewState extends State<_PlaybackView> {
       }
     }
 
+    // ⏯ on a live, which can't pause, turns the sound off and on (as on the
+    // Vega OS player); the corner icon shows it with the controls hidden.
+    if (widget.args.isLive && key == LogicalKeyboardKey.mediaPlayPause) {
+      _toggleMute();
+      return KeyEventResult.handled;
+    }
+
     if (!_uiCubit.state.overlayVisible) {
       // Any other key (↑/↓, or anything on a live) brings up the controls.
       _revealOverlay();
@@ -2139,6 +2157,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                     onOpenSettings: _openSettings,
                                     onOpenInfo: _openInfo,
                                     onRestart: _restartPlayerInPlace,
+                                    onToggleMute: _toggleMute,
+                                    muted: _muted,
                                     // Initial load AND any mid-stream
                                     // rebuffer — the live overlay has no
                                     // other loading cue.
@@ -2224,6 +2244,33 @@ class _PlaybackViewState extends State<_PlaybackView> {
                       },
                     ),
                   ),
+
+                  // ── Live muted, controls hidden: a corner icon ─────────
+                  if (_muted)
+                    Positioned(
+                      top: sz.height * (40 / 1080),
+                      right: sz.height * (48 / 1080),
+                      child: IgnorePointer(
+                        child: BlocBuilder<PlayerUiCubit, PlayerUiState>(
+                          bloc: _uiCubit,
+                          buildWhen: (a, b) =>
+                              a.overlayVisible != b.overlayVisible,
+                          builder: (context, ui) => ui.overlayVisible
+                              ? const SizedBox.shrink()
+                              : Container(
+                                  padding:
+                                      EdgeInsets.all(sz.height * (12 / 1080)),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0x8C000000),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(Icons.volume_off_rounded,
+                                      color: Colors.white,
+                                      size: sz.height * (30 / 1080)),
+                                ),
+                        ),
+                      ),
+                    ),
 
                   // ── ←/→ seek preview (controls hidden) ────────────────
                   // Where a held ←/→ will land, "mm:ss / mm:ss" bottom
