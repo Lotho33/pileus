@@ -5,6 +5,7 @@ import 'package:grpc/service_api.dart';
 import '../../utils/metrics.dart';
 import '../../utils/perf_log.dart';
 import '../auth_interceptor.dart';
+import '../episode_numbering.dart';
 import '../request_gate.dart';
 import '../generated/media.pbgrpc.dart';
 
@@ -177,10 +178,11 @@ class MediaGrpcClient {
   }
 
   Future<CatalogResponse> getCatalog(CatalogRequest request) => _gated(
-      'getCatalog',
-      request.pluginId,
-      () => _mediaStub.getCatalog(request,
-          options: CallOptions(timeout: _defaultRpcTimeout)));
+          'getCatalog',
+          request.pluginId,
+          () => _mediaStub.getCatalog(request,
+              options: CallOptions(timeout: _defaultRpcTimeout)))
+      .then((r) => _noteItems(request.pluginId, r.items, r));
 
   Future<SearchFiltersResponse> getSearchFilters(
           SearchFiltersRequest request) =>
@@ -192,11 +194,12 @@ class MediaGrpcClient {
               options: CallOptions(timeout: _readRpcTimeout)));
 
   Future<SearchResponse> search(SearchRequest request) => _gated(
-      'search',
-      request.pluginId,
-      urgent: true,
-      () => _mediaStub.search(request,
-          options: CallOptions(timeout: _readRpcTimeout)));
+          'search',
+          request.pluginId,
+          urgent: true,
+          () => _mediaStub.search(request,
+              options: CallOptions(timeout: _readRpcTimeout)))
+      .then((r) => _noteItems(request.pluginId, r.items, r));
 
   Future<DetailsResponse> getDetails(DetailsRequest request,
           {bool urgent = false}) =>
@@ -205,14 +208,32 @@ class MediaGrpcClient {
           request.pluginId,
           urgent: urgent,
           () => _mediaStub.getDetails(request,
-              options: CallOptions(timeout: _readRpcTimeout)));
+              options: CallOptions(timeout: _readRpcTimeout))).then((r) {
+        final pid = request.pluginId;
+        if (r.hasSeries()) {
+          EpisodeNumberings.note(
+              pid, request.mediaId, r.series.episodeNumbering);
+          EpisodeNumberings.note(pid, r.item.id, r.series.episodeNumbering);
+        } else if (r.hasEpisode()) {
+          EpisodeNumberings.note(
+              pid, r.item.showId, r.episode.episodeNumbering);
+        }
+        _noteItem(pid, r.item);
+        return r;
+      });
 
   Future<BrowseResponse> browse(BrowseRequest request) => _gated(
-      'browse',
-      request.pluginId,
-      urgent: true,
-      () => _mediaStub.browse(request,
-          options: CallOptions(timeout: _readRpcTimeout)));
+          'browse',
+          request.pluginId,
+          urgent: true,
+          () => _mediaStub.browse(request,
+              options: CallOptions(timeout: _readRpcTimeout))).then((r) {
+        for (final e in r.episodes) {
+          EpisodeNumberings.note(
+              request.pluginId, e.showId, e.episodeNumbering);
+        }
+        return _noteItems(request.pluginId, r.items, r);
+      });
 
   // Timed like the reads above (it's a read too, and the slowest one: the
   // plugin resolves the episode's sources — the language list — against its
@@ -267,14 +288,27 @@ class MediaGrpcClient {
 
   /// New episodes of the series this profile follows — the home's "Nuovi
   /// episodi" row (new_episodes.dart).
-  Future<NewEpisodesResponse> getNewEpisodes() =>
-      _mediaStub.getNewEpisodes(NewEpisodesRequest(),
-          options: CallOptions(timeout: _defaultRpcTimeout));
+  Future<NewEpisodesResponse> getNewEpisodes() => _mediaStub
+          .getNewEpisodes(NewEpisodesRequest(),
+              options: CallOptions(timeout: _defaultRpcTimeout))
+          .then((r) {
+        for (final e in r.items) {
+          EpisodeNumberings.note(e.pluginId, e.seriesId, e.episodeNumbering);
+        }
+        return r;
+      });
 
   /// The release calendar, every plugin merged (calendar.dart).
-  Future<CalendarResponse> getCalendar(CalendarRequest request) =>
-      _mediaStub.getCalendar(request,
-          options: CallOptions(timeout: _defaultRpcTimeout));
+  Future<CalendarResponse> getCalendar(CalendarRequest request) => _mediaStub
+          .getCalendar(request,
+              options: CallOptions(timeout: _defaultRpcTimeout))
+          .then((r) {
+        for (final e in r.entries) {
+          EpisodeNumberings.note(
+              e.pluginId, e.seriesId, e.item.episodeNumbering);
+        }
+        return r;
+      });
 
   Future<SetMyListItemResponse> setMyListItem(SetMyListItemRequest request) =>
       _mediaStub.setMyListItem(request,
@@ -282,8 +316,15 @@ class MediaGrpcClient {
 
   Future<ContinueWatchingResponse> getContinueWatching(
           ContinueWatchingRequest request) =>
-      _mediaStub.getContinueWatching(request,
-          options: CallOptions(timeout: _defaultRpcTimeout));
+      _mediaStub
+          .getContinueWatching(request,
+              options: CallOptions(timeout: _defaultRpcTimeout))
+          .then((r) {
+        for (final i in r.items) {
+          EpisodeNumberings.note(i.pluginId, i.parentId, i.episodeNumbering);
+        }
+        return r;
+      });
 
   Future<PluginListResponse> listPlugins() =>
       _mediaStub.listPlugins(PluginListRequest(),
@@ -333,11 +374,16 @@ class MediaGrpcClient {
   // urgent so a poll never sits behind an unrelated hero/catalog fetch queued
   // on web.
   Future<ListDownloadsResponse> listDownloads() => _gated(
-      'listDownloads',
-      'downloads',
-      urgent: true,
-      () => _mediaStub.listDownloads(ListDownloadsRequest(),
-          options: CallOptions(timeout: _defaultRpcTimeout)));
+          'listDownloads',
+          'downloads',
+          urgent: true,
+          () => _mediaStub.listDownloads(ListDownloadsRequest(),
+              options: CallOptions(timeout: _defaultRpcTimeout))).then((r) {
+        for (final d in r.downloads) {
+          EpisodeNumberings.note(d.pluginId, d.parentId, d.episodeNumbering);
+        }
+        return r;
+      });
 
   Future<DownloadActionResponse> cancelDownload(String downloadId) =>
       _mediaStub.cancelDownload(DownloadIdRequest(downloadId: downloadId),
@@ -357,4 +403,18 @@ class MediaGrpcClient {
   Future<DownloadActionResponse> ackDownloadFetched(String downloadId) =>
       _mediaStub.ackDownloadFetched(DownloadIdRequest(downloadId: downloadId),
           options: CallOptions(timeout: _defaultRpcTimeout));
+
+  // How each series counts its episodes, kept for the screens that only
+  // know the series (episode_numbering.dart). A card is a series (its own
+  // id) or an episode (its show_id).
+  static void _noteItem(String pluginId, CatalogItem i) =>
+      EpisodeNumberings.note(
+          pluginId, i.showId.isNotEmpty ? i.showId : i.id, i.episodeNumbering);
+
+  static T _noteItems<T>(String pluginId, List<CatalogItem> items, T r) {
+    for (final i in items) {
+      _noteItem(pluginId, i);
+    }
+    return r;
+  }
 }

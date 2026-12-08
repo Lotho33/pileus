@@ -1,3 +1,5 @@
+import '../../core/grpc/episode_numbering.dart';
+
 /// Picks the right Continue Watching cover for episode [index] of a
 /// session, used identically by TV, mobile, desktop and web instead of each
 /// carrying its own copy: that episode's own thumbnail if we have one (from
@@ -65,9 +67,36 @@ int numberForEpisode(List<int> numbers, int index) =>
 /// that never tagged the episode), so callers can just skip rendering
 /// anything rather than showing "E0". Used identically by TV, mobile and
 /// desktop's CW card instead of each formatting it inline.
-String episodeBadge(int seasonNumber, int episodeNumber) {
+///
+/// A series numbered straight through (an anime's 350th episode, served in
+/// blocks of 100) says so with [numbering] ABSOLUTE: its "season" is only
+/// the block, so it reads "Ep. 350", not "S4 · E350". See [isAbsoluteEpisode].
+String episodeBadge(int seasonNumber, int episodeNumber,
+    {EpisodeNumbering numbering =
+        EpisodeNumbering.EPISODE_NUMBERING_UNSPECIFIED}) {
   if (episodeNumber <= 0) return '';
+  if (isAbsoluteEpisode(seasonNumber, episodeNumber, numbering)) {
+    return 'Ep. $episodeNumber';
+  }
   return seasonNumber > 0
       ? 'S$seasonNumber · E$episodeNumber'
       : 'E$episodeNumber';
+}
+
+/// Whether [episodeNumber] counts from the series' first episode, so
+/// [seasonNumber] is no season to show. The server says so (EpisodeNumbering,
+/// mycelium 2.0.8+); one that doesn't (UNSPECIFIED) leaves the old rule:
+/// past the 100th episode, a season equal to its block of 100
+/// (animeunity's GROUP_SIZE) is that block, not a season.
+bool isAbsoluteEpisode(
+    int seasonNumber, int episodeNumber, EpisodeNumbering numbering) {
+  switch (numbering) {
+    case EpisodeNumbering.EPISODE_NUMBERING_ABSOLUTE:
+      return true;
+    case EpisodeNumbering.EPISODE_NUMBERING_SEASONAL:
+      return false;
+    default:
+      return episodeNumber > 100 &&
+          seasonNumber == (episodeNumber - 1) ~/ 100 + 1;
+  }
 }

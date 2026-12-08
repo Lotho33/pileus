@@ -15,7 +15,11 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
+import 'media.pbenum.dart';
+
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
+
+export 'media.pbenum.dart';
 
 /// CatalogItem is the lightweight tile object used in catalog/search/browse.
 /// Rich per-type metadata lives in DetailsResponse.details (oneof typed messages).
@@ -42,6 +46,7 @@ class CatalogItem extends $pb.GeneratedMessage {
     LogoMeta? logoMeta,
     $core.int? rank,
     $core.String? badge,
+    EpisodeNumbering? episodeNumbering,
   }) {
     final result = CatalogItem._();
     if (id != null) result.id = id;
@@ -64,6 +69,7 @@ class CatalogItem extends $pb.GeneratedMessage {
     if (logoMeta != null) result.logoMeta = logoMeta;
     if (rank != null) result.rank = rank;
     if (badge != null) result.badge = badge;
+    if (episodeNumbering != null) result.episodeNumbering = episodeNumbering;
     return result;
   }
 
@@ -105,6 +111,8 @@ class CatalogItem extends $pb.GeneratedMessage {
         subBuilder: LogoMeta.$_createMessage)
     ..aI(19, _omitFieldNames ? '' : 'rank')
     ..aOS(20, _omitFieldNames ? '' : 'badge')
+    ..aE<EpisodeNumbering>(21, _omitFieldNames ? '' : 'episodeNumbering',
+        enumValues: EpisodeNumbering.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -316,6 +324,16 @@ class CatalogItem extends $pb.GeneratedMessage {
   $core.bool hasBadge() => $_has(19);
   @$pb.TagNumber(20)
   void clearBadge() => $_clearField(20);
+
+  /// For an episode, or a series card: see EpisodeNumbering.
+  @$pb.TagNumber(21)
+  EpisodeNumbering get episodeNumbering => $_getN(20);
+  @$pb.TagNumber(21)
+  set episodeNumbering(EpisodeNumbering value) => $_setField(21, value);
+  @$pb.TagNumber(21)
+  $core.bool hasEpisodeNumbering() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearEpisodeNumbering() => $_clearField(21);
 }
 
 /// LogoMeta describes a logo_url image, measured by the core the first time
@@ -504,6 +522,7 @@ class EpisodeInfo extends $pb.GeneratedMessage {
     $core.String? showId,
     $core.String? parentId,
     $core.Iterable<$core.MapEntry<$core.String, $core.String>>? extra,
+    EpisodeNumbering? episodeNumbering,
   }) {
     final result = EpisodeInfo._();
     if (id != null) result.id = id;
@@ -518,6 +537,7 @@ class EpisodeInfo extends $pb.GeneratedMessage {
     if (showId != null) result.showId = showId;
     if (parentId != null) result.parentId = parentId;
     if (extra != null) result.extra.addEntries(extra);
+    if (episodeNumbering != null) result.episodeNumbering = episodeNumbering;
     return result;
   }
 
@@ -550,6 +570,8 @@ class EpisodeInfo extends $pb.GeneratedMessage {
         keyFieldType: $pb.PbFieldType.OS,
         valueFieldType: $pb.PbFieldType.OS,
         packageName: const $pb.PackageName('mycelium'))
+    ..aE<EpisodeNumbering>(13, _omitFieldNames ? '' : 'episodeNumbering',
+        enumValues: EpisodeNumbering.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -677,6 +699,15 @@ class EpisodeInfo extends $pb.GeneratedMessage {
   /// this episode — "" / "both" (nothing to flag), "ita", "jap", "eng".
   @$pb.TagNumber(12)
   $pb.PbMap<$core.String, $core.String> get extra => $_getMap(11);
+
+  @$pb.TagNumber(13)
+  EpisodeNumbering get episodeNumbering => $_getN(12);
+  @$pb.TagNumber(13)
+  set episodeNumbering(EpisodeNumbering value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasEpisodeNumbering() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearEpisodeNumbering() => $_clearField(13);
 }
 
 /// SeasonInfo lives inside SeriesDetails.
@@ -690,6 +721,9 @@ class SeasonInfo extends $pb.GeneratedMessage {
     $core.int? episodeCount,
     $core.String? overview,
     $core.String? airDate,
+    SeasonKind? kind,
+    $core.int? firstEpisode,
+    $core.int? lastEpisode,
   }) {
     final result = SeasonInfo._();
     if (number != null) result.number = number;
@@ -700,6 +734,9 @@ class SeasonInfo extends $pb.GeneratedMessage {
     if (episodeCount != null) result.episodeCount = episodeCount;
     if (overview != null) result.overview = overview;
     if (airDate != null) result.airDate = airDate;
+    if (kind != null) result.kind = kind;
+    if (firstEpisode != null) result.firstEpisode = firstEpisode;
+    if (lastEpisode != null) result.lastEpisode = lastEpisode;
     return result;
   }
 
@@ -724,6 +761,10 @@ class SeasonInfo extends $pb.GeneratedMessage {
     ..aI(6, _omitFieldNames ? '' : 'episodeCount')
     ..aOS(7, _omitFieldNames ? '' : 'overview')
     ..aOS(8, _omitFieldNames ? '' : 'airDate')
+    ..aE<SeasonKind>(9, _omitFieldNames ? '' : 'kind',
+        enumValues: SeasonKind.values)
+    ..aI(10, _omitFieldNames ? '' : 'firstEpisode')
+    ..aI(11, _omitFieldNames ? '' : 'lastEpisode')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -817,6 +858,35 @@ class SeasonInfo extends $pb.GeneratedMessage {
   $core.bool hasAirDate() => $_has(7);
   @$pb.TagNumber(8)
   void clearAirDate() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  SeasonKind get kind => $_getN(8);
+  @$pb.TagNumber(9)
+  set kind(SeasonKind value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasKind() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearKind() => $_clearField(9);
+
+  /// EPISODE_RANGE: the first and last episode of the block (absolute
+  /// numbers, inclusive); 0 when unknown. Unset for a real season.
+  @$pb.TagNumber(10)
+  $core.int get firstEpisode => $_getIZ(9);
+  @$pb.TagNumber(10)
+  set firstEpisode($core.int value) => $_setSignedInt32(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasFirstEpisode() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearFirstEpisode() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.int get lastEpisode => $_getIZ(10);
+  @$pb.TagNumber(11)
+  set lastEpisode($core.int value) => $_setSignedInt32(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasLastEpisode() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearLastEpisode() => $_clearField(11);
 }
 
 class CatalogRequest extends $pb.GeneratedMessage {
@@ -1670,11 +1740,13 @@ class LatestEpisode extends $pb.GeneratedMessage {
     $core.int? seasonNumber,
     $core.int? episodeNumber,
     $core.String? airDate,
+    EpisodeNumbering? episodeNumbering,
   }) {
     final result = LatestEpisode._();
     if (seasonNumber != null) result.seasonNumber = seasonNumber;
     if (episodeNumber != null) result.episodeNumber = episodeNumber;
     if (airDate != null) result.airDate = airDate;
+    if (episodeNumbering != null) result.episodeNumbering = episodeNumbering;
     return result;
   }
 
@@ -1694,6 +1766,8 @@ class LatestEpisode extends $pb.GeneratedMessage {
     ..aI(1, _omitFieldNames ? '' : 'seasonNumber')
     ..aI(2, _omitFieldNames ? '' : 'episodeNumber')
     ..aOS(3, _omitFieldNames ? '' : 'airDate')
+    ..aE<EpisodeNumbering>(4, _omitFieldNames ? '' : 'episodeNumbering',
+        enumValues: EpisodeNumbering.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1744,6 +1818,15 @@ class LatestEpisode extends $pb.GeneratedMessage {
   $core.bool hasAirDate() => $_has(2);
   @$pb.TagNumber(3)
   void clearAirDate() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  EpisodeNumbering get episodeNumbering => $_getN(3);
+  @$pb.TagNumber(4)
+  set episodeNumbering(EpisodeNumbering value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEpisodeNumbering() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEpisodeNumbering() => $_clearField(4);
 }
 
 class SeriesDetails extends $pb.GeneratedMessage {
@@ -1765,6 +1848,7 @@ class SeriesDetails extends $pb.GeneratedMessage {
     $core.String? logoUrl,
     LogoMeta? logoMeta,
     LatestEpisode? latestEpisode,
+    EpisodeNumbering? episodeNumbering,
   }) {
     final result = SeriesDetails._();
     if (plot != null) result.plot = plot;
@@ -1784,6 +1868,7 @@ class SeriesDetails extends $pb.GeneratedMessage {
     if (logoUrl != null) result.logoUrl = logoUrl;
     if (logoMeta != null) result.logoMeta = logoMeta;
     if (latestEpisode != null) result.latestEpisode = latestEpisode;
+    if (episodeNumbering != null) result.episodeNumbering = episodeNumbering;
     return result;
   }
 
@@ -1820,6 +1905,8 @@ class SeriesDetails extends $pb.GeneratedMessage {
         subBuilder: LogoMeta.$_createMessage)
     ..aOM<LatestEpisode>(17, _omitFieldNames ? '' : 'latestEpisode',
         subBuilder: LatestEpisode.$_createMessage)
+    ..aE<EpisodeNumbering>(18, _omitFieldNames ? '' : 'episodeNumbering',
+        enumValues: EpisodeNumbering.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1978,6 +2065,17 @@ class SeriesDetails extends $pb.GeneratedMessage {
   void clearLatestEpisode() => $_clearField(17);
   @$pb.TagNumber(17)
   LatestEpisode ensureLatestEpisode() => $_ensure(16);
+
+  /// How the episodes are numbered (see EpisodeNumbering). With ABSOLUTE the
+  /// seasons are blocks of episodes (SeasonInfo.kind EPISODE_RANGE).
+  @$pb.TagNumber(18)
+  EpisodeNumbering get episodeNumbering => $_getN(17);
+  @$pb.TagNumber(18)
+  set episodeNumbering(EpisodeNumbering value) => $_setField(18, value);
+  @$pb.TagNumber(18)
+  $core.bool hasEpisodeNumbering() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearEpisodeNumbering() => $_clearField(18);
 }
 
 class EpisodeDetails extends $pb.GeneratedMessage {
@@ -1993,6 +2091,7 @@ class EpisodeDetails extends $pb.GeneratedMessage {
     $core.String? showId,
     $core.Iterable<$core.String>? guestStars,
     $core.Iterable<$core.String>? directors,
+    EpisodeNumbering? episodeNumbering,
   }) {
     final result = EpisodeDetails._();
     if (plot != null) result.plot = plot;
@@ -2006,6 +2105,7 @@ class EpisodeDetails extends $pb.GeneratedMessage {
     if (showId != null) result.showId = showId;
     if (guestStars != null) result.guestStars.addAll(guestStars);
     if (directors != null) result.directors.addAll(directors);
+    if (episodeNumbering != null) result.episodeNumbering = episodeNumbering;
     return result;
   }
 
@@ -2033,6 +2133,8 @@ class EpisodeDetails extends $pb.GeneratedMessage {
     ..aOS(9, _omitFieldNames ? '' : 'showId')
     ..pPS(10, _omitFieldNames ? '' : 'guestStars')
     ..pPS(11, _omitFieldNames ? '' : 'directors')
+    ..aE<EpisodeNumbering>(12, _omitFieldNames ? '' : 'episodeNumbering',
+        enumValues: EpisodeNumbering.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2143,6 +2245,15 @@ class EpisodeDetails extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(11)
   $pb.PbList<$core.String> get directors => $_getList(10);
+
+  @$pb.TagNumber(12)
+  EpisodeNumbering get episodeNumbering => $_getN(11);
+  @$pb.TagNumber(12)
+  set episodeNumbering(EpisodeNumbering value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasEpisodeNumbering() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearEpisodeNumbering() => $_clearField(12);
 }
 
 class LiveDetails extends $pb.GeneratedMessage {
@@ -3663,6 +3774,7 @@ class ProgressRequest extends $pb.GeneratedMessage {
     $core.int? year,
     $core.int? seasonNumber,
     $core.int? episodeNumber,
+    EpisodeNumbering? episodeNumbering,
   }) {
     final result = ProgressRequest._();
     if (pluginId != null) result.pluginId = pluginId;
@@ -3679,6 +3791,7 @@ class ProgressRequest extends $pb.GeneratedMessage {
     if (year != null) result.year = year;
     if (seasonNumber != null) result.seasonNumber = seasonNumber;
     if (episodeNumber != null) result.episodeNumber = episodeNumber;
+    if (episodeNumbering != null) result.episodeNumbering = episodeNumbering;
     return result;
   }
 
@@ -3709,6 +3822,8 @@ class ProgressRequest extends $pb.GeneratedMessage {
     ..aI(12, _omitFieldNames ? '' : 'year')
     ..aI(13, _omitFieldNames ? '' : 'seasonNumber')
     ..aI(14, _omitFieldNames ? '' : 'episodeNumber')
+    ..aE<EpisodeNumbering>(15, _omitFieldNames ? '' : 'episodeNumbering',
+        enumValues: EpisodeNumbering.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3863,6 +3978,17 @@ class ProgressRequest extends $pb.GeneratedMessage {
   $core.bool hasEpisodeNumber() => $_has(13);
   @$pb.TagNumber(14)
   void clearEpisodeNumber() => $_clearField(14);
+
+  /// The series' SeriesDetails.episode_numbering. Same merge-on-conflict
+  /// rule: UNSPECIFIED leaves the stored value untouched.
+  @$pb.TagNumber(15)
+  EpisodeNumbering get episodeNumbering => $_getN(14);
+  @$pb.TagNumber(15)
+  set episodeNumbering(EpisodeNumbering value) => $_setField(15, value);
+  @$pb.TagNumber(15)
+  $core.bool hasEpisodeNumbering() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearEpisodeNumbering() => $_clearField(15);
 }
 
 class ProgressResponse extends $pb.GeneratedMessage {
@@ -4346,6 +4472,7 @@ class ContinueWatchingItem extends $pb.GeneratedMessage {
     $core.int? seasonNumber,
     $core.int? episodeNumber,
     $core.String? badge,
+    EpisodeNumbering? episodeNumbering,
   }) {
     final result = ContinueWatchingItem._();
     if (pluginId != null) result.pluginId = pluginId;
@@ -4364,6 +4491,7 @@ class ContinueWatchingItem extends $pb.GeneratedMessage {
     if (seasonNumber != null) result.seasonNumber = seasonNumber;
     if (episodeNumber != null) result.episodeNumber = episodeNumber;
     if (badge != null) result.badge = badge;
+    if (episodeNumbering != null) result.episodeNumbering = episodeNumbering;
     return result;
   }
 
@@ -4396,6 +4524,8 @@ class ContinueWatchingItem extends $pb.GeneratedMessage {
     ..aI(14, _omitFieldNames ? '' : 'seasonNumber')
     ..aI(15, _omitFieldNames ? '' : 'episodeNumber')
     ..aOS(16, _omitFieldNames ? '' : 'badge')
+    ..aE<EpisodeNumbering>(17, _omitFieldNames ? '' : 'episodeNumbering',
+        enumValues: EpisodeNumbering.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4560,6 +4690,16 @@ class ContinueWatchingItem extends $pb.GeneratedMessage {
   $core.bool hasBadge() => $_has(15);
   @$pb.TagNumber(16)
   void clearBadge() => $_clearField(16);
+
+  /// As last sent with ProgressRequest; UNSPECIFIED when never sent.
+  @$pb.TagNumber(17)
+  EpisodeNumbering get episodeNumbering => $_getN(16);
+  @$pb.TagNumber(17)
+  set episodeNumbering(EpisodeNumbering value) => $_setField(17, value);
+  @$pb.TagNumber(17)
+  $core.bool hasEpisodeNumbering() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearEpisodeNumbering() => $_clearField(17);
 }
 
 class ContinueWatchingRequest extends $pb.GeneratedMessage {
@@ -6247,6 +6387,7 @@ class CreateDownloadRequest extends $pb.GeneratedMessage {
     $core.int? seasonNumber,
     $core.int? episodeNumber,
     $core.bool? upgradeIfBetter,
+    EpisodeNumbering? episodeNumbering,
   }) {
     final result = CreateDownloadRequest._();
     if (pluginId != null) result.pluginId = pluginId;
@@ -6264,6 +6405,7 @@ class CreateDownloadRequest extends $pb.GeneratedMessage {
     if (seasonNumber != null) result.seasonNumber = seasonNumber;
     if (episodeNumber != null) result.episodeNumber = episodeNumber;
     if (upgradeIfBetter != null) result.upgradeIfBetter = upgradeIfBetter;
+    if (episodeNumbering != null) result.episodeNumbering = episodeNumbering;
     return result;
   }
 
@@ -6295,6 +6437,8 @@ class CreateDownloadRequest extends $pb.GeneratedMessage {
     ..aI(13, _omitFieldNames ? '' : 'seasonNumber')
     ..aI(14, _omitFieldNames ? '' : 'episodeNumber')
     ..aOB(15, _omitFieldNames ? '' : 'upgradeIfBetter')
+    ..aE<EpisodeNumbering>(16, _omitFieldNames ? '' : 'episodeNumbering',
+        enumValues: EpisodeNumbering.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6449,6 +6593,15 @@ class CreateDownloadRequest extends $pb.GeneratedMessage {
   $core.bool hasUpgradeIfBetter() => $_has(14);
   @$pb.TagNumber(15)
   void clearUpgradeIfBetter() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  EpisodeNumbering get episodeNumbering => $_getN(15);
+  @$pb.TagNumber(16)
+  set episodeNumbering(EpisodeNumbering value) => $_setField(16, value);
+  @$pb.TagNumber(16)
+  $core.bool hasEpisodeNumbering() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearEpisodeNumbering() => $_clearField(16);
 }
 
 /// CreateDownloads queues several streams of one plugin with the same
@@ -6465,6 +6618,7 @@ class CreateDownloadItem extends $pb.GeneratedMessage {
     $core.String? poster,
     $core.int? seasonNumber,
     $core.int? episodeNumber,
+    EpisodeNumbering? episodeNumbering,
   }) {
     final result = CreateDownloadItem._();
     if (streamId != null) result.streamId = streamId;
@@ -6475,6 +6629,7 @@ class CreateDownloadItem extends $pb.GeneratedMessage {
     if (poster != null) result.poster = poster;
     if (seasonNumber != null) result.seasonNumber = seasonNumber;
     if (episodeNumber != null) result.episodeNumber = episodeNumber;
+    if (episodeNumbering != null) result.episodeNumbering = episodeNumbering;
     return result;
   }
 
@@ -6499,6 +6654,8 @@ class CreateDownloadItem extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'poster')
     ..aI(7, _omitFieldNames ? '' : 'seasonNumber')
     ..aI(8, _omitFieldNames ? '' : 'episodeNumber')
+    ..aE<EpisodeNumbering>(9, _omitFieldNames ? '' : 'episodeNumbering',
+        enumValues: EpisodeNumbering.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6594,6 +6751,15 @@ class CreateDownloadItem extends $pb.GeneratedMessage {
   $core.bool hasEpisodeNumber() => $_has(7);
   @$pb.TagNumber(8)
   void clearEpisodeNumber() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  EpisodeNumbering get episodeNumbering => $_getN(8);
+  @$pb.TagNumber(9)
+  set episodeNumbering(EpisodeNumbering value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasEpisodeNumbering() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearEpisodeNumbering() => $_clearField(9);
 }
 
 class CreateDownloadsRequest extends $pb.GeneratedMessage {
@@ -6819,6 +6985,7 @@ class DownloadInfo extends $pb.GeneratedMessage {
     $core.bool? upgradePending,
     $core.bool? shared,
     $core.bool? fetched,
+    EpisodeNumbering? episodeNumbering,
   }) {
     final result = DownloadInfo._();
     if (downloadId != null) result.downloadId = downloadId;
@@ -6850,6 +7017,7 @@ class DownloadInfo extends $pb.GeneratedMessage {
     if (upgradePending != null) result.upgradePending = upgradePending;
     if (shared != null) result.shared = shared;
     if (fetched != null) result.fetched = fetched;
+    if (episodeNumbering != null) result.episodeNumbering = episodeNumbering;
     return result;
   }
 
@@ -6894,6 +7062,8 @@ class DownloadInfo extends $pb.GeneratedMessage {
     ..aOB(26, _omitFieldNames ? '' : 'upgradePending')
     ..aOB(27, _omitFieldNames ? '' : 'shared')
     ..aOB(28, _omitFieldNames ? '' : 'fetched')
+    ..aE<EpisodeNumbering>(29, _omitFieldNames ? '' : 'episodeNumbering',
+        enumValues: EpisodeNumbering.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -7160,6 +7330,15 @@ class DownloadInfo extends $pb.GeneratedMessage {
   $core.bool hasFetched() => $_has(27);
   @$pb.TagNumber(28)
   void clearFetched() => $_clearField(28);
+
+  @$pb.TagNumber(29)
+  EpisodeNumbering get episodeNumbering => $_getN(28);
+  @$pb.TagNumber(29)
+  set episodeNumbering(EpisodeNumbering value) => $_setField(29, value);
+  @$pb.TagNumber(29)
+  $core.bool hasEpisodeNumbering() => $_has(28);
+  @$pb.TagNumber(29)
+  void clearEpisodeNumbering() => $_clearField(29);
 }
 
 class ListDownloadsRequest extends $pb.GeneratedMessage {
@@ -7921,6 +8100,7 @@ class NewEpisode extends $pb.GeneratedMessage {
     $core.String? airDate,
     $fixnum.Int64? foundAt,
     CatalogItem? item,
+    EpisodeNumbering? episodeNumbering,
   }) {
     final result = NewEpisode._();
     if (pluginId != null) result.pluginId = pluginId;
@@ -7932,6 +8112,7 @@ class NewEpisode extends $pb.GeneratedMessage {
     if (airDate != null) result.airDate = airDate;
     if (foundAt != null) result.foundAt = foundAt;
     if (item != null) result.item = item;
+    if (episodeNumbering != null) result.episodeNumbering = episodeNumbering;
     return result;
   }
 
@@ -7958,6 +8139,8 @@ class NewEpisode extends $pb.GeneratedMessage {
     ..aInt64(8, _omitFieldNames ? '' : 'foundAt')
     ..aOM<CatalogItem>(9, _omitFieldNames ? '' : 'item',
         subBuilder: CatalogItem.$_createMessage)
+    ..aE<EpisodeNumbering>(10, _omitFieldNames ? '' : 'episodeNumbering',
+        enumValues: EpisodeNumbering.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -8052,6 +8235,9 @@ class NewEpisode extends $pb.GeneratedMessage {
   @$pb.TagNumber(8)
   void clearFoundAt() => $_clearField(8);
 
+  /// The series' card as the plugin's details gave it at the last check
+  /// (backdrop, plot, genres, logo), id = series_id, badge "new_episode".
+  /// Absent until the series has been checked once with details.
   @$pb.TagNumber(9)
   CatalogItem get item => $_getN(8);
   @$pb.TagNumber(9)
@@ -8062,6 +8248,17 @@ class NewEpisode extends $pb.GeneratedMessage {
   void clearItem() => $_clearField(9);
   @$pb.TagNumber(9)
   CatalogItem ensureItem() => $_ensure(8);
+
+  /// The series' numbering as of the last check (also on item); UNSPECIFIED
+  /// until a check with details has run.
+  @$pb.TagNumber(10)
+  EpisodeNumbering get episodeNumbering => $_getN(9);
+  @$pb.TagNumber(10)
+  set episodeNumbering(EpisodeNumbering value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasEpisodeNumbering() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearEpisodeNumbering() => $_clearField(10);
 }
 
 class NewEpisodesResponse extends $pb.GeneratedMessage {

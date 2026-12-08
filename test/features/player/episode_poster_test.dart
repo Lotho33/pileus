@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pileus/core/grpc/episode_numbering.dart';
 import 'package:pileus/features/player/episode_poster.dart';
 
 void main() {
@@ -167,10 +168,45 @@ void main() {
 
     test('is empty when the episode number is 0 (a movie)', () {
       expect(episodeBadge(2, 0), '');
+      // Anime numbered straight through: the block of 100 isn't a season.
+      expect(episodeBadge(4, 350), 'Ep. 350');
+      expect(episodeBadge(2, 101), 'Ep. 101');
+      expect(episodeBadge(1, 4), 'S1 · E4');
+      expect(episodeBadge(3, 350), 'S3 · E350');
     });
 
     test('is empty when both are 0', () {
       expect(episodeBadge(0, 0), '');
+    });
+  });
+
+  group('episodeBadge with the server\'s numbering', () {
+    const abs = EpisodeNumbering.EPISODE_NUMBERING_ABSOLUTE;
+    const seas = EpisodeNumbering.EPISODE_NUMBERING_SEASONAL;
+    test('absolute: always "Ep. N", even under 100 episodes', () {
+      expect(episodeBadge(1, 5, numbering: abs), 'Ep. 5');
+      expect(episodeBadge(4, 350, numbering: abs), 'Ep. 350');
+      expect(episodeBadge(0, 0, numbering: abs), '');
+    });
+    test('seasonal: never guessed as a block', () {
+      expect(episodeBadge(2, 101, numbering: seas), 'S2 · E101');
+    });
+  });
+
+  group('EpisodeNumberings', () {
+    setUp(EpisodeNumberings.clear);
+    const abs = EpisodeNumbering.EPISODE_NUMBERING_ABSOLUTE;
+    const none = EpisodeNumbering.EPISODE_NUMBERING_UNSPECIFIED;
+    test('keyed by plugin and series; unspecified never overwrites', () {
+      EpisodeNumberings.note('au', 's1', abs);
+      EpisodeNumberings.note('au', 's1', none);
+      expect(EpisodeNumberings.of('au', 's1'), abs);
+      expect(EpisodeNumberings.of('vix', 's1'), none);
+      expect(EpisodeNumberings.or(none, 'au', 's1'), abs);
+    });
+    test('empty ids are ignored', () {
+      EpisodeNumberings.note('au', '', abs);
+      expect(EpisodeNumberings.of('au', ''), none);
     });
   });
 }

@@ -17,6 +17,7 @@ import '../../auth/data/auth_repository.dart';
 import '../../player/content_view_mode.dart';
 import '../../settings/data/settings_repository.dart';
 import '../../player/cw_advance.dart';
+import '../../../core/grpc/episode_numbering.dart';
 import '../episode_kind.dart';
 import '../new_episodes.dart';
 import 'continue_watching_item.dart';
@@ -1054,6 +1055,9 @@ class MediaRepository {
         year: year,
         seasonNumber: seasonNumber,
         episodeNumber: episodeNumber,
+        // As the server last described the series (details, Continue
+        // Watching…): keeps "Ep. 350" on the card this write makes.
+        episodeNumbering: EpisodeNumberings.of(pluginId, parentId),
       );
     try {
       final resp = await _client.updateProgress(req, replay: replay);
@@ -1178,6 +1182,7 @@ class MediaRepository {
             year: op.request.year,
             seasonNumber: op.request.seasonNumber,
             episodeNumber: op.request.episodeNumber,
+            episodeNumbering: op.request.episodeNumbering,
           )
     ];
   }
@@ -1460,6 +1465,7 @@ class MediaRepository {
                 year: i.year,
                 seasonNumber: i.seasonNumber,
                 episodeNumber: i.episodeNumber,
+                episodeNumbering: i.episodeNumbering,
                 badge: i.badge,
               ))
           .toList();

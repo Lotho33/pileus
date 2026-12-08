@@ -858,7 +858,8 @@ class _CwCard extends StatelessWidget {
             Builder(builder: (_) {
               final showOverline = item.showTitle.isNotEmpty &&
                   item.showTitle.toLowerCase() != item.title.toLowerCase();
-              final badge = episodeBadge(item.seasonNumber, item.episodeNumber);
+              final badge = episodeBadge(item.seasonNumber, item.episodeNumber,
+                  numbering: item.episodeNumbering);
               if (!showOverline && badge.isEmpty) {
                 return const SizedBox.shrink();
               }

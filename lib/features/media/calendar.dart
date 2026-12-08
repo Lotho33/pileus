@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/grpc/generated/media.pb.dart'
     show CalendarEntry, CatalogItem;
+import '../../core/grpc/episode_numbering.dart' show EpisodeNumberings;
 import '../player/episode_poster.dart' show episodeBadge;
 
 /// The release calendar (mycelium's GetCalendar): what comes out in the next
@@ -108,7 +109,8 @@ String calendarSubtitle(CalendarEntry e) {
   final i = e.item;
   // A live event: its competition ("Serie A", "ATP Finals").
   if (i.mediaType == 'live') return (i.extra['competition'] ?? '').trim();
-  final badge = episodeBadge(i.seasonNumber, i.episodeNumber);
+  final badge = episodeBadge(i.seasonNumber, i.episodeNumber,
+      numbering: EpisodeNumberings.or(i.episodeNumbering, e.pluginId, e.seriesId));
   final ownTitle = calendarSeriesTitle(e).isNotEmpty ? i.title.trim() : '';
   return [badge, ownTitle].where((s) => s.isNotEmpty).join(' · ');
 }

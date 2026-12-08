@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../auth/bloc/auth_bloc.dart';
+import '../../season_label.dart';
 import '../../../auth/bloc/auth_event.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/grpc/auth_interceptor.dart';

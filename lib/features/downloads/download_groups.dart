@@ -1,4 +1,5 @@
 import '../../core/grpc/clients/media_client.dart' show DownloadInfo;
+import '../player/episode_poster.dart' show episodeBadge;
 
 /// The downloads page's unit: a movie, or a series with its downloaded
 /// episodes in season/episode order — so ten episodes of one show are one
@@ -82,11 +83,8 @@ List<DownloadGroup> groupDownloads(List<DownloadInfo> downloads) {
 
 /// "S1 · E3 — Titolo" for an episode row inside its series.
 String episodeRowLabel(DownloadInfo d) {
-  final num = d.episodeNumber > 0
-      ? (d.seasonNumber > 0
-          ? 'S${d.seasonNumber} · E${d.episodeNumber}'
-          : 'E${d.episodeNumber}')
-      : '';
+  final num = episodeBadge(d.seasonNumber, d.episodeNumber,
+      numbering: d.episodeNumbering);
   if (num.isEmpty) return d.title;
   return d.title.isEmpty ? num : '$num — ${d.title}';
 }

@@ -11,9 +11,36 @@ option go_package = "github.com/Lotho33/stipes-sdk/sdk/gen;gen";
 // Type hierarchy:
 //   CatalogItem  — lightweight tile for catalog/search/browse responses
 //   EpisodeInfo  — rich episode object returned when browsing a season
-//   SeasonInfo   — season metadata, lives inside SeriesDetails
+//   SeasonInfo   — season (or block of episodes) metadata, lives inside SeriesDetails
 //   *Details     — typed rich metadata, returned only by GetDetails
 // ─────────────────────────────────────────────────────────────────────────────
+
+// EpisodeNumbering says how a series counts its episodes, so a client can
+// label them without guessing. Set by the plugin on the series (details) and
+// carried by everything that shows an episode number on its own (cards,
+// continue watching, new episodes, downloads).
+//   SEASONAL: episode_number restarts in each season — "S2 · E5".
+//   ABSOLUTE: episode_number counts from the first episode of the series and
+//     season_number is only the index of a block of episodes (SeasonInfo of
+//     kind EPISODE_RANGE), not a season: show "Ep. 350", not "S4 · E350".
+//   UNSPECIFIED: the plugin didn't say (older servers and plugins): the
+//     client keeps its own rule.
+enum EpisodeNumbering {
+  EPISODE_NUMBERING_UNSPECIFIED = 0;
+  EPISODE_NUMBERING_SEASONAL    = 1;
+  EPISODE_NUMBERING_ABSOLUTE    = 2;
+}
+
+// SeasonKind: what a SeasonInfo stands for.
+//   SEASON: a real season (the default).
+//   EPISODE_RANGE: a block of episodes of a series numbered ABSOLUTE
+//     (first_episode..last_episode), used to page a long series. Its number
+//     is still the block's index (1, 2, 3…), the same value the episodes'
+//     season_number carries.
+enum SeasonKind {
+  SEASON_KIND_SEASON        = 0;
+  SEASON_KIND_EPISODE_RANGE = 1;
+}
 
 // CatalogItem is the lightweight tile object used in catalog/search/browse.
 // Rich per-type metadata lives in DetailsResponse.details (oneof typed messages).
@@ -51,6 +78,8 @@ message CatalogItem {
   // "new_episode" (a new episode came out recently). Clients ignore values
   // they don't know.
   string badge       = 20;
+  // For an episode, or a series card: see EpisodeNumbering.
+  EpisodeNumbering episode_numbering = 21;
 }
 
 // LogoMeta describes a logo_url image, measured by the core the first time
@@ -90,6 +119,7 @@ message EpisodeInfo {
   // Same convention as CatalogItem.extra. "lang": the language versions of
   // this episode — "" / "both" (nothing to flag), "ita", "jap", "eng".
   map<string, string> extra = 12;
+  EpisodeNumbering episode_numbering = 13;
 }
 
 // SeasonInfo lives inside SeriesDetails.
@@ -102,6 +132,11 @@ message SeasonInfo {
   int32  episode_count = 6;
   string overview      = 7;   // season synopsis
   string air_date      = 8;   // "YYYY-MM-DD"
+  SeasonKind kind      = 9;
+  // EPISODE_RANGE: the first and last episode of the block (absolute
+  // numbers, inclusive); 0 when unknown. Unset for a real season.
+  int32  first_episode = 10;
+  int32  last_episode  = 11;
 }
 
 // ─── Requests ─────────────────────────────────────────────────────────────────
@@ -181,6 +216,7 @@ message LatestEpisode {
   int32  season_number  = 1;
   int32  episode_number = 2;
   string air_date       = 3;  // ISO 8601 date, when known
+  EpisodeNumbering episode_numbering = 4;  // the series' (SeriesDetails.episode_numbering)
 }
 
 message SeriesDetails {
@@ -203,6 +239,9 @@ message SeriesDetails {
   // The latest episode out (unset when the plugin doesn't say): lets the
   // server tell a profile following the series that a new one is there.
   LatestEpisode   latest_episode  = 17;
+  // How the episodes are numbered (see EpisodeNumbering). With ABSOLUTE the
+  // seasons are blocks of episodes (SeasonInfo.kind EPISODE_RANGE).
+  EpisodeNumbering episode_numbering = 18;
 }
 
 message EpisodeDetails {
@@ -217,6 +256,7 @@ message EpisodeDetails {
   string          show_id        = 9;
   repeated string guest_stars    = 10;
   repeated string directors      = 11;
+  EpisodeNumbering episode_numbering = 12;
 }
 
 message LiveDetails {
@@ -381,6 +421,9 @@ message ProgressRequest {
   // means "not an episode" unambiguously on the read side too).
   int32  season_number      = 13;
   int32  episode_number     = 14;
+  // The series' SeriesDetails.episode_numbering. Same merge-on-conflict
+  // rule: UNSPECIFIED leaves the stored value untouched.
+  EpisodeNumbering episode_numbering = 15;
 }
 message ProgressResponse {
   bool ok = 1;
@@ -441,6 +484,8 @@ message ContinueWatchingItem {
   // "new_episode" when the series got an episode after this profile last
   // watched it (see GetNewEpisodes); empty otherwise.
   string badge              = 16;
+  // As last sent with ProgressRequest; UNSPECIFIED when never sent.
+  EpisodeNumbering episode_numbering = 17;
 }
 message ContinueWatchingRequest {
   int32  limit     = 1;  // 0 = server default
@@ -658,6 +703,7 @@ message CreateDownloadRequest {
   // try again in the recommended hours (up to 3 times) and replace it only
   // with a better one.
   bool   upgrade_if_better = 15;
+  EpisodeNumbering episode_numbering = 16;  // how to label season/episode
 }
 
 // CreateDownloads queues several streams of one plugin with the same
@@ -673,6 +719,7 @@ message CreateDownloadItem {
   string poster         = 6;
   int32  season_number  = 7;
   int32  episode_number = 8;
+  EpisodeNumbering episode_numbering = 9;
 }
 message CreateDownloadsRequest {
   string plugin_id = 1;
@@ -721,6 +768,7 @@ message DownloadInfo {
   bool   upgrade_pending = 26; // will retry for a better quality in the recommended hours
   bool   shared          = 27; // the same file also serves another profile's download
   bool   fetched         = 28; // AckDownloadFetched was called for it
+  EpisodeNumbering episode_numbering = 29; // as sent when the download was created
 }
 
 message ListDownloadsRequest {}
@@ -799,6 +847,13 @@ message NewEpisode {
   int32  episode_number = 6;
   string air_date       = 7;  // ISO 8601, when the plugin knows it
   int64  found_at       = 8;  // unix seconds: when the server saw it
+  // The series' card as the plugin's details gave it at the last check
+  // (backdrop, plot, genres, logo), id = series_id, badge "new_episode".
+  // Absent until the series has been checked once with details.
+  CatalogItem item      = 9;
+  // The series' numbering as of the last check (also on item); UNSPECIFIED
+  // until a check with details has run.
+  EpisodeNumbering episode_numbering = 10;
 }
 message NewEpisodesResponse {
   repeated NewEpisode items = 1;  // most recent first

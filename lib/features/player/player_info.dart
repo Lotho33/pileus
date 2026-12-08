@@ -1,7 +1,8 @@
 import '../../core/grpc/clients/media_client.dart' show DetailsResponse;
 import '../media/data/media_repository.dart';
 import 'models/playback_args.dart';
-import 'episode_poster.dart' show numberForEpisode;
+import '../../core/grpc/episode_numbering.dart';
+import 'episode_poster.dart' show isAbsoluteEpisode, numberForEpisode;
 
 /// What the player's info panel (the (i) button / remote Info key) shows
 /// about the title playing: the answer to "what year is this from?" without
@@ -81,14 +82,17 @@ PlayerInfo playerInfoBase({
   List<String> genres = const [],
   String plot = '',
   bool isLive = false,
+  EpisodeNumbering numbering = EpisodeNumbering.EPISODE_NUMBERING_UNSPECIFIED,
 }) {
   final isEpisode = showTitle.isNotEmpty && showTitle != title;
   final badge = isLive
       ? 'In diretta'
       : episodeNumber > 0
-          ? (seasonNumber > 0
-              ? 'S$seasonNumber · E$episodeNumber'
-              : 'Episodio $episodeNumber')
+          ? (isAbsoluteEpisode(seasonNumber, episodeNumber, numbering)
+              ? 'Ep. $episodeNumber'
+              : seasonNumber > 0
+                  ? 'S$seasonNumber · E$episodeNumber'
+                  : 'Episodio $episodeNumber')
           : '';
   return PlayerInfo(
     title: title.isNotEmpty ? title : showTitle,
@@ -118,6 +122,7 @@ PlayerInfo playerInfoFromArgs(PlaybackArgs a) => playerInfoBase(
       genres: a.genres,
       plot: a.plot,
       isLive: a.isLive,
+      numbering: EpisodeNumberings.of(a.epPluginId, a.parentId),
     );
 
 /// [base] completed from the plugin's details of [itemId] (the film, the

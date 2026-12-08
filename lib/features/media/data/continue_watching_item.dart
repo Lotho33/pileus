@@ -1,3 +1,5 @@
+import '../../../core/grpc/episode_numbering.dart';
+
 class ContinueWatchingItem {
   final String providerID;
   final String playableID;
@@ -27,6 +29,9 @@ class ContinueWatchingItem {
   // never a list position.
   final int seasonNumber;
   final int episodeNumber;
+  // How the series counts its episodes (as last saved with the progress):
+  // ABSOLUTE makes the badge "Ep. 350", not "S4 · E350" — episodeBadge().
+  final EpisodeNumbering episodeNumbering;
   // "new_episode" when the series got an episode after this profile last
   // watched it (the server's daily check); '' otherwise — card_badge.dart.
   final String badge;
@@ -47,6 +52,7 @@ class ContinueWatchingItem {
     this.durationSeconds = 0,
     this.seasonNumber = 0,
     this.episodeNumber = 0,
+    this.episodeNumbering = EpisodeNumbering.EPISODE_NUMBERING_UNSPECIFIED,
     this.badge = '',
   });
 

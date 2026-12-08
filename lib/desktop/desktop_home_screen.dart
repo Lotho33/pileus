@@ -370,7 +370,8 @@ class _CwRow extends StatelessWidget {
               // "S{x} · E{y}" rides on the same single-line caption this
               // tile has room for, rather than adding a new row — see
               // episode_poster.dart's episodeBadge().
-              final badge = episodeBadge(it.seasonNumber, it.episodeNumber);
+              final badge = episodeBadge(it.seasonNumber, it.episodeNumber,
+                  numbering: it.episodeNumbering);
               final baseTitle =
                   it.showTitle.isNotEmpty ? it.showTitle : it.title;
               return _CwTile(

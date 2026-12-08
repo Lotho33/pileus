@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/di/injection.dart';
+import '../features/media/season_label.dart';
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../core/theme/app_theme.dart';
@@ -874,8 +875,7 @@ class _SeasonsState extends State<_Seasons> {
               final s = widget.seasons[i];
               final selected = i == _sel;
               return ChoiceChip(
-                label:
-                    Text(s.label.isNotEmpty ? s.label : 'Stagione ${s.number}'),
+                label: Text(seasonLabelOf(s, i)),
                 selected: selected,
                 onSelected: (_) {
                   setState(() {

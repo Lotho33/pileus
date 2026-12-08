@@ -16,6 +16,7 @@ import '../core/utils/perf_log.dart' show kPerfDiagnostics;
 import '../core/grpc/clients/media_client.dart' show StreamSource;
 import '../features/media/data/media_repository.dart';
 import '../features/settings/data/settings_repository.dart';
+import '../core/grpc/episode_numbering.dart';
 import '../features/player/player_info.dart';
 import '../features/player/presentation/widgets/player_info_panel.dart';
 import '../features/player/bloc/playback_bloc.dart';
@@ -1452,6 +1453,8 @@ class _ViewState extends State<_View> {
       genres: a.genres,
       plot: a.plot,
       isLive: a.isLive,
+
+      numbering: EpisodeNumberings.of(s.pluginId, s.parentId),
     );
     final idx = _nav.episodeIndex;
     final live = a.isLive && a.liveMediaId.isNotEmpty;

@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/di/injection.dart';
+import '../features/media/season_label.dart';
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../core/theme/app_theme.dart';
 import '../core/utils/image_sizing.dart';
@@ -966,9 +967,7 @@ class _DesktopSeasonsState extends State<_DesktopSeasons> {
               children: [
                 for (var i = 0; i < widget.seasons.length; i++)
                   ChoiceChip(
-                    label: Text(widget.seasons[i].label.isNotEmpty
-                        ? widget.seasons[i].label
-                        : 'Stagione ${widget.seasons[i].number}'),
+                    label: Text(seasonLabelOf(widget.seasons[i], i)),
                     selected: i == _sel,
                     showCheckmark: false,
                     onSelected: (_) {

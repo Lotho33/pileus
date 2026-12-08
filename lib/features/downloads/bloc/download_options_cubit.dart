@@ -1,3 +1,4 @@
+import '../../../core/grpc/episode_numbering.dart' show EpisodeNumberings;
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -206,6 +207,7 @@ class DownloadOptionsCubit extends Cubit<DownloadOptionsState> {
         poster: target.poster,
         seasonNumber: target.seasonNumber,
         episodeNumber: target.episodeNumber,
+        episodeNumbering: EpisodeNumberings.of(pluginId, target.parentId),
         upgradeIfBetter: s.upgradeIfBetter,
       ));
       DownloadedIndex.instance.markRequested(pluginId, [target.mediaId]);
@@ -241,6 +243,7 @@ class DownloadOptionsCubit extends Cubit<DownloadOptionsState> {
               poster: t.poster,
               seasonNumber: t.seasonNumber,
               episodeNumber: t.episodeNumber,
+              episodeNumbering: EpisodeNumberings.of(pluginId, t.parentId),
             ),
         ],
         variantId: s.selectedVariantId,

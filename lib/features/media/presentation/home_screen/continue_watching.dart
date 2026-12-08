@@ -649,7 +649,8 @@ class _ContinueWatchingCardState extends State<_ContinueWatchingCard> {
                                     widget.item.showTitle.toLowerCase() !=
                                         widget.item.title.toLowerCase();
                             final badge = episodeBadge(widget.item.seasonNumber,
-                                widget.item.episodeNumber);
+                                widget.item.episodeNumber,
+                                numbering: widget.item.episodeNumbering);
                             if (!showOverline && badge.isEmpty) {
                               return const SizedBox.shrink();
                             }
