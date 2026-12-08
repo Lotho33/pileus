@@ -289,11 +289,7 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
     });
   }
 
-  String _seasonLabel(int i) {
-    final s = widget.seasons[i];
-    if (s.label.isNotEmpty) return s.label;
-    return s.number > 0 ? 'Stagione ${s.number}' : 'Gruppo ${i + 1}';
-  }
+  String _seasonLabel(int i) => seasonLabelOf(widget.seasons[i], i);
 
   @override
   Widget build(BuildContext context) {
@@ -675,6 +671,33 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                                     text:
                                                         _fmtStatus(sd.status)),
                                             ]),
+                                      ],
+                                      // Creators and the first names of the
+                                      // cast, as the film page's "Regia" /
+                                      // cast lines: the series page had none.
+                                      if ((sd?.creators ?? const <String>[])
+                                          .isNotEmpty) ...[
+                                        SizedBox(height: 8 * s),
+                                        Text(
+                                          'Ideata da: ${sd!.creators.take(3).join(', ')}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                              color: AppTheme.textMid,
+                                              fontSize: 15 * s),
+                                        ),
+                                      ],
+                                      if ((sd?.cast ?? const <String>[])
+                                          .isNotEmpty) ...[
+                                        SizedBox(height: 4 * s),
+                                        Text(
+                                          sd!.cast.take(5).join('  ·  '),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                              color: AppTheme.textLow,
+                                              fontSize: 14 * s),
+                                        ),
                                       ],
                                       // "La mia lista" / "Trailer": reached
                                       // with Left from the seasons/episodes

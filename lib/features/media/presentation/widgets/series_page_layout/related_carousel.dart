@@ -104,7 +104,7 @@ class _SeriesRelatedCarouselState extends State<_SeriesRelatedCarousel> {
     // widget.cardHeight — that's the whole footer region, before the divider
     // + header row are subtracted, so sizing the poster from it left the
     // card taller than its slot and the second title line got clipped.
-    final titleFs = (sh * (16.2 / 1080.0)).clamp(13.0, 26.0);
+    final titleFs = (sh * (15.0 / 1080.0)).clamp(7.0, 22.0);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final titleBlockH = titleFs * textScale * 1.4 * 2 + 8.0;
 
@@ -160,7 +160,9 @@ class _SeriesRelatedCarouselState extends State<_SeriesRelatedCarousel> {
                   style: TextStyle(
                     color: AppTheme.textHigh,
                     // Same as the home's row titles (sh × 0.030).
-                    fontSize: (sh * 0.030).clamp(23.0, 42.0),
+                    // 26/1080 (as the home's row titles): the old 23 floor on the
+                    // 540-tall TV canvas drew it at 46 px.
+                    fontSize: (sh * (26.0 / 1080.0)).clamp(13.0, 34.0),
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.2,
                   ),
@@ -564,7 +566,7 @@ class _RelatedCard extends StatelessWidget {
                 color: AppTheme.textHigh,
                 // Must match _SeriesRelatedCarousel's cardTitleFs exactly
                 // (same clamp) — that's what reserves the strip's height.
-                fontSize: (sh * (16.2 / 1080.0)).clamp(13.0, 26.0),
+                fontSize: (sh * (15.0 / 1080.0)).clamp(7.0, 22.0),
                 fontWeight: FontWeight.w600,
                 height: 1.25,
               ),

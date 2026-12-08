@@ -330,15 +330,21 @@ class _MediaDetailsPopupState extends State<_MediaDetailsPopup> {
     final sw = MediaQuery.sizeOf(context).width;
     return Dialog(
       backgroundColor: Colors.transparent,
+      // 62% of the screen with the dialogs' thin outline: edge to edge and
+      // borderless it outweighed every other popup of the app.
       insetPadding: EdgeInsets.symmetric(
-          horizontal: sw * (60.0 / 1920.0), vertical: sh * (40.0 / 1080.0)),
+          horizontal: sw * 0.19, vertical: sh * (40.0 / 1080.0)),
       child: TvFocusable(
         canRequestFocus: false,
         onEsc: () => Navigator.of(context).pop(),
         builder: (context, _) => ClipRRect(
           borderRadius: BorderRadius.circular(18),
           child: Container(
-            color: const Color(0xFF0E0E1A),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0E0E1A),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppTheme.border),
+            ),
             child: _loading
                 ? SizedBox(
                     height: 200,

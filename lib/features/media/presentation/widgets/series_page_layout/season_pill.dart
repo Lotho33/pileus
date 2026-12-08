@@ -69,10 +69,14 @@ class _SeasonPillState extends State<_SeasonPill> {
           maxLines: 1,
         )..layout();
         final pillW = tp.width + hPad * 2;
+        // A fixed height, the label centred in it: with only the padding the
+        // selected pill's bigger type made it taller than the others and its
+        // label sat lower.
+        final pillH = tp.height + vPad * 2;
         return AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           width: pillW,
-          padding: EdgeInsets.symmetric(vertical: vPad),
+          height: pillH,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: widget.selected

@@ -316,6 +316,20 @@ class _HeroImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 16:9 only with a picture to show: with neither poster nor badges it was
+    // a big empty block above the sources — just the close button's strip.
+    if (!hasPoster && !hasBadges) {
+      return SizedBox(
+        height: 56,
+        child: Stack(children: [
+          Positioned(
+            top: 10,
+            right: 10,
+            child: _CloseButton(onClose: onClose, focusNode: closeFocus),
+          ),
+        ]),
+      );
+    }
     return AspectRatio(
       aspectRatio: 16 / 9,
       child: Stack(

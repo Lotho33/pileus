@@ -23,11 +23,13 @@ Widget detailsSecondaryChip(
   // visibility as a D-pad target.
   return AnimatedContainer(
     duration: const Duration(milliseconds: 150),
+    // As tall as "Guarda" (_buildSingleButton: 18 padding, 20 type, 24
+    // icon): at 14 the labels read smaller than the genre chips above them.
     padding: EdgeInsets.symmetric(
-        horizontal: sh * (20.0 / 1080.0), vertical: sh * (10.0 / 1080.0)),
+        horizontal: sh * (26.0 / 1080.0), vertical: sh * (19.0 / 1080.0)),
     decoration: BoxDecoration(
       color: focused ? AppTheme.primary : Colors.transparent,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(sh * (16.0 / 1080.0)),
       border: Border.all(
         // Always 1: a border that vanished on focus shrank the chip and
         // nudged its neighbours (the focused fill hides it anyway).
@@ -47,14 +49,14 @@ Widget detailsSecondaryChip(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon,
-            size: sh * (14.0 / 1080.0),
+            size: sh * (24.0 / 1080.0),
             color: focused ? AppTheme.textHigh : AppTheme.textMid),
-        SizedBox(width: sh * (6.0 / 1080.0)),
+        SizedBox(width: sh * (8.0 / 1080.0)),
         Text(
           label,
           style: TextStyle(
             color: focused ? AppTheme.textHigh : AppTheme.textMid,
-            fontSize: sh * (14.0 / 1080.0),
+            fontSize: sh * (20.0 / 1080.0),
             fontWeight: FontWeight.w600,
           ),
         ),

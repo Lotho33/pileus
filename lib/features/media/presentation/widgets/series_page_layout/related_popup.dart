@@ -479,18 +479,18 @@ class _SeasonRatingRow extends StatelessWidget {
         if (item.rating > 0)
           Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.star_rounded,
-                size: sh * (15.0 / 1080.0), color: const Color(0xFFFFD700)),
+                size: sh * (20.0 / 1080.0), color: const Color(0xFFFFD700)),
             SizedBox(width: sh * (4.0 / 1080.0)),
             Text(item.rating.toStringAsFixed(1),
                 style: TextStyle(
                     color: AppTheme.textMid,
-                    fontSize: sh * (13.0 / 1080.0),
+                    fontSize: sh * (19.0 / 1080.0),
                     fontWeight: FontWeight.w600)),
           ]),
         if (airDateLabel.isNotEmpty)
           Text(airDateLabel,
               style: TextStyle(
-                  color: Colors.white54, fontSize: sh * (13.0 / 1080.0))),
+                  color: Colors.white54, fontSize: sh * (19.0 / 1080.0))),
         if (extraRating.isNotEmpty)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -501,7 +501,7 @@ class _SeasonRatingRow extends StatelessWidget {
             child: Text(extraRating,
                 style: TextStyle(
                     color: Colors.white54,
-                    fontSize: sh * (11.0 / 1080.0),
+                    fontSize: sh * (15.0 / 1080.0),
                     fontWeight: FontWeight.w600,
                     letterSpacing: 0.5)),
           ),

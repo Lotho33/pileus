@@ -186,17 +186,17 @@ class _MovieLayout extends StatelessWidget {
                               Text(item.rating.toStringAsFixed(1),
                                   style: TextStyle(
                                       color: AppTheme.textMid,
-                                      fontSize: 16 * s)),
+                                      fontSize: 18 * s)),
                             ],
                           ),
                         if (item.year > 0)
                           Text('${item.year}',
                               style: TextStyle(
-                                  color: Colors.white54, fontSize: 16 * s)),
+                                  color: Colors.white54, fontSize: 18 * s)),
                         if (runtime.isNotEmpty)
                           Text(runtime,
                               style: TextStyle(
-                                  color: Colors.white54, fontSize: 16 * s)),
+                                  color: Colors.white54, fontSize: 18 * s)),
                         if (cr.isNotEmpty)
                           Container(
                             padding: EdgeInsets.symmetric(
@@ -259,14 +259,14 @@ class _MovieLayout extends StatelessWidget {
                       SizedBox(height: 16 * s),
                       Text('Regia: ${directors.join(', ')}',
                           style: TextStyle(
-                              color: Colors.white54, fontSize: 15 * s)),
+                              color: Colors.white54, fontSize: 17 * s)),
                     ],
                     if (cast.isNotEmpty) ...[
                       SizedBox(height: 6 * s),
                       Text(cast.take(5).join('  ·  '),
                           style: TextStyle(
                               color: AppTheme.textLow,
-                              fontSize: 14 * s,
+                              fontSize: 16 * s,
                               height: 1.4)),
                     ],
                     if (plot.isNotEmpty) ...[
@@ -279,7 +279,7 @@ class _MovieLayout extends StatelessWidget {
                             plot,
                             style: TextStyle(
                               color: const Color(0xA0FFFFFF),
-                              fontSize: 16 * s,
+                              fontSize: 19 * s,
                               height: 1.55,
                             ),
                           ),
