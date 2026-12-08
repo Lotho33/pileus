@@ -29,6 +29,7 @@ import '../../../../shared/widgets/tv_focusable.dart';
 import '../../episode_kind.dart';
 import '../../my_list.dart';
 import 'details_actions.dart';
+import 'details_info_dialog.dart';
 import 'details_common.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;

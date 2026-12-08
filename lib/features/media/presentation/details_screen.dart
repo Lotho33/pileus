@@ -43,6 +43,7 @@ import '../../player/source_preference.dart' show preferredFirst;
 import '../../player/stream_warmer.dart';
 import '../my_list.dart';
 import 'widgets/details_actions.dart';
+import 'widgets/details_info_dialog.dart';
 import 'widgets/details_common.dart';
 import 'widgets/series_page_layout.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'

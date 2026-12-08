@@ -306,6 +306,16 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
     final seriesPlot = sd?.plot ?? '';
     final currentSeasonPlot =
         widget.seasons.isNotEmpty ? widget.seasons[_selectedIdx].overview : '';
+    final info = infoFacts(
+      cast: sd?.cast ?? const [],
+      creators: sd?.creators ?? const [],
+      genres: sd?.genres ?? const [],
+      network: sd?.network ?? '',
+      status: sd?.status ?? '',
+      runtime: sd?.episodeRuntime ?? '',
+      contentRating: item.extra['content_rating'] ?? sd?.contentRating ?? '',
+      year: sd?.year ?? item.year,
+    );
 
     final allEpisodes = _loadingEpisodes && _prevEpisodes.isNotEmpty
         ? _prevEpisodes
@@ -704,7 +714,9 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                       // (default traversal, like the plot).
                                       if (MyList.instance.supported ||
                                           (sd?.trailerUrl ?? '')
-                                              .isNotEmpty) ...[
+                                              .isNotEmpty ||
+                                          info.isNotEmpty ||
+                                          seriesPlot.isNotEmpty) ...[
                                         SizedBox(height: 10 * s),
                                         Wrap(
                                           spacing: 10,
@@ -722,6 +734,17 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                                 .isNotEmpty)
                                               TvTrailerChip(
                                                   url: sd!.trailerUrl),
+                                            if (info.isNotEmpty ||
+                                                seriesPlot.isNotEmpty ||
+                                                currentSeasonPlot.isNotEmpty)
+                                              TvInfoChip(
+                                                title: item.title,
+                                                plot: currentSeasonPlot
+                                                        .isNotEmpty
+                                                    ? currentSeasonPlot
+                                                    : seriesPlot,
+                                                facts: info,
+                                              ),
                                           ],
                                         ),
                                       ],

@@ -200,6 +200,22 @@ class _AnimeMovieLayout extends StatelessWidget {
                           fanartUrl: fanartUrl,
                           logoUrl: md?.logoUrl ?? sd?.logoUrl ?? ''),
                       trailerUrl: md?.trailerUrl ?? '',
+                      infoFacts: infoFacts(
+                          cast: (md?.cast.isNotEmpty ?? false)
+                              ? md!.cast
+                              : sd?.cast ?? const [],
+                          directors: md?.directors ?? const [],
+                          creators: sd?.creators ?? const [],
+                          genres: genres,
+                          network: sd?.network ?? '',
+                          status: item.extra['status'] ?? sd?.status ?? '',
+                          runtime: md?.runtime ??
+                              item.extra['runtime'] ??
+                              sd?.episodeRuntime ??
+                              '',
+                          contentRating:
+                              md?.contentRating ?? sd?.contentRating ?? '',
+                          year: item.year),
                     ),
                     if (plot.isNotEmpty) ...[
                       SizedBox(height: 12 * s),

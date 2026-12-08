@@ -254,6 +254,13 @@ class _MovieLayout extends StatelessWidget {
                           fanartUrl: fanartUrl,
                           logoUrl: d?.logoUrl ?? ''),
                       trailerUrl: d?.trailerUrl ?? '',
+                      infoFacts: infoFacts(
+                          cast: cast,
+                          directors: directors,
+                          genres: genres,
+                          runtime: runtime,
+                          contentRating: cr,
+                          year: d?.year ?? item.year),
                     ),
                     if (directors.isNotEmpty) ...[
                       SizedBox(height: 16 * s),

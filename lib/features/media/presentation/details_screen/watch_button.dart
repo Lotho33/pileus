@@ -31,6 +31,9 @@ class _WatchButton extends StatefulWidget {
   final MyListItem? myListItem;
   // MovieDetails.trailer_url — empty: no "Trailer" chip.
   final String trailerUrl;
+  // "Trama" / "Trama e cast" (details_info_dialog.dart): nothing to show →
+  // no chip.
+  final List<InfoFact> infoFacts;
   const _WatchButton({
     required this.pluginId,
     required this.mediaId,
@@ -45,6 +48,7 @@ class _WatchButton extends StatefulWidget {
     this.year = 0,
     this.myListItem,
     this.trailerUrl = '',
+    this.infoFacts = const [],
   });
 
   @override
@@ -78,6 +82,7 @@ class _WatchButtonState extends State<_WatchButton> {
   final _downloadFn = FocusNode();
   final _myListFn = FocusNode();
   final _trailerFn = FocusNode();
+  final _infoFn = FocusNode();
   // One node per language/source button beyond the first (index 0 always
   // reuses _watchFn above — _maybeRequestInitialFocus's target and this
   // map's index-0 entry must stay the same node). Row count is fixed once
@@ -115,6 +120,7 @@ class _WatchButtonState extends State<_WatchButton> {
     _downloadFn.dispose();
     _myListFn.dispose();
     _trailerFn.dispose();
+    _infoFn.dispose();
     for (final n in _sourceFns.values) {
       n.dispose();
     }
@@ -259,7 +265,11 @@ class _WatchButtonState extends State<_WatchButton> {
   // The secondary chips right of the play button(s), in order. Any of them
   // may be missing ("Scarica" only once its chip has confirmed the plugin
   // supports it), so D-pad moves skip to the next one actually on screen.
-  List<FocusNode> get _chipOrder => [_downloadFn, _myListFn, _trailerFn];
+  List<FocusNode> get _chipOrder =>
+      [_downloadFn, _myListFn, _trailerFn, _infoFn];
+
+  bool get _hasInfo =>
+      widget.plot.trim().isNotEmpty || widget.infoFacts.isNotEmpty;
 
   void _moveChip(FocusNode? from, int dir, VoidCallback toPlay) {
     final order = _chipOrder;
@@ -276,7 +286,7 @@ class _WatchButtonState extends State<_WatchButton> {
   void _focusAfterPlay() => _moveChip(null, 1, () {});
 
   bool get _hasExtraChips =>
-      widget.myListItem != null || widget.trailerUrl.isNotEmpty;
+      widget.myListItem != null || widget.trailerUrl.isNotEmpty || _hasInfo;
 
   /// "La mia lista" and "Trailer", whichever apply. [toPlay] focuses the
   /// play button a Left from the first chip goes back to.
@@ -293,6 +303,15 @@ class _WatchButtonState extends State<_WatchButton> {
             url: widget.trailerUrl,
             focusNode: _trailerFn,
             onLeft: () => _moveChip(_trailerFn, -1, toPlay),
+            onRight: () => _moveChip(_trailerFn, 1, toPlay),
+          ),
+        if (_hasInfo)
+          TvInfoChip(
+            title: widget.itemTitle,
+            plot: widget.plot,
+            facts: widget.infoFacts,
+            focusNode: _infoFn,
+            onLeft: () => _moveChip(_infoFn, -1, toPlay),
           ),
       ];
 
