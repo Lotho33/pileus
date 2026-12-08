@@ -7,8 +7,11 @@ library;
 
 import 'bloc/discovery_state.dart';
 
-/// How many cards before the end of what's loaded the next page is asked for.
-const kLoadAheadItems = 5;
+/// How many cards before the end of what's loaded the next page is asked for:
+/// more than a screenful, so the request starts about when the user starts
+/// moving and the loading card is rarely reached. 5 asked once the end was
+/// already on screen.
+const kLoadAheadItems = 12;
 
 /// A home row stops growing past this many cards: the home is for browsing,
 /// a longer list belongs to search — and each page is another plugin request

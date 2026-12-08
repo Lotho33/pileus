@@ -375,8 +375,8 @@ void main() {
       expect(canAutoLoadMore(full), isTrue);
       expect(canAutoLoadMore(full, cap: kHomeRowMaxItems), isFalse);
       expect(showsMoreSlot(full, cap: kHomeRowMaxItems), isFalse);
-      expect(nearEnd(14, 20), isFalse);
-      expect(nearEnd(15, 20), isTrue);
+      expect(nearEnd(7, 20), isFalse);
+      expect(nearEnd(8, 20), isTrue);
     });
   });
 

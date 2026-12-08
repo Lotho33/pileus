@@ -13,6 +13,20 @@ part of '../card_carousel_block_view.dart';
 // translating the Row left by (_focusedIndex - visible offset) * (cardW+spacing).
 // No ListView → no clipping, no scroll controller, perfect geometry at all times.
 
+/// Back on the home (home_view.dart): with focus on a carousel card past the
+/// first, focus goes back to the first one and this returns true — a long
+/// row otherwise took a long run of ← to get back to the start (and the
+/// menu). False when focus isn't in a carousel or already on its first card.
+bool carouselBackToStart() {
+  final ctx = FocusManager.instance.primaryFocus?.context;
+  final state = ctx?.findAncestorStateOfType<_FixedCarouselViewState>();
+  if (state == null || !state.mounted || state._focusedIndex == 0) {
+    return false;
+  }
+  state._backToStart();
+  return true;
+}
+
 class _FixedCarouselView extends StatefulWidget {
   final CardCarouselBlock block;
   final CardCarouselInteraction interaction;
@@ -230,6 +244,12 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
         i >= widget.block.items.length - more.loadAhead) {
       more.onLoad();
     }
+  }
+
+  // Back on the home (carouselBackToStart): to the first card.
+  void _backToStart() {
+    setState(() => _focusedIndex = 0);
+    _requestFocusReliable(0);
   }
 
   // From a fresh Left press: step to the previous card, or open the side nav

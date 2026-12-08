@@ -31,6 +31,7 @@ import '../../../core/watch_next.dart';
 import '../data/media_repository.dart';
 import '../my_list.dart';
 import '../../player/episode_poster.dart' show episodeBadge;
+import '../../../shared/sdui/blocks/card_carousel_block_view.dart' show carouselBackToStart;
 import '../../../shared/sdui/sdui_block.dart';
 import '../../../shared/sdui/sdui_block_view.dart';
 import '../../../shared/sdui/sdui_parser.dart';

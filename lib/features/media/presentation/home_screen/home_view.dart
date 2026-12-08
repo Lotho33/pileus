@@ -267,6 +267,9 @@ class _HomeViewState extends State<_HomeView> {
       exitApp();
       return;
     }
+    // Deep in a row, Back first goes to its first card — with the reminder
+    // already up, so one more press leaves (same as pileus-vega).
+    carouselBackToStart();
     _lastBackPressAt = now;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       const SnackBar(
