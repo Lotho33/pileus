@@ -439,7 +439,12 @@ internal class BetterPlayer(
             if (lastPathSegment == null) {
                 lastPathSegment = ""
             }
-            type = Util.inferContentTypeForExtension(lastPathSegment.split(".")[1])
+            // PILEUS PATCH: a path without an extension (a proxied live,
+            // "/stream/abc") has no [1]: the IndexOutOfBounds killed the whole
+            // app. No extension → let ExoPlayer sniff the content.
+            val ext = lastPathSegment.substringAfterLast('.', "")
+            type = if (ext.isEmpty()) C.CONTENT_TYPE_OTHER
+                else Util.inferContentTypeForExtension(ext)
         } else {
             type = when (formatHint) {
                 FORMAT_SS -> C.CONTENT_TYPE_SS
