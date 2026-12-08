@@ -104,8 +104,16 @@ class _EpisodeTileRowState extends State<_EpisodeTileRow> {
     // height — prevents the "A RenderFlex overflowed by N pixels" error.
     return LayoutBuilder(builder: (context, bc) {
       final sh = MediaQuery.sizeOf(context).height;
-      // Vertical space available for text after margin(3+3) and padding(6+6).
-      final availH = (bc.maxHeight - 18).clamp(12.0, 1000.0);
+      // Margin and padding scale with the screen like the rest of the page:
+      // fixed at 3+3 and 6+6 they (with the 2+2 focus border, which a
+      // Container adds to its padding) took 22 of a ~40-pixel tile on a
+      // 1080p TV at density 320 (540 logical pixels — the usual Android TV),
+      // and title and plot overflowed it (Android TV emulator, 12/2026).
+      // Unchanged from 1080 logical pixels up.
+      final vMargin = (sh * (3.0 / 1080.0)).clamp(1.5, 3.0);
+      final vPad = (sh * (6.0 / 1080.0)).clamp(3.0, 6.0);
+      final availH =
+          (bc.maxHeight - 2 * vMargin - 2 * vPad - 4).clamp(12.0, 1000.0);
 
       // Scale with screen height, but never exceed what fits in availH. The
       // _dmax floors on the upper bound matter on a genuinely cramped tile
@@ -226,8 +234,8 @@ class _EpisodeTileRowState extends State<_EpisodeTileRow> {
           onTap: openPopup,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 140),
-            margin: const EdgeInsets.symmetric(vertical: 3),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+            margin: EdgeInsets.symmetric(vertical: vMargin),
+            padding: EdgeInsets.symmetric(horizontal: 20, vertical: vPad),
             decoration: BoxDecoration(
               color: focused
                   ? AppTheme.primary.withValues(alpha: 0.13)
@@ -260,19 +268,23 @@ class _EpisodeTileRowState extends State<_EpisodeTileRow> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
+                      // Flexible: on a tile shorter than the fonts' floors
+                      // the lines get clipped, never an overflow.
                       if (item.title.isNotEmpty)
-                        Text(
-                          item.title,
-                          style: TextStyle(
-                            color: focused
-                                ? AppTheme.textHigh
-                                : AppTheme.textHigh.withValues(alpha: 0.85),
-                            fontSize: epTitleFs,
-                            fontWeight: FontWeight.w600,
-                            height: 1.1,
+                        Flexible(
+                          child: Text(
+                            item.title,
+                            style: TextStyle(
+                              color: focused
+                                  ? AppTheme.textHigh
+                                  : AppTheme.textHigh.withValues(alpha: 0.85),
+                              fontSize: epTitleFs,
+                              fontWeight: FontWeight.w600,
+                              height: 1.1,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       // Duration (and Filler/Riassunto), then the start of
                       // the plot on the same line — the row is wide and was
@@ -280,25 +292,27 @@ class _EpisodeTileRowState extends State<_EpisodeTileRow> {
                       if (item.duration > 0 ||
                           item.plot.isNotEmpty ||
                           kind.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text.rich(
-                            episodeMetaSpan(
-                              [
-                                if (item.duration > 0) '${item.duration} min',
-                                if (item.plot.isNotEmpty)
-                                  item.plot.replaceAll('\n', ' ').trim(),
-                              ],
-                              kind: kind,
-                              kindAt: item.duration > 0 ? 1 : 0,
+                        Flexible(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text.rich(
+                              episodeMetaSpan(
+                                [
+                                  if (item.duration > 0) '${item.duration} min',
+                                  if (item.plot.isNotEmpty)
+                                    item.plot.replaceAll('\n', ' ').trim(),
+                                ],
+                                kind: kind,
+                                kindAt: item.duration > 0 ? 1 : 0,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color:
+                                      focused ? Colors.white70 : Colors.white54,
+                                  fontSize: epDurFs,
+                                  height: 1.0),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color:
-                                    focused ? Colors.white70 : Colors.white54,
-                                fontSize: epDurFs,
-                                height: 1.0),
                           ),
                         ),
                     ],
