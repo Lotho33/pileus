@@ -311,7 +311,8 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
       creators: sd?.creators ?? const [],
       genres: sd?.genres ?? const [],
       network: sd?.network ?? '',
-      status: sd?.status ?? '',
+      // An anime's status comes with the item (as on the page's chips).
+      status: item.extra['status'] ?? sd?.status ?? '',
       runtime: sd?.episodeRuntime ?? '',
       contentRating: item.extra['content_rating'] ?? sd?.contentRating ?? '',
       year: sd?.year ?? item.year,
