@@ -18,6 +18,7 @@ import '../features/media/data/media_repository.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../core/grpc/episode_numbering.dart';
 import '../features/player/player_info.dart';
+import '../features/remote/remote_cast.dart';
 import '../features/player/presentation/widgets/player_info_panel.dart';
 import '../features/player/bloc/playback_bloc.dart';
 import '../features/player/bloc/playback_event.dart';
@@ -227,7 +228,8 @@ class WebPlaybackScreen extends StatelessWidget {
           bloc.add(SelectStreamEvent(
               pluginId: pluginId,
               streamId: direct,
-              startPositionSec: startPositionSec));
+              startPositionSec: startPositionSec,
+              takeOver: args.takeOver));
         } else {
           bloc.add(InitializeVideoEvent(
             pluginId: pluginId,
@@ -235,6 +237,7 @@ class WebPlaybackScreen extends StatelessWidget {
             preferredLabel: args.sourceLabel,
             seriesId: args.parentId,
             startPositionSec: startPositionSec,
+            takeOver: args.takeOver,
           ));
         }
         return bloc;
@@ -1713,6 +1716,24 @@ class _ViewState extends State<_View> {
                                   ),
                               ],
                             ),
+                          IconButton(
+                            tooltip: 'Sposta sulla TV',
+                            icon: const Icon(Icons.cast_rounded,
+                                color: Colors.white70),
+                            onPressed: () {
+                              final s = _cwSnapshot();
+                              RemoteCast.instance.moveFromPlayer(
+                                context,
+                                RemoteCast.playFromArgs(
+                                    widget.args.copyWith(
+                                        title: _curTitle,
+                                        sourceLabel: s.sourceLabel),
+                                    s.cwId,
+                                    _video.currentTime.toDouble()),
+                                exit: _exit,
+                              );
+                            },
+                          ),
                           IconButton(
                             tooltip: 'Informazioni',
                             icon: const Icon(Icons.info_outline_rounded,

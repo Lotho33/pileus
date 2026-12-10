@@ -319,6 +319,42 @@ class MediaPipelineClient extends $grpc.Client {
     return $createUnaryCall(_$getCalendar, request, options: options);
   }
 
+  /// Remote control (see RemotePlayerState).
+  $grpc.ResponseFuture<$0.PollRemoteResponse> pollRemote(
+    $0.PollRemoteRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$pollRemote, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.ReportRemoteStateResponse> reportRemoteState(
+    $0.ReportRemoteStateRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$reportRemoteState, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.ListRemoteTargetsResponse> listRemoteTargets(
+    $0.ListRemoteTargetsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listRemoteTargets, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SendRemoteCommandResponse> sendRemoteCommand(
+    $0.SendRemoteCommandRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$sendRemoteCommand, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.WatchRemoteStateResponse> watchRemoteState(
+    $0.WatchRemoteStateRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$watchRemoteState, request, options: options);
+  }
+
   // method descriptors
 
   static final _$getCatalog =
@@ -441,6 +477,31 @@ class MediaPipelineClient extends $grpc.Client {
           '/mycelium.MediaPipeline/GetCalendar',
           ($0.CalendarRequest value) => value.writeToBuffer(),
           $0.CalendarResponse.fromBuffer);
+  static final _$pollRemote =
+      $grpc.ClientMethod<$0.PollRemoteRequest, $0.PollRemoteResponse>(
+          '/mycelium.MediaPipeline/PollRemote',
+          ($0.PollRemoteRequest value) => value.writeToBuffer(),
+          $0.PollRemoteResponse.fromBuffer);
+  static final _$reportRemoteState = $grpc.ClientMethod<
+          $0.ReportRemoteStateRequest, $0.ReportRemoteStateResponse>(
+      '/mycelium.MediaPipeline/ReportRemoteState',
+      ($0.ReportRemoteStateRequest value) => value.writeToBuffer(),
+      $0.ReportRemoteStateResponse.fromBuffer);
+  static final _$listRemoteTargets = $grpc.ClientMethod<
+          $0.ListRemoteTargetsRequest, $0.ListRemoteTargetsResponse>(
+      '/mycelium.MediaPipeline/ListRemoteTargets',
+      ($0.ListRemoteTargetsRequest value) => value.writeToBuffer(),
+      $0.ListRemoteTargetsResponse.fromBuffer);
+  static final _$sendRemoteCommand = $grpc.ClientMethod<
+          $0.SendRemoteCommandRequest, $0.SendRemoteCommandResponse>(
+      '/mycelium.MediaPipeline/SendRemoteCommand',
+      ($0.SendRemoteCommandRequest value) => value.writeToBuffer(),
+      $0.SendRemoteCommandResponse.fromBuffer);
+  static final _$watchRemoteState = $grpc.ClientMethod<
+          $0.WatchRemoteStateRequest, $0.WatchRemoteStateResponse>(
+      '/mycelium.MediaPipeline/WatchRemoteState',
+      ($0.WatchRemoteStateRequest value) => value.writeToBuffer(),
+      $0.WatchRemoteStateResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('mycelium.MediaPipeline')
@@ -641,6 +702,49 @@ abstract class MediaPipelineServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.CalendarRequest.fromBuffer(value),
         ($0.CalendarResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.PollRemoteRequest, $0.PollRemoteResponse>(
+        'PollRemote',
+        pollRemote_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.PollRemoteRequest.fromBuffer(value),
+        ($0.PollRemoteResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ReportRemoteStateRequest,
+            $0.ReportRemoteStateResponse>(
+        'ReportRemoteState',
+        reportRemoteState_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ReportRemoteStateRequest.fromBuffer(value),
+        ($0.ReportRemoteStateResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListRemoteTargetsRequest,
+            $0.ListRemoteTargetsResponse>(
+        'ListRemoteTargets',
+        listRemoteTargets_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListRemoteTargetsRequest.fromBuffer(value),
+        ($0.ListRemoteTargetsResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SendRemoteCommandRequest,
+            $0.SendRemoteCommandResponse>(
+        'SendRemoteCommand',
+        sendRemoteCommand_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SendRemoteCommandRequest.fromBuffer(value),
+        ($0.SendRemoteCommandResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.WatchRemoteStateRequest,
+            $0.WatchRemoteStateResponse>(
+        'WatchRemoteState',
+        watchRemoteState_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.WatchRemoteStateRequest.fromBuffer(value),
+        ($0.WatchRemoteStateResponse value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.CatalogResponse> getCatalog_Pre($grpc.ServiceCall $call,
@@ -847,4 +951,48 @@ abstract class MediaPipelineServiceBase extends $grpc.Service {
 
   $async.Future<$0.CalendarResponse> getCalendar(
       $grpc.ServiceCall call, $0.CalendarRequest request);
+
+  $async.Future<$0.PollRemoteResponse> pollRemote_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.PollRemoteRequest> $request) async {
+    return pollRemote($call, await $request);
+  }
+
+  $async.Future<$0.PollRemoteResponse> pollRemote(
+      $grpc.ServiceCall call, $0.PollRemoteRequest request);
+
+  $async.Future<$0.ReportRemoteStateResponse> reportRemoteState_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ReportRemoteStateRequest> $request) async {
+    return reportRemoteState($call, await $request);
+  }
+
+  $async.Future<$0.ReportRemoteStateResponse> reportRemoteState(
+      $grpc.ServiceCall call, $0.ReportRemoteStateRequest request);
+
+  $async.Future<$0.ListRemoteTargetsResponse> listRemoteTargets_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListRemoteTargetsRequest> $request) async {
+    return listRemoteTargets($call, await $request);
+  }
+
+  $async.Future<$0.ListRemoteTargetsResponse> listRemoteTargets(
+      $grpc.ServiceCall call, $0.ListRemoteTargetsRequest request);
+
+  $async.Future<$0.SendRemoteCommandResponse> sendRemoteCommand_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SendRemoteCommandRequest> $request) async {
+    return sendRemoteCommand($call, await $request);
+  }
+
+  $async.Future<$0.SendRemoteCommandResponse> sendRemoteCommand(
+      $grpc.ServiceCall call, $0.SendRemoteCommandRequest request);
+
+  $async.Future<$0.WatchRemoteStateResponse> watchRemoteState_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.WatchRemoteStateRequest> $request) async {
+    return watchRemoteState($call, await $request);
+  }
+
+  $async.Future<$0.WatchRemoteStateResponse> watchRemoteState(
+      $grpc.ServiceCall call, $0.WatchRemoteStateRequest request);
 }

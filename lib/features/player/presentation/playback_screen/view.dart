@@ -37,6 +37,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
   void _toggleMute() {
     setState(() => _muted = !_muted);
     _engine.setVolume(_muted ? 0 : 100);
+    _remoteMaybeChanged();
   }
   late final PlayerUiCubit _uiCubit;
   // Read once from settings in initState, reused verbatim by
@@ -252,6 +253,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
   void initState() {
     super.initState();
     _stillWatching.attach();
+    RemoteReceiver.instance.attachPlayer(_remote);
     final args = widget.args;
     perf('screen: initState (live=${args.isLive}, lowPower=$lowPowerUi)');
 
@@ -361,6 +363,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
 
   void _onEngineChanged() {
     if (!mounted) return;
+    _remoteMaybeChanged();
     final pos = _engine.position;
     if (pos != _lastEnginePos) {
       _lastEnginePos = pos;
@@ -899,6 +902,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
 
   @override
   void dispose() {
+    RemoteReceiver.instance.detachPlayer(_remote);
     _stillWatching.detach();
     _mediaSession.clear();
     perf('screen: dispose (videoStarted=$_videoStarted)');
@@ -1365,6 +1369,154 @@ class _PlaybackViewState extends State<_PlaybackView> {
       _currentEpisodeIndex < _currentEpisodeList.length - 1 ||
       (_currentSeasonIndex < widget.args.allSeasonIds.length - 1 &&
           widget.args.allSeasonIds.isNotEmpty);
+
+  // ── Remote control (remote_receiver.dart) ────────────────────────────
+  late final _remote =
+      RemotePlayerControl(state: _remoteState, handle: _remoteCommand);
+  String _remoteSig = '';
+
+  bool get _remoteHasPrev =>
+      !widget.args.isLive &&
+      (_currentEpisodeIndex > 0 ||
+          (_currentSeasonIndex > 0 && widget.args.allSeasonIds.isNotEmpty));
+
+  bool get _remoteHasNext =>
+      !widget.args.isLive &&
+      _currentEpisodeIndex >= 0 &&
+      (_currentEpisodeIndex < _currentEpisodeList.length - 1 ||
+          (_currentSeasonIndex < widget.args.allSeasonIds.length - 1 &&
+              widget.args.allSeasonIds.isNotEmpty));
+
+  // The skip prompt as the screen shows it (see the Skip button in build).
+  bool get _remoteSkipShown =>
+      _activeSkip != null &&
+      !_skipDismissed &&
+      _videoStarted &&
+      !(_activeSkip!.type == SkipType.ed &&
+          _uiCubit.state.nextEpisodeSecs != null);
+
+  bool get _remoteOutroToNext =>
+      _activeSkip?.type == SkipType.ed &&
+      _hasNextEpisode &&
+      !_resolvingEpisode;
+
+  String get _remoteSkipLabel => !_remoteSkipShown
+      ? ''
+      : _remoteOutroToNext
+          ? 'Prossimo episodio'
+          : _activeSkip!.label;
+
+  void _remoteSkip() {
+    if (!_remoteSkipShown) return;
+    if (_remoteOutroToNext) {
+      setState(() => _skipDismissed = true);
+      _goToEpisode(_currentEpisodeIndex + 1);
+    } else {
+      _engine.seek(Duration(milliseconds: (_activeSkip!.end * 1000).toInt()));
+      setState(() => _skipDismissed = true);
+    }
+  }
+
+  /// Tells the phone about a change it shows (not every position tick).
+  void _remoteMaybeChanged() {
+    final sig = '$_remoteSkipLabel|${_engine.playing}|${_engine.buffering}|$_videoStarted|'
+        '$_currentEpisodeIndex|$_muted|${_engine.activeAudioTrack?.id}|'
+        '${_engine.activeSubtitleTrack?.id}|$_playbackError';
+    if (sig == _remoteSig) return;
+    _remoteSig = sig;
+    RemoteReceiver.instance.changed();
+  }
+
+  RemotePlayerState _remoteState() {
+    final s = _cwSnapshot();
+    final RemotePlayerState_Phase phase;
+    if (_playbackError != null) {
+      phase = RemotePlayerState_Phase.ERROR;
+    } else if (!_videoStarted || _resolvingEpisode) {
+      phase = RemotePlayerState_Phase.LOADING;
+    } else if (_engine.buffering) {
+      phase = RemotePlayerState_Phase.BUFFERING;
+    } else {
+      phase = _engine.playing
+          ? RemotePlayerState_Phase.PLAYING
+          : RemotePlayerState_Phase.PAUSED;
+    }
+    final subs = _engine.subtitleTracks.where((t) => !t.isOff);
+    return RemotePlayerState(
+      phase: phase,
+      pluginId: s.pluginId,
+      mediaId: s.cwId,
+      parentId: s.parentId,
+      title: _currentTitle ?? '',
+      showTitle: _showTitle,
+      poster: s.poster,
+      seasonNumber: s.seasonNumber,
+      episodeNumber: s.episodeNumber,
+      episodeNumbering: EpisodeNumberings.of(s.pluginId, s.parentId),
+      position: _engine.position.inMilliseconds / 1000,
+      duration: widget.args.isLive ? 0 : _engine.duration.inMilliseconds / 1000,
+      live: widget.args.isLive,
+      muted: _muted,
+      audio: [
+        for (final t in _engine.audioTracks) RemoteTrack(id: t.id, label: t.label)
+      ],
+      subtitles: [for (final t in subs) RemoteTrack(id: t.id, label: t.label)],
+      audioId: _engine.activeAudioTrack?.id ?? '',
+      subtitleId: _engine.activeSubtitleTrack?.isOff == true
+          ? ''
+          : _engine.activeSubtitleTrack?.id ?? '',
+      hasNext: _remoteHasNext,
+      hasPrev: _remoteHasPrev,
+      error: _playbackError ?? '',
+      skipLabel: _remoteSkipLabel,
+    );
+  }
+
+  void _remoteCommand(RemoteCommand c) {
+    if (!mounted) return;
+    final live = widget.args.isLive;
+    if (c.hasAction()) {
+      switch (c.action) {
+        case RemoteAction.REMOTE_PLAY:
+          if (!live) _engine.play();
+        case RemoteAction.REMOTE_PAUSE:
+          if (!live) _engine.pause();
+        case RemoteAction.REMOTE_TOGGLE:
+          // A live can't pause: ⏯ is its mute, as on the remote.
+          live ? _toggleMute() : _engine.playOrPause();
+        case RemoteAction.REMOTE_STOP:
+          _exitPlayer();
+        case RemoteAction.REMOTE_SKIP:
+          _remoteSkip();
+        case RemoteAction.REMOTE_NEXT:
+          if (_remoteHasNext) _goToEpisode(_currentEpisodeIndex + 1);
+        case RemoteAction.REMOTE_PREVIOUS:
+          if (_remoteHasPrev) _goToEpisode(_currentEpisodeIndex - 1);
+        case RemoteAction.REMOTE_MUTE:
+          if (!_muted) _toggleMute();
+        case RemoteAction.REMOTE_UNMUTE:
+          if (_muted) _toggleMute();
+        default:
+          break;
+      }
+    } else if (c.hasSeekTo() && !live) {
+      _engine.seek(Duration(milliseconds: (c.seekTo * 1000).round()));
+    } else if (c.hasSeekBy() && !live) {
+      _seekBy(Duration(milliseconds: (c.seekBy * 1000).round()));
+    } else if (c.hasAudioId()) {
+      for (final t in _engine.audioTracks) {
+        if (t.id == c.audioId) _engine.selectAudioTrack(t);
+      }
+    } else if (c.hasSubtitleId()) {
+      if (c.subtitleId.isEmpty) {
+        _engine.selectSubtitleTrack(null);
+      } else {
+        for (final t in _engine.subtitleTracks) {
+          if (t.id == c.subtitleId) _engine.selectSubtitleTrack(t);
+        }
+      }
+    }
+  }
 
   Future<void> _goToEpisode(int newIndex) async {
     if (_resolvingEpisode) return;

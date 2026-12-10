@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/remote/remote_cast.dart';
+import '../features/remote/remote_control_screen.dart';
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../core/router/auth_guard.dart';
 import '../core/theme/app_theme.dart';
@@ -116,6 +118,12 @@ final GoRouter webRouter = GoRouter(
     GoRoute(
       path: '/player/:pluginId/:mediaId',
       name: 'player',
+      // "Guarda su TV" (remote_cast.dart): with a TV chosen the launch
+      // goes there instead.
+      redirect: (_, state) => RemoteCast.instance.redirectPlayer(
+          state.pathParameters['pluginId']!,
+          Uri.decodeComponent(state.pathParameters['mediaId']!),
+          state.extra),
       builder: (_, state) => WebPlaybackScreen(
         pluginId: state.pathParameters['pluginId']!,
         mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
@@ -145,6 +153,8 @@ final GoRouter webRouter = GoRouter(
         builder: (_, __) => const MobilePluginsScreen()),
     GoRoute(path: '/downloads', builder: (_, __) => const DownloadsPage()),
     GoRoute(path: '/calendar', builder: (_, __) => const CalendarScreen()),
+    GoRoute(
+        path: '/remote', builder: (_, __) => const RemoteControlScreen()),
   ],
   errorBuilder: (context, state) => Scaffold(
     backgroundColor: AppTheme.bg,

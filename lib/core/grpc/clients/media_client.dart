@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 import 'package:grpc/service_api.dart';
 
@@ -12,6 +13,18 @@ import '../generated/media.pbgrpc.dart';
 export '../generated/media.pbgrpc.dart'
     show
         LogoMeta,
+        RemoteTrack,
+        RemotePlay,
+        RemotePlayerState,
+        RemotePlayerState_Phase,
+        RemoteTarget,
+        RemoteAction,
+        RemoteCommand,
+        PollRemoteRequest,
+        PollRemoteResponse,
+        ListRemoteTargetsResponse,
+        SendRemoteCommandResponse,
+        WatchRemoteStateResponse,
         CatalogItem,
         EpisodeInfo,
         MyListItem,
@@ -309,6 +322,40 @@ class MediaGrpcClient {
         }
         return r;
       });
+
+  // ── Remote control (telecomando, RemotePlayerState in media.proto) ──────
+  // Long polls: the server answers as soon as there's something, or after
+  // ~25 s; the deadline sits above that. Never gated (request_gate.dart):
+  // a poll held open must not take one of the web's few connection slots
+  // from the catalog.
+  static const _remotePollTimeout = Duration(seconds: 35);
+
+  Future<PollRemoteResponse> pollRemote(PollRemoteRequest request) =>
+      _mediaStub.pollRemote(request,
+          options: CallOptions(timeout: _remotePollTimeout));
+
+  Future<ReportRemoteStateResponse> reportRemoteState(
+          RemotePlayerState state) =>
+      _mediaStub.reportRemoteState(ReportRemoteStateRequest(state: state),
+          options: CallOptions(timeout: _defaultRpcTimeout));
+
+  Future<ListRemoteTargetsResponse> listRemoteTargets() =>
+      _mediaStub.listRemoteTargets(ListRemoteTargetsRequest(),
+          options: CallOptions(timeout: _defaultRpcTimeout));
+
+  Future<SendRemoteCommandResponse> sendRemoteCommand(
+          String targetDeviceId, RemoteCommand command) =>
+      _mediaStub.sendRemoteCommand(
+          SendRemoteCommandRequest(
+              targetDeviceId: targetDeviceId, command: command),
+          options: CallOptions(timeout: _defaultRpcTimeout));
+
+  Future<WatchRemoteStateResponse> watchRemoteState(
+          String targetDeviceId, Int64 afterVersion) =>
+      _mediaStub.watchRemoteState(
+          WatchRemoteStateRequest(
+              targetDeviceId: targetDeviceId, afterVersion: afterVersion),
+          options: CallOptions(timeout: _remotePollTimeout));
 
   Future<SetMyListItemResponse> setMyListItem(SetMyListItemRequest request) =>
       _mediaStub.setMyListItem(request,

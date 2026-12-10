@@ -12,7 +12,14 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../../core/app_lifecycle.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/clients/media_client.dart'
-    show DetailsResponse, StreamSource;
+    show
+        DetailsResponse,
+        RemoteAction,
+        RemoteCommand,
+        RemotePlayerState,
+        RemotePlayerState_Phase,
+        RemoteTrack,
+        StreamSource;
 import '../../../core/perf_profile.dart';
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
@@ -34,6 +41,7 @@ import '../audio_lang_pref.dart';
 import '../content_view_mode.dart';
 import '../cw_progress.dart';
 import '../../../core/grpc/episode_numbering.dart';
+import '../../remote/remote_receiver.dart';
 import '../player_info.dart';
 import '../engine/player_engine.dart';
 import '../episode_poster.dart';
@@ -99,7 +107,8 @@ class PlaybackScreen extends StatelessWidget {
           bloc.add(SelectStreamEvent(
               pluginId: pluginId,
               streamId: args.directStreamId!,
-              startPositionSec: startPositionSec));
+              startPositionSec: startPositionSec,
+              takeOver: args.takeOver));
         } else {
           bloc.add(InitializeVideoEvent(
             pluginId: pluginId,
@@ -107,6 +116,7 @@ class PlaybackScreen extends StatelessWidget {
             preferredLabel: args.sourceLabel,
             seriesId: args.parentId,
             startPositionSec: startPositionSec,
+            takeOver: args.takeOver,
           ));
         }
         return bloc;

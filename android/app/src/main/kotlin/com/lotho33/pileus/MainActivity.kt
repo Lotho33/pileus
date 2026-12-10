@@ -20,6 +20,21 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getProfile" -> result.success(deviceProfile())
+                    // Remote control from a phone (remote_receiver.dart): a
+                    // key pressed on the app's own window, down then up —
+                    // the same path as the TV remote's, focus and Back
+                    // included. Only this app's window: no permission needed.
+                    "pressKey" -> {
+                        val code = (call.argument<Int>("code") ?: 0)
+                        if (code <= 0) {
+                            result.success(false)
+                        } else {
+                            val now = android.os.SystemClock.uptimeMillis()
+                            dispatchKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, code, 0))
+                            dispatchKeyEvent(android.view.KeyEvent(now, android.os.SystemClock.uptimeMillis(), android.view.KeyEvent.ACTION_UP, code, 0))
+                            result.success(true)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }

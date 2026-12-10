@@ -647,12 +647,27 @@ class MediaRepository {
   /// screen, end of content with no next episode, TV backgrounded a while,
   /// logout, profile switch) — never on an episode switch, which keeps
   /// playing on this same device.
+  ///
+  /// Sent after the progress writes still in flight (the player's final
+  /// save goes out on the same exit): a write claims the profile's playback,
+  /// so one landing after the release held it again for 90 s and the next
+  /// device got "in riproduzione su un altro dispositivo".
   void releasePlayback() {
-    unawaited(_client.releasePlayback().catchError((e) {
-      if (kDebugMode) debugPrint('[MediaRepo] releasePlayback error: $e');
-      return ReleasePlaybackResponse();
-    }));
+    final pending = List.of(_progressInFlight);
+    unawaited(() async {
+      if (pending.isNotEmpty) {
+        await Future.wait(pending)
+            .timeout(const Duration(seconds: 8), onTimeout: () => const []);
+      }
+      await _client.releasePlayback().catchError((e) {
+        if (kDebugMode) debugPrint('[MediaRepo] releasePlayback error: $e');
+        return ReleasePlaybackResponse();
+      });
+    }());
   }
+
+  // updateProgress calls not answered yet (see releasePlayback).
+  final _progressInFlight = <Future<Object?>>{};
 
   static const String _pluginOrderKeyPrefix = '__plugin_order__';
 
@@ -1060,7 +1075,11 @@ class MediaRepository {
         episodeNumbering: EpisodeNumberings.of(pluginId, parentId),
       );
     try {
-      final resp = await _client.updateProgress(req, replay: replay);
+      final call = _client.updateProgress(req, replay: replay);
+      final tracked = call.then<Object?>((r) => r, onError: (_) => null);
+      _progressInFlight.add(tracked);
+      unawaited(tracked.whenComplete(() => _progressInFlight.remove(tracked)));
+      final resp = await call;
       // Watching a row removed offline brings it back: its queued removal
       // must not delete it later.
       final pending = _cwPending();

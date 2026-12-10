@@ -882,6 +882,171 @@ message CalendarResponse {
   repeated string        failed_plugins = 2;  // plugins that didn't answer
 }
 
+// ─── Remote control (telecomando) ──────────────────────────────────────────
+// A Pileus TV app (Android TV, Vega) announces itself and picks up commands
+// with PollRemote; a phone (app or PWA) on the same mycelium lists the TVs,
+// sends commands and follows a TV's state. Everything goes through the
+// server, never phone → TV directly. Long-poll unary calls, no streams: the
+// Vega gRPC-web client reads a response only once it ends.
+//
+// Commands are accepted from the home network (a private source IP that
+// reached the server at a local address: private IP, .local or a bare host
+// name) or from the owner's tailnet (a Tailscale source IP that dialed the
+// server's tailnet address or *.ts.net name). Through a public domain
+// SendRemoteCommand answers delivered=false, reason "not_lan".
+
+message RemoteTrack {
+  string id       = 1;
+  string label    = 2;
+  string language = 3;
+}
+
+// What a TV is showing, as it reports it (PollRemote / ReportRemoteState).
+message RemotePlayerState {
+  enum Phase {
+    IDLE      = 0;   // no player open (home, details, profiles…)
+    LOADING   = 1;
+    PLAYING   = 2;
+    PAUSED    = 3;
+    BUFFERING = 4;
+    ENDED     = 5;
+    ERROR     = 6;
+  }
+  Phase  phase          = 1;
+  string plugin_id      = 2;
+  string media_id       = 3;   // the playable the TV opened
+  string parent_id      = 4;   // series id; "" for a film or a live
+  string title          = 5;
+  string show_title     = 6;
+  string poster         = 7;
+  int32  season_number  = 8;
+  int32  episode_number = 9;
+  EpisodeNumbering episode_numbering = 10;
+  double position       = 11;  // seconds
+  double duration       = 12;  // seconds; 0 for a live
+  bool   live           = 13;
+  bool   muted          = 14;
+  repeated RemoteTrack audio     = 15;
+  repeated RemoteTrack subtitles = 16;
+  string audio_id       = 17;
+  string subtitle_id    = 18;  // "" = off
+  bool   has_next       = 19;
+  bool   has_prev       = 20;
+  string error          = 21;
+  string profile_name   = 22;  // the profile active on the TV ("" = picker)
+  bool   text_input     = 23;  // a text field has the focus (search…)
+  // The skip prompt on screen ("Salta sigla", "Salta riassunto"…), "" for
+  // none: REMOTE_SKIP presses it.
+  string skip_label     = 24;
+}
+
+// "Play this" on a TV (a phone's Guarda, "Sposta sulla TV"): the same
+// fields a Continue Watching resume carries — the TV opens that source and
+// rebuilds the episode list around it itself.
+message RemotePlay {
+  string plugin_id      = 1;
+  string stream_id      = 2;   // the source to open
+  string source_label   = 3;
+  string parent_id      = 4;   // series id; "" for a film or a live
+  string title          = 5;
+  string show_title     = 6;
+  string poster         = 7;
+  string plot           = 8;
+  double start_at       = 9;   // seconds
+  bool   is_live        = 10;
+  string live_media_id  = 11;  // a live's own id ("" otherwise)
+  int32  season_number  = 12;
+  int32  episode_number = 13;
+}
+
+message RemoteTarget {
+  string device_id = 1;
+  string label     = 2;   // the device's label on this server, or a default
+  string platform  = 3;   // as the TV declares it: "androidtv" | "vega" | …
+  RemotePlayerState state = 4;
+  int64  last_seen = 5;   // unix seconds of its last poll
+  // The TV can be driven with the arrows/OK/Back (Android TV); false: only
+  // the player commands (Vega).
+  bool   navigation = 6;
+}
+
+enum RemoteAction {
+  REMOTE_ACTION_UNSPECIFIED = 0;
+  REMOTE_PLAY     = 1;
+  REMOTE_PAUSE    = 2;
+  REMOTE_TOGGLE   = 3;
+  REMOTE_STOP     = 4;   // closes the player
+  REMOTE_NEXT     = 5;   // next episode
+  REMOTE_PREVIOUS = 6;
+  REMOTE_MUTE     = 7;
+  REMOTE_UNMUTE   = 8;
+  REMOTE_SKIP     = 9;   // the skip prompt on screen (skip_label)
+  // The TV's own interface, as its remote's keys (RemoteTarget.navigation).
+  REMOTE_KEY_UP    = 20;
+  REMOTE_KEY_DOWN  = 21;
+  REMOTE_KEY_LEFT  = 22;
+  REMOTE_KEY_RIGHT = 23;
+  REMOTE_KEY_OK    = 24;
+  REMOTE_KEY_BACK  = 25;
+  REMOTE_KEY_HOME  = 26;
+}
+
+message RemoteCommand {
+  int64  seq            = 1;   // set by the server, increasing per TV
+  string from_device_id = 2;   // set by the server
+  string from_label     = 3;   // set by the server
+  string profile_id     = 4;   // the sender's profile, set by the server
+  oneof cmd {
+    RemotePlay   play        = 10;
+    RemoteAction action      = 11;
+    double       seek_to     = 12;  // absolute seconds
+    double       seek_by     = 13;  // relative seconds (±10)
+    string       audio_id    = 14;
+    string       subtitle_id = 15;  // "" = off
+    string       text        = 16;  // replaces the focused field's text
+  }
+}
+
+message PollRemoteRequest {
+  int64  after_seq  = 1;   // last command handled (0 at start)
+  RemotePlayerState state = 2;  // piggy-backed: the poll is also a heartbeat
+  string platform   = 3;
+  bool   navigation = 4;
+}
+message PollRemoteResponse {
+  repeated RemoteCommand commands = 1;   // seq > after_seq, oldest first
+  int64 seq = 2;                         // the newest seq known for this TV
+}
+
+message ReportRemoteStateRequest  { RemotePlayerState state = 1; }
+message ReportRemoteStateResponse {}
+
+message ListRemoteTargetsRequest {}
+message ListRemoteTargetsResponse {
+  repeated RemoteTarget targets = 1;
+  // This caller may send commands (home network or Tailscale).
+  bool lan = 2;
+}
+
+message SendRemoteCommandRequest {
+  string        target_device_id = 1;
+  RemoteCommand command          = 2;
+}
+message SendRemoteCommandResponse {
+  bool   delivered = 1;   // queued for a TV seen polling in the last ~40 s
+  string reason    = 2;   // "offline" | "not_lan" | "self" | "rate_limited" | "empty"
+}
+
+message WatchRemoteStateRequest {
+  string target_device_id = 1;
+  int64  after_version    = 2;   // 0: answer at once
+}
+message WatchRemoteStateResponse {
+  RemotePlayerState state = 1;
+  int64 version = 2;
+  bool  online  = 3;
+}
+
 service MediaPipeline {
   rpc GetCatalog       (CatalogRequest)        returns (CatalogResponse);
   rpc GetSearchFilters (SearchFiltersRequest)  returns (SearchFiltersResponse);
@@ -907,4 +1072,10 @@ service MediaPipeline {
   rpc SetMyListItem      (SetMyListItemRequest)   returns (SetMyListItemResponse);
   rpc GetNewEpisodes     (NewEpisodesRequest)     returns (NewEpisodesResponse);
   rpc GetCalendar        (CalendarRequest)        returns (CalendarResponse);
+  // Remote control (see RemotePlayerState).
+  rpc PollRemote         (PollRemoteRequest)        returns (PollRemoteResponse);
+  rpc ReportRemoteState  (ReportRemoteStateRequest) returns (ReportRemoteStateResponse);
+  rpc ListRemoteTargets  (ListRemoteTargetsRequest) returns (ListRemoteTargetsResponse);
+  rpc SendRemoteCommand  (SendRemoteCommandRequest) returns (SendRemoteCommandResponse);
+  rpc WatchRemoteState   (WatchRemoteStateRequest)  returns (WatchRemoteStateResponse);
 }

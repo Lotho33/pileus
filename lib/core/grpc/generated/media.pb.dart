@@ -8600,6 +8600,1647 @@ class CalendarResponse extends $pb.GeneratedMessage {
   $pb.PbList<$core.String> get failedPlugins => $_getList(1);
 }
 
+class RemoteTrack extends $pb.GeneratedMessage {
+  factory RemoteTrack({
+    $core.String? id,
+    $core.String? label,
+    $core.String? language,
+  }) {
+    final result = RemoteTrack._();
+    if (id != null) result.id = id;
+    if (label != null) result.label = label;
+    if (language != null) result.language = language;
+    return result;
+  }
+
+  RemoteTrack._();
+
+  factory RemoteTrack.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoteTrack()..mergeFromBuffer(data, registry);
+  factory RemoteTrack.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoteTrack()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemoteTrack',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: RemoteTrack.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'label')
+    ..aOS(3, _omitFieldNames ? '' : 'language')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoteTrack clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoteTrack copyWith(void Function(RemoteTrack) updates) =>
+      super.copyWith((message) => updates(message as RemoteTrack))
+          as RemoteTrack;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RemoteTrack() / RemoteTrack.new instead')
+  static RemoteTrack create() => RemoteTrack._();
+  static $pb.GeneratedMessage $_createMessage() => RemoteTrack._();
+  @$core.override
+  RemoteTrack createEmptyInstance() => RemoteTrack._();
+  @$core.pragma('dart2js:noInline')
+  static RemoteTrack getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RemoteTrack>(
+          RemoteTrack.$_createMessage);
+  static RemoteTrack? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get label => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set label($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLabel() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLabel() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get language => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set language($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLanguage() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLanguage() => $_clearField(3);
+}
+
+/// What a TV is showing, as it reports it (PollRemote / ReportRemoteState).
+class RemotePlayerState extends $pb.GeneratedMessage {
+  factory RemotePlayerState({
+    RemotePlayerState_Phase? phase,
+    $core.String? pluginId,
+    $core.String? mediaId,
+    $core.String? parentId,
+    $core.String? title,
+    $core.String? showTitle,
+    $core.String? poster,
+    $core.int? seasonNumber,
+    $core.int? episodeNumber,
+    EpisodeNumbering? episodeNumbering,
+    $core.double? position,
+    $core.double? duration,
+    $core.bool? live,
+    $core.bool? muted,
+    $core.Iterable<RemoteTrack>? audio,
+    $core.Iterable<RemoteTrack>? subtitles,
+    $core.String? audioId,
+    $core.String? subtitleId,
+    $core.bool? hasNext,
+    $core.bool? hasPrev,
+    $core.String? error,
+    $core.String? profileName,
+    $core.bool? textInput,
+    $core.String? skipLabel,
+  }) {
+    final result = RemotePlayerState._();
+    if (phase != null) result.phase = phase;
+    if (pluginId != null) result.pluginId = pluginId;
+    if (mediaId != null) result.mediaId = mediaId;
+    if (parentId != null) result.parentId = parentId;
+    if (title != null) result.title = title;
+    if (showTitle != null) result.showTitle = showTitle;
+    if (poster != null) result.poster = poster;
+    if (seasonNumber != null) result.seasonNumber = seasonNumber;
+    if (episodeNumber != null) result.episodeNumber = episodeNumber;
+    if (episodeNumbering != null) result.episodeNumbering = episodeNumbering;
+    if (position != null) result.position = position;
+    if (duration != null) result.duration = duration;
+    if (live != null) result.live = live;
+    if (muted != null) result.muted = muted;
+    if (audio != null) result.audio.addAll(audio);
+    if (subtitles != null) result.subtitles.addAll(subtitles);
+    if (audioId != null) result.audioId = audioId;
+    if (subtitleId != null) result.subtitleId = subtitleId;
+    if (hasNext != null) result.hasNext = hasNext;
+    if (hasPrev != null) result.hasPrev = hasPrev;
+    if (error != null) result.error = error;
+    if (profileName != null) result.profileName = profileName;
+    if (textInput != null) result.textInput = textInput;
+    if (skipLabel != null) result.skipLabel = skipLabel;
+    return result;
+  }
+
+  RemotePlayerState._();
+
+  factory RemotePlayerState.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemotePlayerState()..mergeFromBuffer(data, registry);
+  factory RemotePlayerState.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemotePlayerState()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemotePlayerState',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: RemotePlayerState.$_createMessage)
+    ..aE<RemotePlayerState_Phase>(1, _omitFieldNames ? '' : 'phase',
+        enumValues: RemotePlayerState_Phase.values)
+    ..aOS(2, _omitFieldNames ? '' : 'pluginId')
+    ..aOS(3, _omitFieldNames ? '' : 'mediaId')
+    ..aOS(4, _omitFieldNames ? '' : 'parentId')
+    ..aOS(5, _omitFieldNames ? '' : 'title')
+    ..aOS(6, _omitFieldNames ? '' : 'showTitle')
+    ..aOS(7, _omitFieldNames ? '' : 'poster')
+    ..aI(8, _omitFieldNames ? '' : 'seasonNumber')
+    ..aI(9, _omitFieldNames ? '' : 'episodeNumber')
+    ..aE<EpisodeNumbering>(10, _omitFieldNames ? '' : 'episodeNumbering',
+        enumValues: EpisodeNumbering.values)
+    ..aD(11, _omitFieldNames ? '' : 'position')
+    ..aD(12, _omitFieldNames ? '' : 'duration')
+    ..aOB(13, _omitFieldNames ? '' : 'live')
+    ..aOB(14, _omitFieldNames ? '' : 'muted')
+    ..pPM<RemoteTrack>(15, _omitFieldNames ? '' : 'audio',
+        subBuilder: RemoteTrack.$_createMessage)
+    ..pPM<RemoteTrack>(16, _omitFieldNames ? '' : 'subtitles',
+        subBuilder: RemoteTrack.$_createMessage)
+    ..aOS(17, _omitFieldNames ? '' : 'audioId')
+    ..aOS(18, _omitFieldNames ? '' : 'subtitleId')
+    ..aOB(19, _omitFieldNames ? '' : 'hasNext')
+    ..aOB(20, _omitFieldNames ? '' : 'hasPrev')
+    ..aOS(21, _omitFieldNames ? '' : 'error')
+    ..aOS(22, _omitFieldNames ? '' : 'profileName')
+    ..aOB(23, _omitFieldNames ? '' : 'textInput')
+    ..aOS(24, _omitFieldNames ? '' : 'skipLabel')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemotePlayerState clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemotePlayerState copyWith(void Function(RemotePlayerState) updates) =>
+      super.copyWith((message) => updates(message as RemotePlayerState))
+          as RemotePlayerState;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RemotePlayerState() / RemotePlayerState.new instead')
+  static RemotePlayerState create() => RemotePlayerState._();
+  static $pb.GeneratedMessage $_createMessage() => RemotePlayerState._();
+  @$core.override
+  RemotePlayerState createEmptyInstance() => RemotePlayerState._();
+  @$core.pragma('dart2js:noInline')
+  static RemotePlayerState getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RemotePlayerState>(
+          RemotePlayerState.$_createMessage);
+  static RemotePlayerState? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  RemotePlayerState_Phase get phase => $_getN(0);
+  @$pb.TagNumber(1)
+  set phase(RemotePlayerState_Phase value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPhase() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPhase() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get pluginId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set pluginId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPluginId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPluginId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get mediaId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set mediaId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMediaId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMediaId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get parentId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set parentId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasParentId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearParentId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get title => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set title($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasTitle() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearTitle() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get showTitle => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set showTitle($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasShowTitle() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearShowTitle() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get poster => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set poster($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPoster() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPoster() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get seasonNumber => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set seasonNumber($core.int value) => $_setSignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSeasonNumber() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSeasonNumber() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.int get episodeNumber => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set episodeNumber($core.int value) => $_setSignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasEpisodeNumber() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearEpisodeNumber() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  EpisodeNumbering get episodeNumbering => $_getN(9);
+  @$pb.TagNumber(10)
+  set episodeNumbering(EpisodeNumbering value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasEpisodeNumbering() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearEpisodeNumbering() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.double get position => $_getN(10);
+  @$pb.TagNumber(11)
+  set position($core.double value) => $_setDouble(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasPosition() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearPosition() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.double get duration => $_getN(11);
+  @$pb.TagNumber(12)
+  set duration($core.double value) => $_setDouble(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasDuration() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearDuration() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $core.bool get live => $_getBF(12);
+  @$pb.TagNumber(13)
+  set live($core.bool value) => $_setBool(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasLive() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearLive() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.bool get muted => $_getBF(13);
+  @$pb.TagNumber(14)
+  set muted($core.bool value) => $_setBool(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasMuted() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearMuted() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $pb.PbList<RemoteTrack> get audio => $_getList(14);
+
+  @$pb.TagNumber(16)
+  $pb.PbList<RemoteTrack> get subtitles => $_getList(15);
+
+  @$pb.TagNumber(17)
+  $core.String get audioId => $_getSZ(16);
+  @$pb.TagNumber(17)
+  set audioId($core.String value) => $_setString(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasAudioId() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearAudioId() => $_clearField(17);
+
+  @$pb.TagNumber(18)
+  $core.String get subtitleId => $_getSZ(17);
+  @$pb.TagNumber(18)
+  set subtitleId($core.String value) => $_setString(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasSubtitleId() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearSubtitleId() => $_clearField(18);
+
+  @$pb.TagNumber(19)
+  $core.bool get hasNext => $_getBF(18);
+  @$pb.TagNumber(19)
+  set hasNext($core.bool value) => $_setBool(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasHasNext() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearHasNext() => $_clearField(19);
+
+  @$pb.TagNumber(20)
+  $core.bool get hasPrev => $_getBF(19);
+  @$pb.TagNumber(20)
+  set hasPrev($core.bool value) => $_setBool(19, value);
+  @$pb.TagNumber(20)
+  $core.bool hasHasPrev() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearHasPrev() => $_clearField(20);
+
+  @$pb.TagNumber(21)
+  $core.String get error => $_getSZ(20);
+  @$pb.TagNumber(21)
+  set error($core.String value) => $_setString(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasError() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearError() => $_clearField(21);
+
+  @$pb.TagNumber(22)
+  $core.String get profileName => $_getSZ(21);
+  @$pb.TagNumber(22)
+  set profileName($core.String value) => $_setString(21, value);
+  @$pb.TagNumber(22)
+  $core.bool hasProfileName() => $_has(21);
+  @$pb.TagNumber(22)
+  void clearProfileName() => $_clearField(22);
+
+  @$pb.TagNumber(23)
+  $core.bool get textInput => $_getBF(22);
+  @$pb.TagNumber(23)
+  set textInput($core.bool value) => $_setBool(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasTextInput() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearTextInput() => $_clearField(23);
+
+  /// The skip prompt on screen ("Salta sigla", "Salta riassunto"…), "" for
+  /// none: REMOTE_SKIP presses it.
+  @$pb.TagNumber(24)
+  $core.String get skipLabel => $_getSZ(23);
+  @$pb.TagNumber(24)
+  set skipLabel($core.String value) => $_setString(23, value);
+  @$pb.TagNumber(24)
+  $core.bool hasSkipLabel() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearSkipLabel() => $_clearField(24);
+}
+
+/// "Play this" on a TV (a phone's Guarda, "Sposta sulla TV"): the same
+/// fields a Continue Watching resume carries — the TV opens that source and
+/// rebuilds the episode list around it itself.
+class RemotePlay extends $pb.GeneratedMessage {
+  factory RemotePlay({
+    $core.String? pluginId,
+    $core.String? streamId,
+    $core.String? sourceLabel,
+    $core.String? parentId,
+    $core.String? title,
+    $core.String? showTitle,
+    $core.String? poster,
+    $core.String? plot,
+    $core.double? startAt,
+    $core.bool? isLive,
+    $core.String? liveMediaId,
+    $core.int? seasonNumber,
+    $core.int? episodeNumber,
+  }) {
+    final result = RemotePlay._();
+    if (pluginId != null) result.pluginId = pluginId;
+    if (streamId != null) result.streamId = streamId;
+    if (sourceLabel != null) result.sourceLabel = sourceLabel;
+    if (parentId != null) result.parentId = parentId;
+    if (title != null) result.title = title;
+    if (showTitle != null) result.showTitle = showTitle;
+    if (poster != null) result.poster = poster;
+    if (plot != null) result.plot = plot;
+    if (startAt != null) result.startAt = startAt;
+    if (isLive != null) result.isLive = isLive;
+    if (liveMediaId != null) result.liveMediaId = liveMediaId;
+    if (seasonNumber != null) result.seasonNumber = seasonNumber;
+    if (episodeNumber != null) result.episodeNumber = episodeNumber;
+    return result;
+  }
+
+  RemotePlay._();
+
+  factory RemotePlay.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemotePlay()..mergeFromBuffer(data, registry);
+  factory RemotePlay.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemotePlay()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemotePlay',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: RemotePlay.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'pluginId')
+    ..aOS(2, _omitFieldNames ? '' : 'streamId')
+    ..aOS(3, _omitFieldNames ? '' : 'sourceLabel')
+    ..aOS(4, _omitFieldNames ? '' : 'parentId')
+    ..aOS(5, _omitFieldNames ? '' : 'title')
+    ..aOS(6, _omitFieldNames ? '' : 'showTitle')
+    ..aOS(7, _omitFieldNames ? '' : 'poster')
+    ..aOS(8, _omitFieldNames ? '' : 'plot')
+    ..aD(9, _omitFieldNames ? '' : 'startAt')
+    ..aOB(10, _omitFieldNames ? '' : 'isLive')
+    ..aOS(11, _omitFieldNames ? '' : 'liveMediaId')
+    ..aI(12, _omitFieldNames ? '' : 'seasonNumber')
+    ..aI(13, _omitFieldNames ? '' : 'episodeNumber')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemotePlay clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemotePlay copyWith(void Function(RemotePlay) updates) =>
+      super.copyWith((message) => updates(message as RemotePlay)) as RemotePlay;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RemotePlay() / RemotePlay.new instead')
+  static RemotePlay create() => RemotePlay._();
+  static $pb.GeneratedMessage $_createMessage() => RemotePlay._();
+  @$core.override
+  RemotePlay createEmptyInstance() => RemotePlay._();
+  @$core.pragma('dart2js:noInline')
+  static RemotePlay getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RemotePlay>(RemotePlay.$_createMessage);
+  static RemotePlay? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get pluginId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set pluginId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPluginId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPluginId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get streamId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set streamId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasStreamId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearStreamId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get sourceLabel => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set sourceLabel($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSourceLabel() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSourceLabel() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get parentId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set parentId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasParentId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearParentId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get title => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set title($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasTitle() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearTitle() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get showTitle => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set showTitle($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasShowTitle() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearShowTitle() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get poster => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set poster($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPoster() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPoster() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get plot => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set plot($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasPlot() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearPlot() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.double get startAt => $_getN(8);
+  @$pb.TagNumber(9)
+  set startAt($core.double value) => $_setDouble(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasStartAt() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearStartAt() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.bool get isLive => $_getBF(9);
+  @$pb.TagNumber(10)
+  set isLive($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasIsLive() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearIsLive() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.String get liveMediaId => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set liveMediaId($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasLiveMediaId() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearLiveMediaId() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.int get seasonNumber => $_getIZ(11);
+  @$pb.TagNumber(12)
+  set seasonNumber($core.int value) => $_setSignedInt32(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasSeasonNumber() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearSeasonNumber() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $core.int get episodeNumber => $_getIZ(12);
+  @$pb.TagNumber(13)
+  set episodeNumber($core.int value) => $_setSignedInt32(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasEpisodeNumber() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearEpisodeNumber() => $_clearField(13);
+}
+
+class RemoteTarget extends $pb.GeneratedMessage {
+  factory RemoteTarget({
+    $core.String? deviceId,
+    $core.String? label,
+    $core.String? platform,
+    RemotePlayerState? state,
+    $fixnum.Int64? lastSeen,
+    $core.bool? navigation,
+  }) {
+    final result = RemoteTarget._();
+    if (deviceId != null) result.deviceId = deviceId;
+    if (label != null) result.label = label;
+    if (platform != null) result.platform = platform;
+    if (state != null) result.state = state;
+    if (lastSeen != null) result.lastSeen = lastSeen;
+    if (navigation != null) result.navigation = navigation;
+    return result;
+  }
+
+  RemoteTarget._();
+
+  factory RemoteTarget.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoteTarget()..mergeFromBuffer(data, registry);
+  factory RemoteTarget.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoteTarget()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemoteTarget',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: RemoteTarget.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'deviceId')
+    ..aOS(2, _omitFieldNames ? '' : 'label')
+    ..aOS(3, _omitFieldNames ? '' : 'platform')
+    ..aOM<RemotePlayerState>(4, _omitFieldNames ? '' : 'state',
+        subBuilder: RemotePlayerState.$_createMessage)
+    ..aInt64(5, _omitFieldNames ? '' : 'lastSeen')
+    ..aOB(6, _omitFieldNames ? '' : 'navigation')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoteTarget clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoteTarget copyWith(void Function(RemoteTarget) updates) =>
+      super.copyWith((message) => updates(message as RemoteTarget))
+          as RemoteTarget;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RemoteTarget() / RemoteTarget.new instead')
+  static RemoteTarget create() => RemoteTarget._();
+  static $pb.GeneratedMessage $_createMessage() => RemoteTarget._();
+  @$core.override
+  RemoteTarget createEmptyInstance() => RemoteTarget._();
+  @$core.pragma('dart2js:noInline')
+  static RemoteTarget getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RemoteTarget>(
+          RemoteTarget.$_createMessage);
+  static RemoteTarget? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get deviceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set deviceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDeviceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDeviceId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get label => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set label($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLabel() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLabel() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get platform => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set platform($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPlatform() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPlatform() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  RemotePlayerState get state => $_getN(3);
+  @$pb.TagNumber(4)
+  set state(RemotePlayerState value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasState() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearState() => $_clearField(4);
+  @$pb.TagNumber(4)
+  RemotePlayerState ensureState() => $_ensure(3);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get lastSeen => $_getI64(4);
+  @$pb.TagNumber(5)
+  set lastSeen($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLastSeen() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLastSeen() => $_clearField(5);
+
+  /// The TV can be driven with the arrows/OK/Back (Android TV); false: only
+  /// the player commands (Vega).
+  @$pb.TagNumber(6)
+  $core.bool get navigation => $_getBF(5);
+  @$pb.TagNumber(6)
+  set navigation($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasNavigation() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearNavigation() => $_clearField(6);
+}
+
+enum RemoteCommand_Cmd {
+  play,
+  action,
+  seekTo,
+  seekBy,
+  audioId,
+  subtitleId,
+  text,
+  notSet
+}
+
+class RemoteCommand extends $pb.GeneratedMessage {
+  factory RemoteCommand({
+    $fixnum.Int64? seq,
+    $core.String? fromDeviceId,
+    $core.String? fromLabel,
+    $core.String? profileId,
+    RemotePlay? play,
+    RemoteAction? action,
+    $core.double? seekTo,
+    $core.double? seekBy,
+    $core.String? audioId,
+    $core.String? subtitleId,
+    $core.String? text,
+  }) {
+    final result = RemoteCommand._();
+    if (seq != null) result.seq = seq;
+    if (fromDeviceId != null) result.fromDeviceId = fromDeviceId;
+    if (fromLabel != null) result.fromLabel = fromLabel;
+    if (profileId != null) result.profileId = profileId;
+    if (play != null) result.play = play;
+    if (action != null) result.action = action;
+    if (seekTo != null) result.seekTo = seekTo;
+    if (seekBy != null) result.seekBy = seekBy;
+    if (audioId != null) result.audioId = audioId;
+    if (subtitleId != null) result.subtitleId = subtitleId;
+    if (text != null) result.text = text;
+    return result;
+  }
+
+  RemoteCommand._();
+
+  factory RemoteCommand.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoteCommand()..mergeFromBuffer(data, registry);
+  factory RemoteCommand.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoteCommand()..mergeFromJson(json, registry);
+
+  static const $core.Map<$core.int, RemoteCommand_Cmd> _RemoteCommand_CmdByTag =
+      {
+    10: RemoteCommand_Cmd.play,
+    11: RemoteCommand_Cmd.action,
+    12: RemoteCommand_Cmd.seekTo,
+    13: RemoteCommand_Cmd.seekBy,
+    14: RemoteCommand_Cmd.audioId,
+    15: RemoteCommand_Cmd.subtitleId,
+    16: RemoteCommand_Cmd.text,
+    0: RemoteCommand_Cmd.notSet
+  };
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemoteCommand',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: RemoteCommand.$_createMessage)
+    ..oo(0, [10, 11, 12, 13, 14, 15, 16])
+    ..aInt64(1, _omitFieldNames ? '' : 'seq')
+    ..aOS(2, _omitFieldNames ? '' : 'fromDeviceId')
+    ..aOS(3, _omitFieldNames ? '' : 'fromLabel')
+    ..aOS(4, _omitFieldNames ? '' : 'profileId')
+    ..aOM<RemotePlay>(10, _omitFieldNames ? '' : 'play',
+        subBuilder: RemotePlay.$_createMessage)
+    ..aE<RemoteAction>(11, _omitFieldNames ? '' : 'action',
+        enumValues: RemoteAction.values)
+    ..aD(12, _omitFieldNames ? '' : 'seekTo')
+    ..aD(13, _omitFieldNames ? '' : 'seekBy')
+    ..aOS(14, _omitFieldNames ? '' : 'audioId')
+    ..aOS(15, _omitFieldNames ? '' : 'subtitleId')
+    ..aOS(16, _omitFieldNames ? '' : 'text')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoteCommand clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoteCommand copyWith(void Function(RemoteCommand) updates) =>
+      super.copyWith((message) => updates(message as RemoteCommand))
+          as RemoteCommand;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RemoteCommand() / RemoteCommand.new instead')
+  static RemoteCommand create() => RemoteCommand._();
+  static $pb.GeneratedMessage $_createMessage() => RemoteCommand._();
+  @$core.override
+  RemoteCommand createEmptyInstance() => RemoteCommand._();
+  @$core.pragma('dart2js:noInline')
+  static RemoteCommand getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RemoteCommand>(
+          RemoteCommand.$_createMessage);
+  static RemoteCommand? _defaultInstance;
+
+  @$pb.TagNumber(10)
+  @$pb.TagNumber(11)
+  @$pb.TagNumber(12)
+  @$pb.TagNumber(13)
+  @$pb.TagNumber(14)
+  @$pb.TagNumber(15)
+  @$pb.TagNumber(16)
+  RemoteCommand_Cmd whichCmd() => _RemoteCommand_CmdByTag[$_whichOneof(0)]!;
+  @$pb.TagNumber(10)
+  @$pb.TagNumber(11)
+  @$pb.TagNumber(12)
+  @$pb.TagNumber(13)
+  @$pb.TagNumber(14)
+  @$pb.TagNumber(15)
+  @$pb.TagNumber(16)
+  void clearCmd() => $_clearField($_whichOneof(0));
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get seq => $_getI64(0);
+  @$pb.TagNumber(1)
+  set seq($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSeq() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSeq() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get fromDeviceId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set fromDeviceId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFromDeviceId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFromDeviceId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get fromLabel => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set fromLabel($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFromLabel() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFromLabel() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get profileId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set profileId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasProfileId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearProfileId() => $_clearField(4);
+
+  @$pb.TagNumber(10)
+  RemotePlay get play => $_getN(4);
+  @$pb.TagNumber(10)
+  set play(RemotePlay value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasPlay() => $_has(4);
+  @$pb.TagNumber(10)
+  void clearPlay() => $_clearField(10);
+  @$pb.TagNumber(10)
+  RemotePlay ensurePlay() => $_ensure(4);
+
+  @$pb.TagNumber(11)
+  RemoteAction get action => $_getN(5);
+  @$pb.TagNumber(11)
+  set action(RemoteAction value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasAction() => $_has(5);
+  @$pb.TagNumber(11)
+  void clearAction() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.double get seekTo => $_getN(6);
+  @$pb.TagNumber(12)
+  set seekTo($core.double value) => $_setDouble(6, value);
+  @$pb.TagNumber(12)
+  $core.bool hasSeekTo() => $_has(6);
+  @$pb.TagNumber(12)
+  void clearSeekTo() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $core.double get seekBy => $_getN(7);
+  @$pb.TagNumber(13)
+  set seekBy($core.double value) => $_setDouble(7, value);
+  @$pb.TagNumber(13)
+  $core.bool hasSeekBy() => $_has(7);
+  @$pb.TagNumber(13)
+  void clearSeekBy() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.String get audioId => $_getSZ(8);
+  @$pb.TagNumber(14)
+  set audioId($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(14)
+  $core.bool hasAudioId() => $_has(8);
+  @$pb.TagNumber(14)
+  void clearAudioId() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.String get subtitleId => $_getSZ(9);
+  @$pb.TagNumber(15)
+  set subtitleId($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(15)
+  $core.bool hasSubtitleId() => $_has(9);
+  @$pb.TagNumber(15)
+  void clearSubtitleId() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $core.String get text => $_getSZ(10);
+  @$pb.TagNumber(16)
+  set text($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(16)
+  $core.bool hasText() => $_has(10);
+  @$pb.TagNumber(16)
+  void clearText() => $_clearField(16);
+}
+
+class PollRemoteRequest extends $pb.GeneratedMessage {
+  factory PollRemoteRequest({
+    $fixnum.Int64? afterSeq,
+    RemotePlayerState? state,
+    $core.String? platform,
+    $core.bool? navigation,
+  }) {
+    final result = PollRemoteRequest._();
+    if (afterSeq != null) result.afterSeq = afterSeq;
+    if (state != null) result.state = state;
+    if (platform != null) result.platform = platform;
+    if (navigation != null) result.navigation = navigation;
+    return result;
+  }
+
+  PollRemoteRequest._();
+
+  factory PollRemoteRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PollRemoteRequest()..mergeFromBuffer(data, registry);
+  factory PollRemoteRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PollRemoteRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PollRemoteRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: PollRemoteRequest.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'afterSeq')
+    ..aOM<RemotePlayerState>(2, _omitFieldNames ? '' : 'state',
+        subBuilder: RemotePlayerState.$_createMessage)
+    ..aOS(3, _omitFieldNames ? '' : 'platform')
+    ..aOB(4, _omitFieldNames ? '' : 'navigation')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PollRemoteRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PollRemoteRequest copyWith(void Function(PollRemoteRequest) updates) =>
+      super.copyWith((message) => updates(message as PollRemoteRequest))
+          as PollRemoteRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PollRemoteRequest() / PollRemoteRequest.new instead')
+  static PollRemoteRequest create() => PollRemoteRequest._();
+  static $pb.GeneratedMessage $_createMessage() => PollRemoteRequest._();
+  @$core.override
+  PollRemoteRequest createEmptyInstance() => PollRemoteRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PollRemoteRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PollRemoteRequest>(
+          PollRemoteRequest.$_createMessage);
+  static PollRemoteRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get afterSeq => $_getI64(0);
+  @$pb.TagNumber(1)
+  set afterSeq($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAfterSeq() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAfterSeq() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  RemotePlayerState get state => $_getN(1);
+  @$pb.TagNumber(2)
+  set state(RemotePlayerState value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasState() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearState() => $_clearField(2);
+  @$pb.TagNumber(2)
+  RemotePlayerState ensureState() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  $core.String get platform => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set platform($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPlatform() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPlatform() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get navigation => $_getBF(3);
+  @$pb.TagNumber(4)
+  set navigation($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasNavigation() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearNavigation() => $_clearField(4);
+}
+
+class PollRemoteResponse extends $pb.GeneratedMessage {
+  factory PollRemoteResponse({
+    $core.Iterable<RemoteCommand>? commands,
+    $fixnum.Int64? seq,
+  }) {
+    final result = PollRemoteResponse._();
+    if (commands != null) result.commands.addAll(commands);
+    if (seq != null) result.seq = seq;
+    return result;
+  }
+
+  PollRemoteResponse._();
+
+  factory PollRemoteResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PollRemoteResponse()..mergeFromBuffer(data, registry);
+  factory PollRemoteResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PollRemoteResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PollRemoteResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: PollRemoteResponse.$_createMessage)
+    ..pPM<RemoteCommand>(1, _omitFieldNames ? '' : 'commands',
+        subBuilder: RemoteCommand.$_createMessage)
+    ..aInt64(2, _omitFieldNames ? '' : 'seq')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PollRemoteResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PollRemoteResponse copyWith(void Function(PollRemoteResponse) updates) =>
+      super.copyWith((message) => updates(message as PollRemoteResponse))
+          as PollRemoteResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PollRemoteResponse() / PollRemoteResponse.new instead')
+  static PollRemoteResponse create() => PollRemoteResponse._();
+  static $pb.GeneratedMessage $_createMessage() => PollRemoteResponse._();
+  @$core.override
+  PollRemoteResponse createEmptyInstance() => PollRemoteResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PollRemoteResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PollRemoteResponse>(
+          PollRemoteResponse.$_createMessage);
+  static PollRemoteResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<RemoteCommand> get commands => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get seq => $_getI64(1);
+  @$pb.TagNumber(2)
+  set seq($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSeq() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSeq() => $_clearField(2);
+}
+
+class ReportRemoteStateRequest extends $pb.GeneratedMessage {
+  factory ReportRemoteStateRequest({
+    RemotePlayerState? state,
+  }) {
+    final result = ReportRemoteStateRequest._();
+    if (state != null) result.state = state;
+    return result;
+  }
+
+  ReportRemoteStateRequest._();
+
+  factory ReportRemoteStateRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReportRemoteStateRequest()..mergeFromBuffer(data, registry);
+  factory ReportRemoteStateRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReportRemoteStateRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ReportRemoteStateRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: ReportRemoteStateRequest.$_createMessage)
+    ..aOM<RemotePlayerState>(1, _omitFieldNames ? '' : 'state',
+        subBuilder: RemotePlayerState.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReportRemoteStateRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReportRemoteStateRequest copyWith(
+          void Function(ReportRemoteStateRequest) updates) =>
+      super.copyWith((message) => updates(message as ReportRemoteStateRequest))
+          as ReportRemoteStateRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ReportRemoteStateRequest() / ReportRemoteStateRequest.new instead')
+  static ReportRemoteStateRequest create() => ReportRemoteStateRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ReportRemoteStateRequest._();
+  @$core.override
+  ReportRemoteStateRequest createEmptyInstance() =>
+      ReportRemoteStateRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ReportRemoteStateRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ReportRemoteStateRequest>(
+          ReportRemoteStateRequest.$_createMessage);
+  static ReportRemoteStateRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  RemotePlayerState get state => $_getN(0);
+  @$pb.TagNumber(1)
+  set state(RemotePlayerState value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasState() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearState() => $_clearField(1);
+  @$pb.TagNumber(1)
+  RemotePlayerState ensureState() => $_ensure(0);
+}
+
+class ReportRemoteStateResponse extends $pb.GeneratedMessage {
+  factory ReportRemoteStateResponse() => ReportRemoteStateResponse._();
+
+  ReportRemoteStateResponse._();
+
+  factory ReportRemoteStateResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReportRemoteStateResponse()..mergeFromBuffer(data, registry);
+  factory ReportRemoteStateResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReportRemoteStateResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ReportRemoteStateResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: ReportRemoteStateResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReportRemoteStateResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReportRemoteStateResponse copyWith(
+          void Function(ReportRemoteStateResponse) updates) =>
+      super.copyWith((message) => updates(message as ReportRemoteStateResponse))
+          as ReportRemoteStateResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ReportRemoteStateResponse() / ReportRemoteStateResponse.new instead')
+  static ReportRemoteStateResponse create() => ReportRemoteStateResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ReportRemoteStateResponse._();
+  @$core.override
+  ReportRemoteStateResponse createEmptyInstance() =>
+      ReportRemoteStateResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ReportRemoteStateResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ReportRemoteStateResponse>(
+          ReportRemoteStateResponse.$_createMessage);
+  static ReportRemoteStateResponse? _defaultInstance;
+}
+
+class ListRemoteTargetsRequest extends $pb.GeneratedMessage {
+  factory ListRemoteTargetsRequest() => ListRemoteTargetsRequest._();
+
+  ListRemoteTargetsRequest._();
+
+  factory ListRemoteTargetsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRemoteTargetsRequest()..mergeFromBuffer(data, registry);
+  factory ListRemoteTargetsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRemoteTargetsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListRemoteTargetsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: ListRemoteTargetsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRemoteTargetsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRemoteTargetsRequest copyWith(
+          void Function(ListRemoteTargetsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListRemoteTargetsRequest))
+          as ListRemoteTargetsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListRemoteTargetsRequest() / ListRemoteTargetsRequest.new instead')
+  static ListRemoteTargetsRequest create() => ListRemoteTargetsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListRemoteTargetsRequest._();
+  @$core.override
+  ListRemoteTargetsRequest createEmptyInstance() =>
+      ListRemoteTargetsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListRemoteTargetsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListRemoteTargetsRequest>(
+          ListRemoteTargetsRequest.$_createMessage);
+  static ListRemoteTargetsRequest? _defaultInstance;
+}
+
+class ListRemoteTargetsResponse extends $pb.GeneratedMessage {
+  factory ListRemoteTargetsResponse({
+    $core.Iterable<RemoteTarget>? targets,
+    $core.bool? lan,
+  }) {
+    final result = ListRemoteTargetsResponse._();
+    if (targets != null) result.targets.addAll(targets);
+    if (lan != null) result.lan = lan;
+    return result;
+  }
+
+  ListRemoteTargetsResponse._();
+
+  factory ListRemoteTargetsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRemoteTargetsResponse()..mergeFromBuffer(data, registry);
+  factory ListRemoteTargetsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRemoteTargetsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListRemoteTargetsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: ListRemoteTargetsResponse.$_createMessage)
+    ..pPM<RemoteTarget>(1, _omitFieldNames ? '' : 'targets',
+        subBuilder: RemoteTarget.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'lan')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRemoteTargetsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRemoteTargetsResponse copyWith(
+          void Function(ListRemoteTargetsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListRemoteTargetsResponse))
+          as ListRemoteTargetsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListRemoteTargetsResponse() / ListRemoteTargetsResponse.new instead')
+  static ListRemoteTargetsResponse create() => ListRemoteTargetsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListRemoteTargetsResponse._();
+  @$core.override
+  ListRemoteTargetsResponse createEmptyInstance() =>
+      ListRemoteTargetsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListRemoteTargetsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListRemoteTargetsResponse>(
+          ListRemoteTargetsResponse.$_createMessage);
+  static ListRemoteTargetsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<RemoteTarget> get targets => $_getList(0);
+
+  /// This caller may send commands (home network or Tailscale).
+  @$pb.TagNumber(2)
+  $core.bool get lan => $_getBF(1);
+  @$pb.TagNumber(2)
+  set lan($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLan() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLan() => $_clearField(2);
+}
+
+class SendRemoteCommandRequest extends $pb.GeneratedMessage {
+  factory SendRemoteCommandRequest({
+    $core.String? targetDeviceId,
+    RemoteCommand? command,
+  }) {
+    final result = SendRemoteCommandRequest._();
+    if (targetDeviceId != null) result.targetDeviceId = targetDeviceId;
+    if (command != null) result.command = command;
+    return result;
+  }
+
+  SendRemoteCommandRequest._();
+
+  factory SendRemoteCommandRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendRemoteCommandRequest()..mergeFromBuffer(data, registry);
+  factory SendRemoteCommandRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendRemoteCommandRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SendRemoteCommandRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: SendRemoteCommandRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'targetDeviceId')
+    ..aOM<RemoteCommand>(2, _omitFieldNames ? '' : 'command',
+        subBuilder: RemoteCommand.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendRemoteCommandRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendRemoteCommandRequest copyWith(
+          void Function(SendRemoteCommandRequest) updates) =>
+      super.copyWith((message) => updates(message as SendRemoteCommandRequest))
+          as SendRemoteCommandRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SendRemoteCommandRequest() / SendRemoteCommandRequest.new instead')
+  static SendRemoteCommandRequest create() => SendRemoteCommandRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SendRemoteCommandRequest._();
+  @$core.override
+  SendRemoteCommandRequest createEmptyInstance() =>
+      SendRemoteCommandRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SendRemoteCommandRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SendRemoteCommandRequest>(
+          SendRemoteCommandRequest.$_createMessage);
+  static SendRemoteCommandRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get targetDeviceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set targetDeviceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTargetDeviceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTargetDeviceId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  RemoteCommand get command => $_getN(1);
+  @$pb.TagNumber(2)
+  set command(RemoteCommand value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCommand() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCommand() => $_clearField(2);
+  @$pb.TagNumber(2)
+  RemoteCommand ensureCommand() => $_ensure(1);
+}
+
+class SendRemoteCommandResponse extends $pb.GeneratedMessage {
+  factory SendRemoteCommandResponse({
+    $core.bool? delivered,
+    $core.String? reason,
+  }) {
+    final result = SendRemoteCommandResponse._();
+    if (delivered != null) result.delivered = delivered;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  SendRemoteCommandResponse._();
+
+  factory SendRemoteCommandResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendRemoteCommandResponse()..mergeFromBuffer(data, registry);
+  factory SendRemoteCommandResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendRemoteCommandResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SendRemoteCommandResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: SendRemoteCommandResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'delivered')
+    ..aOS(2, _omitFieldNames ? '' : 'reason')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendRemoteCommandResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendRemoteCommandResponse copyWith(
+          void Function(SendRemoteCommandResponse) updates) =>
+      super.copyWith((message) => updates(message as SendRemoteCommandResponse))
+          as SendRemoteCommandResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SendRemoteCommandResponse() / SendRemoteCommandResponse.new instead')
+  static SendRemoteCommandResponse create() => SendRemoteCommandResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SendRemoteCommandResponse._();
+  @$core.override
+  SendRemoteCommandResponse createEmptyInstance() =>
+      SendRemoteCommandResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SendRemoteCommandResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SendRemoteCommandResponse>(
+          SendRemoteCommandResponse.$_createMessage);
+  static SendRemoteCommandResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get delivered => $_getBF(0);
+  @$pb.TagNumber(1)
+  set delivered($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDelivered() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDelivered() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get reason => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set reason($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReason() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReason() => $_clearField(2);
+}
+
+class WatchRemoteStateRequest extends $pb.GeneratedMessage {
+  factory WatchRemoteStateRequest({
+    $core.String? targetDeviceId,
+    $fixnum.Int64? afterVersion,
+  }) {
+    final result = WatchRemoteStateRequest._();
+    if (targetDeviceId != null) result.targetDeviceId = targetDeviceId;
+    if (afterVersion != null) result.afterVersion = afterVersion;
+    return result;
+  }
+
+  WatchRemoteStateRequest._();
+
+  factory WatchRemoteStateRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WatchRemoteStateRequest()..mergeFromBuffer(data, registry);
+  factory WatchRemoteStateRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WatchRemoteStateRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'WatchRemoteStateRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: WatchRemoteStateRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'targetDeviceId')
+    ..aInt64(2, _omitFieldNames ? '' : 'afterVersion')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WatchRemoteStateRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WatchRemoteStateRequest copyWith(
+          void Function(WatchRemoteStateRequest) updates) =>
+      super.copyWith((message) => updates(message as WatchRemoteStateRequest))
+          as WatchRemoteStateRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use WatchRemoteStateRequest() / WatchRemoteStateRequest.new instead')
+  static WatchRemoteStateRequest create() => WatchRemoteStateRequest._();
+  static $pb.GeneratedMessage $_createMessage() => WatchRemoteStateRequest._();
+  @$core.override
+  WatchRemoteStateRequest createEmptyInstance() => WatchRemoteStateRequest._();
+  @$core.pragma('dart2js:noInline')
+  static WatchRemoteStateRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<WatchRemoteStateRequest>(
+          WatchRemoteStateRequest.$_createMessage);
+  static WatchRemoteStateRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get targetDeviceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set targetDeviceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTargetDeviceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTargetDeviceId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get afterVersion => $_getI64(1);
+  @$pb.TagNumber(2)
+  set afterVersion($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAfterVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAfterVersion() => $_clearField(2);
+}
+
+class WatchRemoteStateResponse extends $pb.GeneratedMessage {
+  factory WatchRemoteStateResponse({
+    RemotePlayerState? state,
+    $fixnum.Int64? version,
+    $core.bool? online,
+  }) {
+    final result = WatchRemoteStateResponse._();
+    if (state != null) result.state = state;
+    if (version != null) result.version = version;
+    if (online != null) result.online = online;
+    return result;
+  }
+
+  WatchRemoteStateResponse._();
+
+  factory WatchRemoteStateResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WatchRemoteStateResponse()..mergeFromBuffer(data, registry);
+  factory WatchRemoteStateResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WatchRemoteStateResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'WatchRemoteStateResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: WatchRemoteStateResponse.$_createMessage)
+    ..aOM<RemotePlayerState>(1, _omitFieldNames ? '' : 'state',
+        subBuilder: RemotePlayerState.$_createMessage)
+    ..aInt64(2, _omitFieldNames ? '' : 'version')
+    ..aOB(3, _omitFieldNames ? '' : 'online')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WatchRemoteStateResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WatchRemoteStateResponse copyWith(
+          void Function(WatchRemoteStateResponse) updates) =>
+      super.copyWith((message) => updates(message as WatchRemoteStateResponse))
+          as WatchRemoteStateResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use WatchRemoteStateResponse() / WatchRemoteStateResponse.new instead')
+  static WatchRemoteStateResponse create() => WatchRemoteStateResponse._();
+  static $pb.GeneratedMessage $_createMessage() => WatchRemoteStateResponse._();
+  @$core.override
+  WatchRemoteStateResponse createEmptyInstance() =>
+      WatchRemoteStateResponse._();
+  @$core.pragma('dart2js:noInline')
+  static WatchRemoteStateResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<WatchRemoteStateResponse>(
+          WatchRemoteStateResponse.$_createMessage);
+  static WatchRemoteStateResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  RemotePlayerState get state => $_getN(0);
+  @$pb.TagNumber(1)
+  set state(RemotePlayerState value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasState() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearState() => $_clearField(1);
+  @$pb.TagNumber(1)
+  RemotePlayerState ensureState() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get version => $_getI64(1);
+  @$pb.TagNumber(2)
+  set version($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearVersion() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get online => $_getBF(2);
+  @$pb.TagNumber(3)
+  set online($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasOnline() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearOnline() => $_clearField(3);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

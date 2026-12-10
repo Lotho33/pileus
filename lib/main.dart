@@ -17,6 +17,8 @@ import 'core/router/app_router.dart';
 import 'core/theme/app_scale.dart';
 import 'core/theme/app_theme.dart';
 import 'shared/utils/back_dispatch.dart';
+import 'core/grpc/clients/media_client.dart' show RemotePlay;
+import 'features/remote/remote_receiver.dart';
 import 'features/auth/bloc/auth_bloc.dart';
 import 'features/auth/bloc/auth_state.dart';
 import 'features/settings/data/settings_repository.dart';
@@ -266,6 +268,17 @@ class _PileusAppState extends State<PileusApp> with WidgetsBindingObserver {
     // key event the focus tree already handled — so a single press
     // otherwise pops twice (only on Android; Linux has no platform back).
     WidgetsBinding.instance.addObserver(this);
+    RemoteReceiver.instance.goHome = () => appRouter.go('/home');
+    // A phone's "Guarda su TV": like resuming from Continue Watching (the
+    // player rebuilds the episode list itself), over whatever was open — a
+    // player included, which closes first.
+    RemoteReceiver.instance.play = (RemotePlay p) {
+      appRouter.go('/home');
+      appRouter.push(
+        '/player/${p.pluginId}/${Uri.encodeComponent(p.streamId)}',
+        extra: remotePlayExtra(p),
+      );
+    };
     if (kIsWeb) {
       FocusManager.instance.addEarlyKeyEventHandler(_webRemoteBack);
       FocusManager.instance.addLateKeyEventHandler(_webBackFallback);
@@ -317,6 +330,20 @@ class _PileusAppState extends State<PileusApp> with WidgetsBindingObserver {
     return KeyEventResult.ignored;
   }
 
+  // Remote control: polls only while the app is on screen and in a profile.
+  bool _remoteAuthed = false;
+  bool _foreground = true;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground && _remoteAuthed) {
+      RemoteReceiver.instance.start();
+    } else if (!_foreground) {
+      RemoteReceiver.instance.stop();
+    }
+  }
+
   @override
   Future<bool> didPopRoute() async {
     // true = "handled, don't pop". Swallow when a key-path Back handler just
@@ -337,6 +364,17 @@ class _PileusAppState extends State<PileusApp> with WidgetsBindingObserver {
                 .setCredentials(state.jwt, state.activeProfileId);
           } else if (state is DevicePairingRequired) {
             getIt<AuthInterceptor>().clear();
+          }
+          // Remote control from a phone (remote_receiver.dart): listening
+          // while paired and inside a profile.
+          if (state is AuthenticatedState) {
+            _remoteAuthed = true;
+            if (_foreground) RemoteReceiver.instance.start();
+          } else if (state is DevicePairingRequired ||
+              state is ServerDiscoveryRequired ||
+              state is ProfileSelectionRequired) {
+            _remoteAuthed = false;
+            RemoteReceiver.instance.stop();
           }
           // Forces navigation back to the start of the auth flow no matter
           // how deep the user currently is (home, player, settings, ...) —

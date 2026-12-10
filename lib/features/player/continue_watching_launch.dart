@@ -41,4 +41,10 @@ Map<String, dynamic> continueWatchingPlayerExtra(
       // starts (it may walk several season directories — not worth blocking
       // the tap on); it just needs to know which plugin to ask.
       if (item.parentID.isNotEmpty) 'pluginId': item.providerID,
+      // Not read by PlaybackArgs: for a resume sent to a TV (remote_cast.dart),
+      // which rebuilds the episode list around this episode number.
+      if (item.episodeNumber > 0) ...{
+        'seasonNumber': item.seasonNumber,
+        'episodeNumber': item.episodeNumber,
+      },
     };

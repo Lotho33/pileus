@@ -21,6 +21,7 @@ import '../../../../shared/widgets/on_screen_keyboard.dart';
 import '../../../../shared/widgets/open_catalog_item.dart';
 import '../../../../shared/widgets/pileus_spinner.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
+import '../../../remote/remote_receiver.dart';
 import '../../bloc/discovery_bloc.dart';
 import '../../data/media_repository.dart';
 import '../../bloc/discovery_event.dart';

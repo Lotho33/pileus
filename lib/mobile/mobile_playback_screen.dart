@@ -49,6 +49,7 @@ import '../core/pip.dart';
 import '../features/player/live_failover.dart';
 import '../features/player/source_preference.dart';
 import '../features/settings/data/settings_repository.dart';
+import '../features/remote/remote_cast.dart';
 import '../shared/player/playback_progress.dart';
 import '../shared/player/player_loading_backdrop.dart';
 import '../shared/utils/tap_guard.dart';
@@ -88,7 +89,8 @@ class MobilePlaybackScreen extends StatelessWidget {
           bloc.add(SelectStreamEvent(
               pluginId: pluginId,
               streamId: direct,
-              startPositionSec: startPositionSec));
+              startPositionSec: startPositionSec,
+              takeOver: args.takeOver));
         } else {
           bloc.add(InitializeVideoEvent(
             pluginId: pluginId,
@@ -96,6 +98,7 @@ class MobilePlaybackScreen extends StatelessWidget {
             preferredLabel: args.sourceLabel,
             seriesId: args.parentId,
             startPositionSec: startPositionSec,
+            takeOver: args.takeOver,
           ));
         }
         return bloc;
@@ -1622,6 +1625,18 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                             _goToNextEpisode();
                           },
                   ),
+                IconButton(
+                  icon: const Icon(Icons.cast_rounded, color: Colors.white),
+                  tooltip: 'Sposta sulla TV',
+                  onPressed: () => RemoteCast.instance.moveFromPlayer(
+                    context,
+                    RemoteCast.playFromArgs(
+                        _currentArgs(),
+                        _progress.mediaId,
+                        _engine.position.inMilliseconds / 1000),
+                    exit: _exit,
+                  ),
+                ),
                 IconButton(
                   icon: const Icon(Icons.info_outline_rounded,
                       color: Colors.white),

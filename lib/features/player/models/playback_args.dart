@@ -119,7 +119,14 @@ class PlaybackArgs {
     this.genres = const [],
     this.year = 0,
     this.languageNotice = '',
+    this.takeOver = false,
   });
+
+  /// Started by a phone's remote control ("Guarda su TV", "Sposta sulla TV",
+  /// "Guarda qui"): playback moves here straight away (ResolveRequest
+  /// take_over) instead of asking, like the "Guarda qui" of the
+  /// "profilo in uso" prompt — the user just asked for it on purpose.
+  final bool takeOver;
 
   factory PlaybackArgs.fromExtra(
     Map<String, dynamic>? extra, {
@@ -173,6 +180,7 @@ class PlaybackArgs {
       durationSeconds: (extra?['durationSeconds'] as num?)?.toInt() ?? 0,
       genres: (extra?['genres'] as List?)?.cast<String>() ?? const [],
       year: (extra?['year'] as num?)?.toInt() ?? 0,
+      takeOver: extra?['takeOver'] == true,
     );
   }
 

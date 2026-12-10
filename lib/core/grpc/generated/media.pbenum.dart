@@ -72,5 +72,105 @@ class SeasonKind extends $pb.ProtobufEnum {
   const SeasonKind._(super.value, super.name);
 }
 
+class RemoteAction extends $pb.ProtobufEnum {
+  static const RemoteAction REMOTE_ACTION_UNSPECIFIED =
+      RemoteAction._(0, _omitEnumNames ? '' : 'REMOTE_ACTION_UNSPECIFIED');
+  static const RemoteAction REMOTE_PLAY =
+      RemoteAction._(1, _omitEnumNames ? '' : 'REMOTE_PLAY');
+  static const RemoteAction REMOTE_PAUSE =
+      RemoteAction._(2, _omitEnumNames ? '' : 'REMOTE_PAUSE');
+  static const RemoteAction REMOTE_TOGGLE =
+      RemoteAction._(3, _omitEnumNames ? '' : 'REMOTE_TOGGLE');
+  static const RemoteAction REMOTE_STOP =
+      RemoteAction._(4, _omitEnumNames ? '' : 'REMOTE_STOP');
+  static const RemoteAction REMOTE_NEXT =
+      RemoteAction._(5, _omitEnumNames ? '' : 'REMOTE_NEXT');
+  static const RemoteAction REMOTE_PREVIOUS =
+      RemoteAction._(6, _omitEnumNames ? '' : 'REMOTE_PREVIOUS');
+  static const RemoteAction REMOTE_MUTE =
+      RemoteAction._(7, _omitEnumNames ? '' : 'REMOTE_MUTE');
+  static const RemoteAction REMOTE_UNMUTE =
+      RemoteAction._(8, _omitEnumNames ? '' : 'REMOTE_UNMUTE');
+  static const RemoteAction REMOTE_SKIP =
+      RemoteAction._(9, _omitEnumNames ? '' : 'REMOTE_SKIP');
+
+  /// The TV's own interface, as its remote's keys (RemoteTarget.navigation).
+  static const RemoteAction REMOTE_KEY_UP =
+      RemoteAction._(20, _omitEnumNames ? '' : 'REMOTE_KEY_UP');
+  static const RemoteAction REMOTE_KEY_DOWN =
+      RemoteAction._(21, _omitEnumNames ? '' : 'REMOTE_KEY_DOWN');
+  static const RemoteAction REMOTE_KEY_LEFT =
+      RemoteAction._(22, _omitEnumNames ? '' : 'REMOTE_KEY_LEFT');
+  static const RemoteAction REMOTE_KEY_RIGHT =
+      RemoteAction._(23, _omitEnumNames ? '' : 'REMOTE_KEY_RIGHT');
+  static const RemoteAction REMOTE_KEY_OK =
+      RemoteAction._(24, _omitEnumNames ? '' : 'REMOTE_KEY_OK');
+  static const RemoteAction REMOTE_KEY_BACK =
+      RemoteAction._(25, _omitEnumNames ? '' : 'REMOTE_KEY_BACK');
+  static const RemoteAction REMOTE_KEY_HOME =
+      RemoteAction._(26, _omitEnumNames ? '' : 'REMOTE_KEY_HOME');
+
+  static const $core.List<RemoteAction> values = <RemoteAction>[
+    REMOTE_ACTION_UNSPECIFIED,
+    REMOTE_PLAY,
+    REMOTE_PAUSE,
+    REMOTE_TOGGLE,
+    REMOTE_STOP,
+    REMOTE_NEXT,
+    REMOTE_PREVIOUS,
+    REMOTE_MUTE,
+    REMOTE_UNMUTE,
+    REMOTE_SKIP,
+    REMOTE_KEY_UP,
+    REMOTE_KEY_DOWN,
+    REMOTE_KEY_LEFT,
+    REMOTE_KEY_RIGHT,
+    REMOTE_KEY_OK,
+    REMOTE_KEY_BACK,
+    REMOTE_KEY_HOME,
+  ];
+
+  static final $core.Map<$core.int, RemoteAction> _byValue =
+      $pb.ProtobufEnum.initByValue(values);
+  static RemoteAction? valueOf($core.int value) => _byValue[value];
+
+  const RemoteAction._(super.value, super.name);
+}
+
+class RemotePlayerState_Phase extends $pb.ProtobufEnum {
+  static const RemotePlayerState_Phase IDLE =
+      RemotePlayerState_Phase._(0, _omitEnumNames ? '' : 'IDLE');
+  static const RemotePlayerState_Phase LOADING =
+      RemotePlayerState_Phase._(1, _omitEnumNames ? '' : 'LOADING');
+  static const RemotePlayerState_Phase PLAYING =
+      RemotePlayerState_Phase._(2, _omitEnumNames ? '' : 'PLAYING');
+  static const RemotePlayerState_Phase PAUSED =
+      RemotePlayerState_Phase._(3, _omitEnumNames ? '' : 'PAUSED');
+  static const RemotePlayerState_Phase BUFFERING =
+      RemotePlayerState_Phase._(4, _omitEnumNames ? '' : 'BUFFERING');
+  static const RemotePlayerState_Phase ENDED =
+      RemotePlayerState_Phase._(5, _omitEnumNames ? '' : 'ENDED');
+  static const RemotePlayerState_Phase ERROR =
+      RemotePlayerState_Phase._(6, _omitEnumNames ? '' : 'ERROR');
+
+  static const $core.List<RemotePlayerState_Phase> values =
+      <RemotePlayerState_Phase>[
+    IDLE,
+    LOADING,
+    PLAYING,
+    PAUSED,
+    BUFFERING,
+    ENDED,
+    ERROR,
+  ];
+
+  static final $core.List<RemotePlayerState_Phase?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static RemotePlayerState_Phase? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const RemotePlayerState_Phase._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

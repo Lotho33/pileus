@@ -76,6 +76,7 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
       }
     });
     _controller.addListener(_onQueryChanged);
+    RemoteReceiver.instance.attachText(_remoteText);
     // widget.barFocusNode is home_screen.dart's external trigger — it calls
     // .requestFocus() on it to "open" search, but it's attached to an
     // invisible proxy below (never the TextField, see _textFieldFocusNode),
@@ -197,6 +198,7 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
 
   @override
   void dispose() {
+    RemoteReceiver.instance.detachText(_remoteText);
     FocusManager.instance.removeListener(_onGlobalFocusChange);
     _resultsSub?.cancel();
     _recent.dispose();
@@ -214,6 +216,19 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
 
   // Fires for every controller mutation, hardware typing or the on-screen
   // keyboard alike — same debounce idiom as search_screen.dart's live search.
+  // Text typed on a phone (remote_receiver.dart): it replaces the query and
+  // opens the search, as if typed on the on-screen keyboard.
+  late final _remoteText = RemoteTextSink((text) {
+    if (!mounted) return;
+    _controller.value = TextEditingValue(
+        text: text, selection: TextSelection.collapsed(offset: text.length));
+    if (!_scopeFocusNode.hasFocus) {
+      // As the home opens it (an explicit request, not a stray focus).
+      widget.controller.requestOpen(widget.barFocusNode);
+      WidgetsBinding.instance.scheduleFrame();
+    }
+  });
+
   void _onQueryChanged() {
     _debounce?.cancel();
     _recent.typing();

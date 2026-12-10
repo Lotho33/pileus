@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/remote/remote_cast.dart';
 import '../core/di/injection.dart';
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../core/theme/app_theme.dart';
@@ -315,6 +316,26 @@ class _HomeTopBar extends StatelessWidget {
                             active: active,
                             onSelect: onSelect,
                           ),
+                        ),
+                      ),
+                      // Telecomando: drives a Pileus TV on the same
+                      // mycelium (remote_control_screen.dart).
+                      // Lit while a TV is where playback goes
+                      // (remote_cast.dart).
+                      ValueListenableBuilder<RemoteTarget?>(
+                        valueListenable: RemoteCast.instance.target,
+                        builder: (_, cast, __) => IconButton(
+                          onPressed: () => context.push('/remote'),
+                          tooltip: cast == null
+                              ? 'Telecomando'
+                              : 'Telecomando · ${cast.label}',
+                          icon: Icon(
+                              cast == null
+                                  ? Icons.settings_remote_rounded
+                                  : Icons.cast_connected_rounded,
+                              color: cast == null
+                                  ? AppTheme.textMid
+                                  : AppTheme.primary),
                         ),
                       ),
                       IconButton(
