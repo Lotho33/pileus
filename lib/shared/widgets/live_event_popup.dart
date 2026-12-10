@@ -151,7 +151,9 @@ class _LiveEventPopupState extends State<_LiveEventPopup> {
     // dialog reads as comically oversized against everything else that
     // *does* scale with the screen — exactly this popup, reported as
     // enormous and squeezing the rest of the layout.
-    final popupMaxW = AppScale.space(context, 620);
+    // 620 → 760 with the type ~1.4× larger (12/2026): its 9–14 px labels
+    // were the smallest text in the app (same in Vega's LivePopup.tsx).
+    final popupMaxW = AppScale.space(context, 760);
     final insetH = AppScale.space(context, 80);
     final insetV = AppScale.space(context, 48);
     return Dialog(
@@ -219,7 +221,7 @@ class _LiveEventPopupState extends State<_LiveEventPopup> {
                                     sportCat.toUpperCase().replaceAll('-', ' '),
                                     style: TextStyle(
                                         color: accent,
-                                        fontSize: AppScale.space(context, 10),
+                                        fontSize: AppScale.space(context, 14),
                                         letterSpacing: 1.0,
                                         fontWeight: FontWeight.w700),
                                   ),
@@ -239,7 +241,7 @@ class _LiveEventPopupState extends State<_LiveEventPopup> {
                         item.title,
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: AppScale.space(context, 20),
+                          fontSize: AppScale.space(context, 28),
                           fontWeight: FontWeight.w700,
                           height: 1.2,
                         ),
@@ -252,7 +254,7 @@ class _LiveEventPopupState extends State<_LiveEventPopup> {
                             maxLines: 2,
                             style: TextStyle(
                                 color: Colors.white54,
-                                fontSize: AppScale.space(context, 13),
+                                fontSize: AppScale.space(context, 18),
                                 height: 1.4)),
                       ],
                       const SizedBox(height: 16),
@@ -411,7 +413,7 @@ class _BadgesContent extends StatelessWidget {
               child: Text('vs',
                   style: TextStyle(
                       color: Colors.white38,
-                      fontSize: AppScale.space(context, 18),
+                      fontSize: AppScale.space(context, 24),
                       fontWeight: FontWeight.w300)),
             ),
             _BadgeLogo(url: awayBadge, size: AppScale.space(context, 90)),
@@ -435,7 +437,7 @@ class _LiveStartChip extends StatelessWidget {
           Text(startTime,
               style: TextStyle(
                   color: Colors.white54,
-                  fontSize: AppScale.space(context, 11),
+                  fontSize: AppScale.space(context, 15),
                   fontWeight: FontWeight.w600)),
         ],
       );
@@ -459,7 +461,7 @@ class _LiveDot extends StatelessWidget {
           Text('IN DIRETTA',
               style: TextStyle(
                   color: const Color(0xFFFF3B3B),
-                  fontSize: AppScale.space(context, 11),
+                  fontSize: AppScale.space(context, 15),
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.4)),
         ],
@@ -529,7 +531,7 @@ class _LoadingRow extends StatelessWidget {
         const SizedBox(width: 10),
         Text('Caricamento sorgenti...',
             style: TextStyle(
-                color: Colors.white38, fontSize: AppScale.space(context, 13))),
+                color: Colors.white38, fontSize: AppScale.space(context, 18))),
       ]);
 }
 
@@ -549,7 +551,7 @@ class _ErrorRowState extends State<_ErrorRow> {
         children: [
           Text('Errore: ${widget.error}',
               style: TextStyle(
-                  color: Colors.red, fontSize: AppScale.space(context, 12)),
+                  color: Colors.red, fontSize: AppScale.space(context, 16)),
               maxLines: 2),
           const SizedBox(height: 8),
           TvFocusable(
@@ -557,7 +559,7 @@ class _ErrorRowState extends State<_ErrorRow> {
             builder: (context, focused) => Text('Riprova',
                 style: TextStyle(
                     color: focused ? Colors.white : Colors.white70,
-                    fontSize: AppScale.space(context, 13),
+                    fontSize: AppScale.space(context, 18),
                     fontWeight: focused ? FontWeight.w700 : FontWeight.normal,
                     decoration: TextDecoration.underline)),
           ),
@@ -629,7 +631,7 @@ class _SourceRowsState extends State<_SourceRows> {
     if (widget.sources.isEmpty) {
       return Text('Nessuna sorgente disponibile',
           style: TextStyle(
-              color: Colors.white38, fontSize: AppScale.space(context, 13)));
+              color: Colors.white38, fontSize: AppScale.space(context, 18)));
     }
     final rows = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -638,7 +640,7 @@ class _SourceRowsState extends State<_SourceRows> {
         Text('SORGENTI',
             style: TextStyle(
                 color: Colors.white38,
-                fontSize: AppScale.space(context, 10),
+                fontSize: AppScale.space(context, 14),
                 letterSpacing: 1.5)),
         const SizedBox(height: 8),
         ...() {
@@ -699,7 +701,7 @@ class _SourceRowsState extends State<_SourceRows> {
                       child: Text(r.isGroup ? '${r.title} (${r.count})' : r.title,
                           style: TextStyle(
                             color: focused ? Colors.white : Colors.white70,
-                            fontSize: AppScale.space(context, 14),
+                            fontSize: AppScale.space(context, 20),
                             fontWeight:
                                 focused ? FontWeight.w600 : FontWeight.normal,
                           )),
@@ -716,7 +718,7 @@ class _SourceRowsState extends State<_SourceRows> {
                         child: Text('MIGLIORE',
                             style: TextStyle(
                                 color: Colors.white60,
-                                fontSize: AppScale.space(context, 9),
+                                fontSize: AppScale.space(context, 13),
                                 letterSpacing: 1)),
                       ),
                   ],

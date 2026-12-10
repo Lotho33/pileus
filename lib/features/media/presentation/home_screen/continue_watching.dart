@@ -667,7 +667,9 @@ class _ContinueWatchingCardState extends State<_ContinueWatchingCard> {
                                   text,
                                   style: TextStyle(
                                     color: AppTheme.textMid,
-                                    fontSize: AppScale.space(context, 11),
+                                    // 11 → 15 (1080p): the smallest text
+                                    // on the home, read from the sofa.
+                                    fontSize: AppScale.space(context, 15),
                                     fontWeight: FontWeight.w600,
                                     letterSpacing: 0.3,
                                   ),
@@ -682,7 +684,7 @@ class _ContinueWatchingCardState extends State<_ContinueWatchingCard> {
                             widget.item.title,
                             style: TextStyle(
                               color: AppTheme.textHigh,
-                              fontSize: AppScale.space(context, 16),
+                              fontSize: AppScale.space(context, 20),
                               fontWeight: FontWeight.w700,
                             ),
                             maxLines: 2,
@@ -695,7 +697,7 @@ class _ContinueWatchingCardState extends State<_ContinueWatchingCard> {
                               '${_fmtRemaining(widget.item.totalTime - widget.item.progressTime)}',
                               style: TextStyle(
                                 color: Colors.white70,
-                                fontSize: AppScale.space(context, 11),
+                                fontSize: AppScale.space(context, 15),
                                 fontWeight: FontWeight.w500,
                               ),
                               maxLines: 1,

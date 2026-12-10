@@ -708,7 +708,8 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
     final titleFs = isLive ? screenH * 0.050 : screenH * 0.045;
     final metaChipFs =
         (screenH * 0.022).clamp(11.0, 48.0); // must match _MetaChip.build()
-    final genreFs = screenH * 0.013;
+    // 14 → 17 px at 1080p (Vega's home/layout.ts, the same).
+    final genreFs = screenH * 0.016;
 
     // Title zone is a fixed-height Positioned layer with a 2-line, ellipsised
     // title inside it. screenH*0.14 (0.18 live) covers 2 lines at textScale
