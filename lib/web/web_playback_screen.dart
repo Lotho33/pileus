@@ -27,6 +27,7 @@ import '../features/player/audio_lang_pref.dart';
 import '../features/player/engine/buffer_policy.dart' show hlsJsBuffer;
 import '../features/player/engine/media_track.dart';
 import '../features/player/engine/playback_speed.dart';
+import '../features/player/upstream_speed.dart';
 import '../features/player/cw_progress.dart';
 import '../features/player/episode_nav.dart';
 import '../features/player/player_languages.dart';
@@ -102,6 +103,14 @@ extension type _Hls._(JSObject _) implements JSObject {
   external int get subtitleTrack;
   external set subtitleTrack(int index);
   external set subtitleDisplay(bool show);
+  // Automatic quality: the variants, and the highest index ABR may pick
+  // (-1 = no cap) — the measured upstream speed's cap.
+  external JSArray<_HlsLevel> get levels;
+  external set autoLevelCapping(int index);
+}
+
+extension type _HlsLevel._(JSObject _) implements JSObject {
+  external int? get height;
 }
 
 // One entry of hls.js's audioTracks/subtitleTracks — only the fields read.
@@ -596,7 +605,10 @@ class _ViewState extends State<_View> {
     // engine reports them on the other players.
     _video.addEventListener(
       'seeking',
-      ((web.Event _) => Metrics.seekBegin(_videoPosition)).toJS,
+      ((web.Event _) {
+        Metrics.seekBegin(_videoPosition);
+        _upstream?.poke();
+      }).toJS,
     );
     _video.addEventListener(
       'playing',
@@ -705,6 +717,7 @@ class _ViewState extends State<_View> {
     _errorGrace.cancel();
     _resumeCoverSafetyTimer?.cancel();
     _liveWatchdog?.disarm();
+    _upstream?.stop();
     _heartbeat.close(); // final save
     // Best-effort, never blocks teardown — see ReleasePlaybackRequest's own
     // doc (contract "One device playing per profile"): frees this device's
@@ -1250,6 +1263,44 @@ class _ViewState extends State<_View> {
   // Bumped by every _attachSource — see the 'loadedmetadata' listener there.
   int _attachGen = 0;
 
+  // Real upstream speed (mycelium contract): caps hls.js's automatic
+  // quality, which otherwise measures the LAN (the proxy's warm cache) and
+  // climbs to the top variant. There's no manual quality on the web.
+  UpstreamSpeedMonitor? _upstream;
+
+  void _startUpstream(String url, _Hls h) {
+    _upstream?.stop();
+    _upstream = UpstreamSpeedMonitor.forStream(url,
+        active: () => mounted && !_video.paused,
+        onMaxHeight: (maxHeight) {
+          if (!mounted || !identical(h, _hls)) return;
+          try {
+            final levels = h.levels.toDart;
+            var idx = -1;
+            if (maxHeight > 0) {
+              var best = -1, bestH = -1, lowest = -1, lowestH = 1 << 30;
+              for (var i = 0; i < levels.length; i++) {
+                final lh = levels[i].height ?? 0;
+                if (lh <= 0) continue;
+                if (lh <= maxHeight && lh >= bestH) {
+                  best = i;
+                  bestH = lh;
+                }
+                if (lh < lowestH) {
+                  lowest = i;
+                  lowestH = lh;
+                }
+              }
+              idx = best >= 0 ? best : lowest;
+            }
+            h.autoLevelCapping = idx;
+          } catch (_) {
+            // An hls.js without these fields: no cap, as before.
+          }
+        });
+    _upstream?.start();
+  }
+
   void _attachSource(String url, {Duration? startPosition}) {
     final gen = ++_attachGen;
     _liveSyncTimer?.cancel();
@@ -1381,6 +1432,7 @@ class _ViewState extends State<_View> {
         h.loadSource(url);
         h.attachMedia(_video);
         _hls = h;
+        _startUpstream(url, h);
         return;
       } catch (_) {
         // fall through to a plain src assignment
@@ -1392,6 +1444,8 @@ class _ViewState extends State<_View> {
     // media error, i.e. "Riproduzione interrotta" on a stream that's fine.
     _hls?.destroy();
     _hls = null;
+    _upstream?.stop();
+    _upstream = null;
     _video.src = url;
     if (widget.args.isLive) {
       _liveSync.reset();
@@ -1456,7 +1510,6 @@ class _ViewState extends State<_View> {
       genres: a.genres,
       plot: a.plot,
       isLive: a.isLive,
-
       numbering: EpisodeNumberings.of(s.pluginId, s.parentId),
     );
     final idx = _nav.episodeIndex;

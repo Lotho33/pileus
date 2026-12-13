@@ -164,9 +164,11 @@ class SettingsRepository {
       _prefs.setBool(_kCompatVideoSurface, v);
 
   // Highest video height the Android player's automatic quality may pick
-  // (0 = no cap). The mycelium proxy hides the real link speed from
-  // ExoPlayer (it answers only once it has the whole segment), so ABR never
-  // steps down on its own — this is the knob for a slow line or a weak box.
+  // (0 = no cap): the knob for a weak box or a line the viewer knows is
+  // slow. ExoPlayer's own bandwidth meter can't see the CDN — the mycelium
+  // proxy's pre-buffer and warm cache answer it from the LAN — so the real
+  // speed comes from mycelium instead (upstream_speed.dart) and caps the
+  // automatic quality while playing, always under this ceiling.
   // Device-level; an explicitly chosen quality in the player still wins.
   static const maxVideoHeightOptions = [0, 1080, 720, 480];
   int getMaxVideoHeight() {

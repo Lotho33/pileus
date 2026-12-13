@@ -616,6 +616,11 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
     await _videoPlayerPlatform.setTrackParameters(_textureId, width, height, bitrate);
   }
 
+  /// PILEUS PATCH: see VideoPlayerPlatform.setAutoVideoCap.
+  Future<void> setAutoVideoCap(int height) async {
+    await _videoPlayerPlatform.setAutoVideoCap(_textureId, height);
+  }
+
   Future<void> enablePictureInPicture({double? top, double? left, double? width, double? height}) async {
     await _videoPlayerPlatform.enablePictureInPicture(textureId, top, left, width, height);
   }

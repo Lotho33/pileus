@@ -669,7 +669,31 @@ internal class BetterPlayer(
         exoPlayer?.playbackParameters = playbackParameters
     }
 
+    // PILEUS PATCH: a height cap for the automatic quality that changes
+    // while playing — mycelium measures the real CDN speed (the proxy's
+    // warm cache hides it from ExoPlayer's own bandwidth meter) and tells
+    // the app the tallest variant it carries. 0 = none. Never above the
+    // device's own cap (maxVideoHeight), never over a quality picked by hand.
+    private var autoVideoCap: Int = 0
+    private var manualTrack: Boolean = false
+
+    private fun effectiveAutoCap(): Int = when {
+        maxVideoHeight > 0 && autoVideoCap > 0 -> min(maxVideoHeight, autoVideoCap)
+        maxVideoHeight > 0 -> maxVideoHeight
+        else -> autoVideoCap
+    }
+
+    fun setAutoVideoCap(height: Int) {
+        autoVideoCap = max(0, height)
+        if (manualTrack) return
+        val builder = trackSelector.buildUponParameters().clearVideoSizeConstraints()
+        val cap = effectiveAutoCap()
+        if (cap > 0) builder.setMaxVideoSize(Int.MAX_VALUE, cap)
+        trackSelector.setParameters(builder)
+    }
+
     fun setTrackParameters(width: Int, height: Int, bitrate: Int) {
+        manualTrack = !(width == 0 && height == 0 && bitrate == 0)
         val parametersBuilder = trackSelector.buildUponParameters()
         if (width != 0 && height != 0) {
             parametersBuilder.setMaxVideoSize(width, height)
@@ -680,9 +704,11 @@ internal class BetterPlayer(
         if (width == 0 && height == 0 && bitrate == 0) {
             parametersBuilder.clearVideoSizeConstraints()
             parametersBuilder.setMaxVideoBitrate(Int.MAX_VALUE)
-            // PILEUS PATCH: "auto" still honours the device's height cap.
-            if (maxVideoHeight > 0) {
-                parametersBuilder.setMaxVideoSize(Int.MAX_VALUE, maxVideoHeight)
+            // PILEUS PATCH: "auto" still honours the device's height cap
+            // and the measured-speed one (setAutoVideoCap).
+            val cap = effectiveAutoCap()
+            if (cap > 0) {
+                parametersBuilder.setMaxVideoSize(Int.MAX_VALUE, cap)
             }
         }
         trackSelector.setParameters(parametersBuilder)

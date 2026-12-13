@@ -17,6 +17,7 @@ import 'decoder_capability_fallback.dart';
 import 'media_track.dart';
 import 'stream_format.dart';
 import 'subtitle_dedupe.dart';
+import '../upstream_speed.dart';
 import 'video_view_mode.dart';
 
 export 'buffer_policy.dart' show appliedReserveSec;
@@ -158,8 +159,39 @@ abstract class PlayerEngine extends ChangeNotifier {
 
   Future<void> stop();
 
+  // ── Real upstream speed (mycelium contract "Real upstream speed") ────────
+  // Polled while playing on automatic quality; each backend caps its own
+  // automatic choice in [_onUpstreamCap]. Absent on direct links, downloads
+  // and servers without the endpoint: nothing changes there.
+  UpstreamSpeedMonitor? _upstream;
+
+  void _startUpstream(String url) {
+    _upstream?.stop();
+    _upstream = UpstreamSpeedMonitor.forStream(url,
+        onMaxHeight: (h) {
+          if (!_disposed) _onUpstreamCap(h);
+        },
+        active: () => playing && _upstreamAuto);
+    _upstream?.start();
+  }
+
+  void _stopUpstream() {
+    _upstream?.stop();
+    _upstream = null;
+  }
+
+  /// After a seek: the cap must follow before the next segments.
+  void _pokeUpstream() => _upstream?.poke();
+
+  /// Automatic quality (no quality picked by hand).
+  bool get _upstreamAuto => true;
+
+  /// The measured tallest carried variant; 0 = no advice (no cap).
+  void _onUpstreamCap(int maxHeight) {}
+
   @override
   void dispose() {
+    _stopUpstream();
     _disposed = true;
     _positionCtrl.close();
     _durationCtrl.close();
@@ -591,8 +623,34 @@ class _ExoPlayerEngine extends PlayerEngine {
       Duration? startPosition,
       StreamFormat format = StreamFormat.auto}) {
     _capTried.clear();
+    _appliedUpstreamCap = -1;
+    _startUpstream(url);
     return _open(url,
         headers: headers, startPosition: startPosition, format: format);
+  }
+
+  // The cap last handed to ExoPlayer (-1 = none yet for this source).
+  int _appliedUpstreamCap = -1;
+
+  @override
+  bool get _upstreamAuto =>
+      _selectedVideo == null || _selectedVideo!.id == 'auto';
+
+  // Native side (BetterPlayer.setAutoVideoCap) keeps it under the device's
+  // own height cap (Preferenze, the upper bound) and ignores it while a
+  // quality picked by hand is on; "auto" again re-applies it there.
+  @override
+  void _onUpstreamCap(int maxHeight) {
+    if (!_upstreamAuto || maxHeight == _appliedUpstreamCap) return;
+    final vpc = _controller?.videoPlayerController;
+    if (vpc == null) return;
+    _appliedUpstreamCap = maxHeight;
+    perf('exo: auto quality cap ${maxHeight == 0 ? 'off' : '${maxHeight}p'}');
+    vpc.setAutoVideoCap(maxHeight).catchError((Object e) {
+      // iOS / an older native side: no runtime cap, as before.
+      _appliedUpstreamCap = -1;
+      _stopUpstream();
+    });
   }
 
   Future<void> _open(String url,
@@ -699,6 +757,7 @@ class _ExoPlayerEngine extends PlayerEngine {
   @override
   Future<void> seek(Duration to) {
     Metrics.seekBegin(to);
+    _pokeUpstream();
     return _c.seekTo(to);
   }
 
@@ -1091,11 +1150,45 @@ class _MpvPlayerEngine extends PlayerEngine {
     _subs.add(_player.stream.error.listen((err) => onError?.call(err)));
   }
 
+  // ── Automatic quality from the measured upstream speed ──────────────────
+  // mpv has no ABR of its own (it plays the top HLS variant): on a slow CDN
+  // node it would stall after every seek. The measured cap picks the
+  // variant instead — down at once, up only once the higher cap held (see
+  // AutoQualityLadder). A track picked by hand ends it for this stream.
+  final _ladder = AutoQualityLadder();
+  bool _userPickedVideo = false;
+
+  @override
+  bool get _upstreamAuto => !_userPickedVideo;
+
+  @override
+  void _onUpstreamCap(int maxHeight) {
+    if (_userPickedVideo || !_playerCreated) return;
+    final cap = _ladder.update(maxHeight, DateTime.now());
+    final tracks = [
+      for (final t in _tracks.video)
+        if (t != mk.VideoTrack.no() &&
+            t != mk.VideoTrack.auto() &&
+            (t.h ?? 0) > 0)
+          t,
+    ];
+    final target = AutoQualityLadder.pick(tracks.map((t) => t.h!), cap);
+    if (target == null || _track.video.h == target) return;
+    final t = tracks.firstWhere((t) => t.h == target);
+    perf('mpv: auto quality ${_track.video.h ?? '?'}p -> ${target}p '
+        '(cap ${cap == 0 ? 'none' : '${cap}p'})');
+    unawaited(_player.setVideoTrack(t).catchError((_) {}));
+  }
+
   @override
   Future<void> open(String url,
       {required Map<String, String> headers,
       Duration? startPosition,
       StreamFormat format = StreamFormat.auto}) async {
+    _userPickedVideo = false;
+    _ladder.reset();
+    // Web: hls.js plays there (web_playback_screen), with its own cap.
+    if (!kIsWeb) _startUpstream(url);
     // mk.Media.start (media_kit's own contract-level "open at position"
     // hook — verified against the installed media_kit 1.2.6's native
     // player: it sets mpv's own `start` property reactively, off the
@@ -1253,6 +1346,7 @@ class _MpvPlayerEngine extends PlayerEngine {
   @override
   Future<void> seek(Duration to) {
     Metrics.seekBegin(to);
+    _pokeUpstream();
     return _player.seek(to);
   }
 
@@ -1399,6 +1493,7 @@ class _MpvPlayerEngine extends PlayerEngine {
   @override
   Future<void> selectVideoTrack(MediaTrack track) async {
     if (track.raw is mk.VideoTrack) {
+      _userPickedVideo = true;
       await _player.setVideoTrack(track.raw as mk.VideoTrack);
     }
   }

@@ -123,6 +123,12 @@ abstract class VideoPlayerPlatform {
     throw UnimplementedError('setTrackParameters() has not been implemented.');
   }
 
+  /// PILEUS PATCH: height cap for the automatic quality, changeable while
+  /// playing (0 = none). Ignored after a quality picked by hand.
+  Future<void> setAutoVideoCap(int? textureId, int height) {
+    throw UnimplementedError('setAutoVideoCap() has not been implemented.');
+  }
+
   /// Sets the video position to a [Duration] from the start.
   Future<void> seekTo(int? textureId, Duration? position) {
     throw UnimplementedError('seekTo() has not been implemented.');

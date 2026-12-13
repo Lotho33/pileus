@@ -137,6 +137,12 @@ class MethodChannelVideoPlayer extends VideoPlayerPlatform {
   );
 
   @override
+  Future<void> setAutoVideoCap(int? textureId, int height) => _channel.invokeMethod<void>(
+    'setAutoVideoCap',
+    <String, dynamic>{'textureId': textureId, 'height': height},
+  );
+
+  @override
   Future<void> seekTo(int? textureId, Duration? position) => _channel.invokeMethod<void>('seekTo', <String, dynamic>{
     'textureId': textureId,
     'location': position!.inMilliseconds,
