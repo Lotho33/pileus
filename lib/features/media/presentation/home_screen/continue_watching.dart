@@ -224,9 +224,26 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
   // parentID resolves to the *series* when this item is an episode (see
   // _onTap's own lookupId logic above for the same rule) — for a movie it's
   // empty, so playableID (the movie's own mediaId) is the right fallback.
+  // The same "Dettagli" popup as every other card (plot, cast…), whose
+  // "Episodi" / "Vai ai dettagli" goes on to the page this used to open.
   void _onDetails(BuildContext ctx, ContinueWatchingItem item) {
     final lookupId = item.parentID.isNotEmpty ? item.parentID : item.playableID;
-    ctx.push('/details/${item.providerID}/${Uri.encodeComponent(lookupId)}');
+    final router = GoRouter.of(ctx);
+    showDialog<void>(
+      context: ctx,
+      barrierColor: Colors.black.withValues(alpha: 0.70),
+      builder: (dialogCtx) => MediaDetailsPopup(
+        pluginId: item.providerID,
+        item: CatalogItem(
+            id: lookupId,
+            title: item.showTitle.isNotEmpty ? item.showTitle : item.title),
+        onOpen: () {
+          Navigator.of(dialogCtx).pop();
+          router.push(
+              '/details/${item.providerID}/${Uri.encodeComponent(lookupId)}');
+        },
+      ),
+    );
   }
 
   @override

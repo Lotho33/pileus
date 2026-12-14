@@ -31,7 +31,8 @@ import '../../../core/watch_next.dart';
 import '../data/media_repository.dart';
 import '../my_list.dart';
 import '../../player/episode_poster.dart' show episodeBadge;
-import '../../../shared/sdui/blocks/card_carousel_block_view.dart' show carouselBackToStart;
+import '../../../shared/sdui/blocks/card_carousel_block_view.dart'
+    show carouselBackToStart;
 import '../../../shared/sdui/sdui_block.dart';
 import '../../../shared/sdui/sdui_block_view.dart';
 import '../../../shared/sdui/sdui_parser.dart';
@@ -42,7 +43,7 @@ import 'widgets/home_hero_background.dart';
 import 'widgets/plugin_nav.dart';
 import 'widgets/quick_search_area.dart';
 import '../../../shared/utils/safe_focus.dart';
-import 'widgets/details_common.dart';
+import 'widgets/media_details_popup.dart';
 import '../../../shared/widgets/card_badge.dart';
 import '../../../shared/widgets/error_retry_view.dart';
 import '../../../shared/widgets/open_catalog_item.dart';

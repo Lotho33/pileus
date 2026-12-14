@@ -258,13 +258,19 @@ class _SeriesRelatedCarouselState extends State<_SeriesRelatedCarousel> {
                                   showDialog<void>(
                                     context: context,
                                     barrierColor: Colors.black54,
-                                    builder: (_) => _RelatedDetailsPopup(
+                                    // The home's "Dettagli" popup, so both
+                                    // look and work the same.
+                                    builder: (dialogCtx) => MediaDetailsPopup(
                                       pluginId: widget.pluginId,
-                                      id: id,
-                                      poster: poster,
-                                      title: title,
-                                      relLabel: _RelatedCard.relLabelOf(rel),
-                                      onNavigate: () => context.push(target),
+                                      item: CatalogItem(
+                                          id: id,
+                                          title: title,
+                                          posterUrl: poster),
+                                      tag: _RelatedCard.relLabelOf(rel),
+                                      onOpen: () {
+                                        Navigator.of(dialogCtx).pop();
+                                        context.push(target);
+                                      },
                                     ),
                                   );
                                 }
