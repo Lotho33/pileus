@@ -87,6 +87,14 @@ Future<String?> showDesktopActionDialog(
                           : AppTheme.textHigh)),
               onTap: () => Navigator.of(context).pop(a.id),
             ),
+          // A plain way out besides Esc / a click outside, as on the TV.
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.close_rounded, color: AppTheme.textMid),
+            title: const Text('Annulla',
+                style: TextStyle(color: AppTheme.textHigh)),
+            onTap: () => Navigator.of(context).pop(),
+          ),
         ],
       ),
     ),
@@ -192,6 +200,13 @@ class _ItemPanelState extends State<_ItemPanel> {
   @override
   Widget build(BuildContext context) {
     final it = widget.item;
+    // A Continue Watching entry comes without a poster: the title's own,
+    // from GetDetails.
+    final poster = it.posterUrl.isNotEmpty
+        ? it.posterUrl
+        : (_details?.item.posterUrl ?? '');
+    // As on the TV: a series goes on to its episodes, a film to its page.
+    final series = it.mediaType == 'series' || (_details?.hasSeries() ?? false);
     final meta = <String>[
       if (it.rating > 0) '★ ${it.rating.toStringAsFixed(1)}',
       if (it.year > 0) '${it.year}',
@@ -212,15 +227,15 @@ class _ItemPanelState extends State<_ItemPanel> {
                 child: SizedBox(
                   width: 96,
                   height: 144,
-                  child: it.posterUrl.isNotEmpty
+                  child: poster.isNotEmpty
                       ? CachedNetworkImage(
                           // Web-only, no-op on every other platform — see image_sizing.dart's
                           // "ImageRenderMethodForWeb.HttpGet" section for why every
                           // CachedNetworkImage call site in the app sets this.
                           imageRenderMethodForWeb:
                               ImageRenderMethodForWeb.HttpGet,
-                          imageUrl: posterSrc(
-                              it.posterUrl, cacheWidthFor(context, 96)),
+                          imageUrl:
+                              posterSrc(poster, cacheWidthFor(context, 96)),
                           memCacheWidth: cacheWidthFor(context, 96),
                           fit: BoxFit.cover,
                           errorWidget: (_, __, ___) =>
@@ -276,19 +291,21 @@ class _ItemPanelState extends State<_ItemPanel> {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _info,
-                  icon: const Icon(Icons.info_outline_rounded),
-                  label: const Text('Dettagli'),
+                  icon: Icon(series
+                      ? Icons.playlist_play_rounded
+                      : Icons.info_outline_rounded),
+                  label: Text(series ? 'Episodi' : 'Vai ai dettagli'),
                 ),
               ),
               if (MyList.instance.supported &&
-                    (it.mediaType == 'series' || it.mediaType == 'movie')) ...[
-                  const SizedBox(width: 10),
-                  MyListButton(
-                      pluginId: widget.pluginId,
-                      item: it,
-                      mediaType: it.mediaType,
-                      details: _details),
-                ],
+                  (it.mediaType == 'series' || it.mediaType == 'movie')) ...[
+                const SizedBox(width: 10),
+                MyListButton(
+                    pluginId: widget.pluginId,
+                    item: it,
+                    mediaType: it.mediaType,
+                    details: _details),
+              ],
             ],
           ),
         ],

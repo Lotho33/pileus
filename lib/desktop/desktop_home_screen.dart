@@ -139,11 +139,17 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
         return RefreshIndicator(
           onRefresh: _refresh,
           edgeOffset: 0,
-          child: ListView(
+          // Lazy: one list item per row, built only as it nears the
+          // screen. All rows in one Column built and laid out every row of
+          // the plugin at once, again for each catalog that arrived (30-45
+          // ms frames on every plugin switch on an integrated GPU).
+          child: ListView.builder(
             padding: const EdgeInsets.only(bottom: 40),
-            children: [
-              if (hero != null)
-                BlocBuilder<DiscoveryBloc, DiscoveryState>(
+            itemCount: _catalogs.length + 2,
+            itemBuilder: (context, i) {
+              if (i == 0) {
+                if (hero == null) return const SizedBox.shrink();
+                return BlocBuilder<DiscoveryBloc, DiscoveryState>(
                   bloc: _blocs[hero.id],
                   builder: (context, s) {
                     if (s is DiscoveryLoaded && s.items.isNotEmpty) {
@@ -159,24 +165,28 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                       child: const ColoredBox(color: AppTheme.surface),
                     );
                   },
+                );
+              }
+              if (i == 1) {
+                return _MaxWidth(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: _CwRow(pluginId: p.pluginId, bp: bp),
+                  ),
+                );
+              }
+              final cat = _catalogs[i - 2];
+              return _MaxWidth(
+                child: _CatalogRowView(
+                  key: ValueKey(cat.id),
+                  pluginId: p.pluginId,
+                  def: cat,
+                  bloc: _blocs[cat.id]!,
+                  skipFirst: cat.id == hero?.id,
+                  bp: bp,
                 ),
-              _MaxWidth(
-                child: Column(
-                  children: [
-                    const SizedBox(height: 8),
-                    _CwRow(pluginId: p.pluginId, bp: bp),
-                    for (final cat in _catalogs)
-                      _CatalogRowView(
-                        pluginId: p.pluginId,
-                        def: cat,
-                        bloc: _blocs[cat.id]!,
-                        skipFirst: cat.id == hero?.id,
-                        bp: bp,
-                      ),
-                  ],
-                ),
-              ),
-            ],
+              );
+            },
           ),
         );
       },
@@ -247,6 +257,7 @@ class _CatalogRowView extends StatelessWidget {
   final Breakpoint bp;
 
   const _CatalogRowView({
+    super.key,
     required this.pluginId,
     required this.def,
     required this.bloc,
@@ -402,10 +413,20 @@ class _CwRow extends StatelessWidget {
         extra: continueWatchingPlayerExtra(it),
       );
 
+  // The same quick-info panel as a card's right click (plot, genres…), as
+  // the TV's "Dettagli"; its "Episodi" / "Vai ai dettagli" opens the page.
   void _details(BuildContext context, ContinueWatchingItem it) {
-    // For an episode, parentID resolves to the series page; movies use the id.
-    final target = it.parentID.isNotEmpty ? it.parentID : it.playableID;
-    context.push('/details/${it.providerID}/${Uri.encodeComponent(target)}');
+    // For an episode, parentID resolves to the series; movies use the id.
+    final series = it.parentID.isNotEmpty;
+    showDesktopItemDialog(
+      context,
+      it.providerID,
+      CatalogItem(
+        id: series ? it.parentID : it.playableID,
+        title: it.showTitle.isNotEmpty ? it.showTitle : it.title,
+        mediaType: series ? 'series' : 'movie',
+      ),
+    );
   }
 
   void _remove(BuildContext context, ContinueWatchingItem it) {
