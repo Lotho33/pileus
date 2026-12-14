@@ -12,7 +12,8 @@ part of '../home_screen.dart';
 // GetContinueWatching, which is itself series-level once written — see
 // PlaybackArgs.plot), used only when the series' own details carry no plot
 // at all.
-String resolveCwHeroPlot({required String seriesPlot, required String savedPlot}) =>
+String resolveCwHeroPlot(
+        {required String seriesPlot, required String savedPlot}) =>
     seriesPlot.isNotEmpty ? seriesPlot : savedPlot;
 
 // ── standard home shell — fullscreen Stack: fanart + metadata + carousel overlay
@@ -386,7 +387,8 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
       CatalogItem? display;
       if (resp.hasSeries()) {
         final s = resp.series;
-        final plot = resolveCwHeroPlot(seriesPlot: s.plot, savedPlot: item.plot);
+        final plot =
+            resolveCwHeroPlot(seriesPlot: s.plot, savedPlot: item.plot);
         display = CatalogItem(
           id: lookupId,
           title: title,
@@ -821,8 +823,8 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
     // ("Inizio: …", a bare "IN DIRETTA").
     final plot = isLive
         ? livePlotWithoutStatus(item.extra['plot'] ?? '',
-            startShown: !isLiveNow(item.extra) &&
-                liveStartAt(item.extra) != null)
+            startShown:
+                !isLiveNow(item.extra) && liveStartAt(item.extra) != null)
         : item.extra['plot'] ?? '';
 
     final logoAlign = isLive ? Alignment.center : Alignment.centerLeft;
@@ -848,26 +850,26 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
                         child: Align(
                           alignment: logoAlign,
                           child: SmartLogo(
-                              url: item.logoUrl,
-                              meta: item.logoMeta,
-                              // ~2 righe di titolo in altezza: loghi di plugin diversi
-                              // restano visivamente consistenti.
-                              maxWidth: metaW * 0.65,
-                              maxHeight: zTitleH,
-                              alignment: logoAlign,
-                              fallback: SizedBox(
-                                width: liveTitleW,
-                                child: Text(item.title,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                        color: AppTheme.textHigh,
-                                        fontSize: titleFs,
-                                        fontWeight: FontWeight.w900,
-                                        height: 1.12,
-                                        letterSpacing: 0.5),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis),
-                              ),
+                            url: item.logoUrl,
+                            meta: item.logoMeta,
+                            // ~2 righe di titolo in altezza: loghi di plugin diversi
+                            // restano visivamente consistenti.
+                            maxWidth: metaW * 0.65,
+                            maxHeight: zTitleH,
+                            alignment: logoAlign,
+                            fallback: SizedBox(
+                              width: liveTitleW,
+                              child: Text(item.title,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                      color: AppTheme.textHigh,
+                                      fontSize: titleFs,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.12,
+                                      letterSpacing: 0.5),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis),
+                            ),
                           ),
                         ),
                       )
@@ -910,28 +912,28 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: SmartLogo(
-                              url: item.logoUrl,
-                              meta: item.logoMeta,
-                              // ~2 righe di titolo in altezza: loghi di plugin diversi
-                              // restano visivamente consistenti.
-                              maxWidth: metaW * 0.65,
-                              maxHeight: zTitleH,
-                              alignment: Alignment.centerLeft,
-                              fallback: SizedBox(
-                                width: metaW,
-                                child: Text(
-                                  item.title,
-                                  style: TextStyle(
-                                    color: AppTheme.textHigh,
-                                    fontSize: titleFs,
-                                    fontWeight: FontWeight.w900,
-                                    height: 1.10,
-                                    letterSpacing: -0.5,
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
+                            url: item.logoUrl,
+                            meta: item.logoMeta,
+                            // ~2 righe di titolo in altezza: loghi di plugin diversi
+                            // restano visivamente consistenti.
+                            maxWidth: metaW * 0.65,
+                            maxHeight: zTitleH,
+                            alignment: Alignment.centerLeft,
+                            fallback: SizedBox(
+                              width: metaW,
+                              child: Text(
+                                item.title,
+                                style: TextStyle(
+                                  color: AppTheme.textHigh,
+                                  fontSize: titleFs,
+                                  fontWeight: FontWeight.w900,
+                                  height: 1.10,
+                                  letterSpacing: -0.5,
                                 ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
+                            ),
                           ),
                         ),
                       )
@@ -1402,10 +1404,20 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
                       ? 'Continua a guardare'
                       : (cat.name.isNotEmpty ? cat.name : cat.id),
                   isFirst: true,
-                  large: !isShowingCW && cat.type == 'live',
-                  rowsTotal: (hasCW ? 1 : 0) + widget.plugin.catalogs.length,
-                  rowsActive:
-                      isShowingCW ? 0 : (hasCW ? 1 : 0) + _activeCatalog,
+                  // Counted over the rows Up/Down can actually reach: empty
+                  // catalogs are skipped by navigation, and counting them
+                  // put the dot at the bottom of its track while there were
+                  // still rows below (or mid-track on the last one).
+                  rowsTotal: (hasCW ? 1 : 0) +
+                      List.generate(widget.plugin.catalogs.length, (i) => i)
+                          .where((i) => !_isSkippable(i))
+                          .length,
+                  rowsActive: isShowingCW
+                      ? 0
+                      : (hasCW ? 1 : 0) +
+                          List.generate(_activeCatalog, (i) => i)
+                              .where((i) => !_isSkippable(i))
+                              .length,
                 ),
               ),
             ),

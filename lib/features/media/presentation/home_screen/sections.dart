@@ -8,7 +8,6 @@ part of '../home_screen.dart';
 class _SectionHeader extends StatelessWidget {
   final String title;
   final bool isFirst;
-  final bool large; // true for live/TV layout — bigger text and more padding
   // Row position, leading the title in the same slot the plain accent bar
   // used to always occupy — null/≤1 falls back to that bar (single-row
   // plugins have nothing to indicate a position within). See
@@ -18,7 +17,6 @@ class _SectionHeader extends StatelessWidget {
   const _SectionHeader({
     required this.title,
     required this.isFirst,
-    this.large = false,
     this.rowsTotal,
     this.rowsActive,
   });
@@ -27,14 +25,16 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final sh = MediaQuery.sizeOf(context).height;
     final sw = MediaQuery.sizeOf(context).width;
-    final topPad =
-        sh * (isFirst ? (large ? 0.033 : 0.017) : (large ? 0.048 : 0.026));
-    final barH = sh * (large ? 0.041 : 0.033);
-    // Width scales with resolution too — a fixed 5/6 logical px read as a
+    // One size for every row, live catalogs included: a bigger title with
+    // more padding above it for "live" rows made the title jump down and
+    // back up whenever Up/Down crossed between a live and a regular row.
+    final topPad = sh * (isFirst ? 0.017 : 0.026);
+    final barH = sh * 0.033;
+    // Width scales with resolution too — a fixed 5 logical px read as a
     // hairline on a 4K panel where everything around it is ~2x.
-    final barW = sh * ((large ? 6.0 : 5.0) / 1080.0);
-    final fontSize = sh * (large ? 0.039 : 0.030);
-    final bottomPad = sh * (large ? 0.017 : 0.011);
+    final barW = sh * (5.0 / 1080.0);
+    final fontSize = sh * 0.030;
+    final bottomPad = sh * 0.011;
     final showDots = rowsTotal != null && rowsTotal! > 1;
     // Deliberately not barH — a plugin can mix "live" and regular catalogs
     // (sport does), and barH varies with `large`. Sizing the dots from it
