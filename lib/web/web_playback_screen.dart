@@ -24,6 +24,7 @@ import '../features/player/bloc/playback_bloc.dart';
 import '../features/player/bloc/playback_event.dart';
 import '../features/player/bloc/playback_state.dart';
 import '../features/player/audio_lang_pref.dart';
+import '../features/player/forced_subtitles.dart';
 import '../features/player/engine/buffer_policy.dart' show hlsJsBuffer;
 import '../features/player/engine/media_track.dart';
 import '../features/player/engine/playback_speed.dart';
@@ -117,6 +118,8 @@ extension type _HlsLevel._(JSObject _) implements JSObject {
 extension type _HlsMediaTrack._(JSObject _) implements JSObject {
   external String? get name;
   external String? get lang;
+  // FORCED=YES on the rendition (hls.js MediaPlaylist.forced).
+  external bool? get forced;
 }
 
 // Track list changes and switches — refresh the "Tracce" menu.
@@ -330,6 +333,7 @@ class _ViewState extends State<_View> {
   // still just keeps asking InitializeVideoEvent for the same label as
   // before, unchanged.
   late String _curSourceLabel = widget.args.sourceLabel;
+  final _forcedSubs = ForcedSubtitles();
   // Live with several nodes: on a failure that won't recover, move to the
   // next node instead of the error page (live_failover.dart).
   late final LiveFailover? _liveFailover = widget.args.isLive
@@ -1209,7 +1213,12 @@ class _ViewState extends State<_View> {
     final l = list.toDart;
     return [
       for (var i = 0; i < l.length; i++)
-        MediaTrack(id: '$i', label: _trackLabel(l[i], i), raw: i)
+        MediaTrack(
+            id: '$i',
+            label: _trackLabel(l[i], i),
+            raw: i,
+            language: l[i].lang ?? '',
+            forced: l[i].forced ?? false)
     ];
   }
 
@@ -1228,6 +1237,15 @@ class _ViewState extends State<_View> {
       final active = ai >= 0 && ai < audio.length ? audio[ai] : null;
       final want = _audioPref.pick(audio, active);
       if (want != null) h.audioTrack = want.raw as int;
+      // Forced subtitles of the language heard (forced_subtitles.dart).
+      final si = h.subtitleTrack;
+      final d = _forcedSubs.decide(
+        subs: subs,
+        activeSub: si >= 0 && si < subs.length ? subs[si] : null,
+        activeAudio: want ?? active,
+        sourceLabel: _curSourceLabel,
+      );
+      if (d != null) _showSubtitle((d.track?.raw as int?) ?? -1);
     } catch (_) {
       // An hls.js without these fields: no menu.
     }
@@ -1242,6 +1260,11 @@ class _ViewState extends State<_View> {
   }
 
   void _selectSubtitle(int index) {
+    _forcedSubs.userPicked();
+    _showSubtitle(index);
+  }
+
+  void _showSubtitle(int index) {
     final h = _hls;
     if (h == null) return;
     h.subtitleDisplay = index >= 0;
@@ -1310,6 +1333,7 @@ class _ViewState extends State<_View> {
     _updateMediaSession();
     // A new stream: its own tracks, and the audio preference applies again.
     _audioPref.reset();
+    _forcedSubs.reset();
     _audioTracks = const [];
     _subTracks = const [];
     _audioIdx = -1;

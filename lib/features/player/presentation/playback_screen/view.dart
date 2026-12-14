@@ -185,6 +185,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // Remembered audio track for multi-audio streams — shared with mobile/
   // desktop (audio_lang_pref.dart). TV used to always start in the device
   // locale's language.
+  // Forced subtitles follow the language heard (forced_subtitles.dart).
+  final _forcedSubs = ForcedSubtitles();
   late final _audioPref = AudioLangPref(
       () => (pluginId: widget.args.epPluginId, seriesId: widget.args.parentId));
   late String _currentSourceLabel;
@@ -380,6 +382,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
     if (playing) {
       final t = _audioPref.pick(_engine.audioTracks, _engine.activeAudioTrack);
       if (t != null) _engine.selectAudioTrack(t);
+      _forcedSubs.apply(_engine, _currentSourceLabel);
     }
     if (!_uiCubit.isClosed) {
       final b = _engine.buffering;
@@ -1327,6 +1330,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
     // that's actually loading fine.
     _errorGrace.cancel();
     _audioPref.reset();
+    _forcedSubs.reset();
     _lastStreamUrl = url;
     _lastStreamHeaders = headers;
     _lastStreamFormat = format;
@@ -1508,6 +1512,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
         if (t.id == c.audioId) _engine.selectAudioTrack(t);
       }
     } else if (c.hasSubtitleId()) {
+      _forcedSubs.userPicked();
       if (c.subtitleId.isEmpty) {
         _engine.selectSubtitleTrack(null);
       } else {
@@ -2562,6 +2567,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                         onClose: _closeSettings,
                         onAudioTrackSelected: (t) =>
                             _audioPref.remember(t.label),
+                        onSubtitlesPicked: _forcedSubs.userPicked,
                         languages: _languageOptions,
                         currentStreamId: _currentStreamId,
                         onLanguageSelected: _switchLanguage,

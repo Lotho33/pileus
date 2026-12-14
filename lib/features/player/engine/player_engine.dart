@@ -817,6 +817,7 @@ class _ExoPlayerEngine extends PlayerEngine {
           id: '${list[i].id ?? i}',
           label: _audioLabel(list[i], i),
           raw: list[i],
+          language: list[i].language ?? '',
         ),
     ];
   }
@@ -864,6 +865,8 @@ class _ExoPlayerEngine extends PlayerEngine {
             ? 'Sottotitoli ${i + 1}'
             : s.name!,
         raw: s,
+        language: s.language ?? '',
+        forced: s.forced,
       ));
     }
     return out;
@@ -881,6 +884,8 @@ class _ExoPlayerEngine extends PlayerEngine {
       id: '${cur.name ?? 'sub'}#$idx',
       label: (cur.name ?? '').isEmpty ? 'Sottotitoli' : cur.name!,
       raw: cur,
+      language: cur.language ?? '',
+      forced: cur.forced,
     );
   }
 
@@ -1405,7 +1410,11 @@ class _MpvPlayerEngine extends PlayerEngine {
   List<MediaTrack> get audioTracks => [
         for (final t in _tracks.audio)
           if (t != mk.AudioTrack.no() && t != mk.AudioTrack.auto())
-            MediaTrack(id: t.id, label: _audioLabel(t), raw: t),
+            MediaTrack(
+                id: t.id,
+                label: _audioLabel(t),
+                raw: t,
+                language: t.language ?? ''),
       ];
 
   static String _audioLabel(mk.AudioTrack t) {
@@ -1419,7 +1428,8 @@ class _MpvPlayerEngine extends PlayerEngine {
   MediaTrack? get activeAudioTrack {
     final a = _track.audio;
     if (a == mk.AudioTrack.no()) return null;
-    return MediaTrack(id: a.id, label: _audioLabel(a), raw: a);
+    return MediaTrack(
+        id: a.id, label: _audioLabel(a), raw: a, language: a.language ?? '');
   }
 
   @override
@@ -1433,7 +1443,11 @@ class _MpvPlayerEngine extends PlayerEngine {
   List<MediaTrack> get subtitleTracks => [
         for (final t in _tracks.subtitle)
           if (t != mk.SubtitleTrack.no() && t != mk.SubtitleTrack.auto())
-            MediaTrack(id: t.id, label: _subLabel(t), raw: t),
+            MediaTrack(
+                id: t.id,
+                label: _subLabel(t),
+                raw: t,
+                language: t.language ?? ''),
       ];
 
   static String _subLabel(mk.SubtitleTrack t) {
@@ -1447,7 +1461,8 @@ class _MpvPlayerEngine extends PlayerEngine {
   MediaTrack? get activeSubtitleTrack {
     final s = _track.subtitle;
     if (s == mk.SubtitleTrack.no()) return null;
-    return MediaTrack(id: s.id, label: _subLabel(s), raw: s);
+    return MediaTrack(
+        id: s.id, label: _subLabel(s), raw: s, language: s.language ?? '');
   }
 
   @override

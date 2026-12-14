@@ -13,7 +13,11 @@ class BetterPlayerAsmsSubtitle {
     this.segmentsTime,
     this.segments,
     this.isDefault,
+    this.isForced,
   });
+
+  ///FORCED=YES: only what the audio doesn't translate (pileus fork).
+  final bool? isForced;
 
   ///Language of the subtitle
   final String? language;

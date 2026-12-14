@@ -15,7 +15,15 @@ class BetterPlayerSubtitlesSource {
     this.asmsIsSegmented,
     this.asmsSegmentsTime,
     this.asmsSegments,
+    this.language,
+    this.forced = false,
   });
+
+  ///Language code of an ASMS (HLS) subtitle rendition (pileus fork).
+  final String? language;
+
+  ///FORCED=YES on an HLS rendition (pileus fork).
+  final bool forced;
 
   ///Source type
   final BetterPlayerSubtitlesSourceType? type;

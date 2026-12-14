@@ -1630,9 +1630,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                   tooltip: 'Sposta sulla TV',
                   onPressed: () => RemoteCast.instance.moveFromPlayer(
                     context,
-                    RemoteCast.playFromArgs(
-                        _currentArgs(),
-                        _progress.mediaId,
+                    RemoteCast.playFromArgs(_currentArgs(), _progress.mediaId,
                         _engine.position.inMilliseconds / 1000),
                     exit: _exit,
                   ),
@@ -1909,11 +1907,15 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                 ],
                 if (subs.isNotEmpty) ...[
                   const _SheetHeader('Sottotitoli'),
-                  tile('Nessuno', _engine.activeSubtitleTrack == null,
-                      () => _engine.selectSubtitleTrack(null)),
+                  tile('Nessuno', _engine.activeSubtitleTrack == null, () {
+                    _progress.subtitlesPicked();
+                    _engine.selectSubtitleTrack(null);
+                  }),
                   for (final t in subs)
-                    tile(t.label, t.id == _engine.activeSubtitleTrack?.id,
-                        () => _engine.selectSubtitleTrack(t)),
+                    tile(t.label, t.id == _engine.activeSubtitleTrack?.id, () {
+                      _progress.subtitlesPicked();
+                      _engine.selectSubtitleTrack(t);
+                    }),
                 ],
                 if (!widget.args.isAudio) ...[
                   const _SheetHeader('Formato'),

@@ -1381,6 +1381,7 @@ class _ViewState extends State<_View> with WindowListener {
                       _engine.selectAudioTrack(t);
                       _progress.rememberAudioTrack(t.label);
                     },
+                    onPickSubtitles: _progress.subtitlesPicked,
                     languages: widget.args.isLive ||
                             (widget.args.directUrl ?? '').isNotEmpty ||
                             _langFor != _curMediaId
@@ -1691,6 +1692,8 @@ class _TracksPanel extends StatefulWidget {
   final PlayerEngine engine;
   final VoidCallback onClose;
   final void Function(MediaTrack) onPickAudio;
+  // Subtitles picked by hand: no more automatic forced ones.
+  final VoidCallback onPickSubtitles;
   // "Lingua" — see playerLanguageOptions. Empty: no section.
   final List<StreamSource> languages;
   final String? currentStreamId;
@@ -1702,6 +1705,7 @@ class _TracksPanel extends StatefulWidget {
     required this.showSpeed,
     required this.onClose,
     required this.onPickAudio,
+    required this.onPickSubtitles,
     this.languages = const [],
     this.currentStreamId,
     required this.onPickLanguage,
@@ -1785,11 +1789,15 @@ class _TracksPanelState extends State<_TracksPanel> {
                     ],
                     if (subs.isNotEmpty) ...[
                       const _PanelHeader('Sottotitoli'),
-                      tile('Nessuno', e.activeSubtitleTrack == null,
-                          () => e.selectSubtitleTrack(null)),
+                      tile('Nessuno', e.activeSubtitleTrack == null, () {
+                        widget.onPickSubtitles();
+                        e.selectSubtitleTrack(null);
+                      }),
                       for (final t in subs)
-                        tile(t.label, t.id == e.activeSubtitleTrack?.id,
-                            () => e.selectSubtitleTrack(t)),
+                        tile(t.label, t.id == e.activeSubtitleTrack?.id, () {
+                          widget.onPickSubtitles();
+                          e.selectSubtitleTrack(t);
+                        }),
                     ],
                     const _PanelHeader('Formato'),
                     for (final m in VideoViewMode.values)

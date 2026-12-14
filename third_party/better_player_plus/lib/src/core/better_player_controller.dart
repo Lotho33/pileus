@@ -328,6 +328,8 @@ class BetterPlayerController {
               asmsSegmentsTime: asmsSubtitle.segmentsTime,
               asmsSegments: asmsSubtitle.segments,
               selectedByDefault: asmsSubtitle.isDefault,
+              language: asmsSubtitle.language,
+              forced: asmsSubtitle.isForced ?? false,
             ),
           );
         }

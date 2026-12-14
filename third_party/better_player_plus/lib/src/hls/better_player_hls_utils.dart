@@ -140,9 +140,11 @@ sealed class BetterPlayerHlsUtils {
       }
 
       bool isDefault = false;
+      bool isForced = false;
 
       if (rendition.format.selectionFlags != null) {
         isDefault = Util.checkBitPositionIsSet(rendition.format.selectionFlags!, Util.selectionFlagDefault);
+        isForced = Util.checkBitPositionIsSet(rendition.format.selectionFlags!, Util.selectionFlagForced);
       }
 
       return BetterPlayerAsmsSubtitle(
@@ -155,6 +157,7 @@ sealed class BetterPlayerHlsUtils {
         segments: asmsSegments,
         mimeType: rendition.format.containerMimeType,
         isDefault: isDefault,
+        isForced: isForced,
       );
     } on Exception catch (exception) {
       BetterPlayerUtils.log('Failed to process subtitles playlist: $exception');

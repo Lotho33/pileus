@@ -38,6 +38,7 @@ import '../bloc/playback_state.dart';
 import '../bloc/player_ui_cubit.dart';
 import '../bloc/player_ui_state.dart';
 import '../audio_lang_pref.dart';
+import '../forced_subtitles.dart';
 import '../content_view_mode.dart';
 import '../cw_progress.dart';
 import '../../../core/grpc/episode_numbering.dart';

@@ -3,6 +3,7 @@ import '../../features/player/audio_lang_pref.dart';
 import '../../features/player/content_view_mode.dart';
 import '../../features/player/cw_progress.dart';
 import '../../features/player/engine/player_engine.dart';
+import '../../features/player/forced_subtitles.dart';
 import '../../features/player/episode_prefetch.dart';
 import '../../features/player/models/playback_args.dart';
 import '../../features/player/resume_seek.dart';
@@ -83,6 +84,8 @@ class PlaybackProgress {
   late final AudioLangPref _audioPref =
       AudioLangPref(() => (pluginId: args.epPluginId, seriesId: args.parentId));
 
+  final _forcedSubs = ForcedSubtitles();
+
   CwSnapshot _snapshot() {
     final a = args;
     return CwSnapshot(
@@ -113,6 +116,7 @@ class PlaybackProgress {
   /// A fresh stream URL was opened — re-arm the one-shot audio-pref apply.
   void onStreamOpened() {
     _audioPref.reset();
+    _forcedSubs.reset();
   }
 
   /// Retrying the same media (bloc re-dispatch): allow the CW entry to be
@@ -122,6 +126,7 @@ class PlaybackProgress {
   /// legitimately lose the lease again later in the same session.
   void resetForRetry() {
     _audioPref.reset();
+    _forcedSubs.reset();
     _cw.resetForRetry();
   }
 
@@ -129,6 +134,9 @@ class PlaybackProgress {
   /// resume / next episode and stop auto-applying the stored preference this
   /// session.
   void rememberAudioTrack(String label) => _audioPref.remember(label);
+
+  /// The user picked subtitles: no more automatic forced ones this stream.
+  void subtitlesPicked() => _forcedSubs.userPicked();
 
   /// Writes the continue-watching row the instant the stream opens (see
   /// [ContinueWatchingTracker.markStarted]) — at the resume *target*, not
@@ -197,5 +205,7 @@ class PlaybackProgress {
   void maybeApplyAudioPref(PlayerEngine engine) {
     final t = _audioPref.pick(engine.audioTracks, engine.activeAudioTrack);
     if (t != null) engine.selectAudioTrack(t);
+    // And the forced subtitles of the language heard (forced_subtitles.dart).
+    _forcedSubs.apply(engine, args.sourceLabel);
   }
 }

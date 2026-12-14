@@ -33,6 +33,10 @@ class PlayerSettingsPanel extends StatefulWidget {
   /// audio_lang_pref.dart) so the next episode / a later resume keeps it.
   final ValueChanged<MediaTrack>? onAudioTrackSelected;
 
+  /// The user picked subtitles (a track or off): the screen stops choosing
+  /// forced subtitles by itself (forced_subtitles.dart).
+  final VoidCallback? onSubtitlesPicked;
+
   /// "Lingua": the language versions of what's playing when they are
   /// separate streams (playerLanguageOptions) — empty hides the category.
   /// Picking one reopens the title in it at the same position (the screen
@@ -51,6 +55,7 @@ class PlayerSettingsPanel extends StatefulWidget {
     required this.onClose,
     required this.onVolumeChanged,
     this.onAudioTrackSelected,
+    this.onSubtitlesPicked,
     this.languages = const [],
     this.currentStreamId,
     this.onLanguageSelected,
@@ -493,7 +498,10 @@ class PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
             _TrackTile(
               label: 'Disattivati',
               selected: active == null,
-              onTap: () => widget.engine.selectSubtitleTrack(null),
+              onTap: () {
+                widget.onSubtitlesPicked?.call();
+                widget.engine.selectSubtitleTrack(null);
+              },
               focusNode: _subsFirstFn,
               onBack: _returnToMaster,
             ),
@@ -501,7 +509,10 @@ class PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
               _TrackTile(
                 label: t.label,
                 selected: active == t,
-                onTap: () => widget.engine.selectSubtitleTrack(t),
+                onTap: () {
+                  widget.onSubtitlesPicked?.call();
+                  widget.engine.selectSubtitleTrack(t);
+                },
                 onBack: _returnToMaster,
               ),
           ],
