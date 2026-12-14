@@ -72,3 +72,6 @@ GoogleService-Info.plist
 # these on `pub get`; keep them out of the tree. See README.
 /ios/
 /macos/
+
+# Tizen Studio / Eclipse workspace state (IDE-local)
+workspace/
