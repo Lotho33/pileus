@@ -78,10 +78,12 @@ abstract class PlayerEngine extends ChangeNotifier {
   }
 
   /// Desktop (mpv) options, read when the next player is created.
-  /// [linuxHardware]: GPU rendering and hardware decoding on Linux, which
-  /// otherwise renders in software (a past amdgpu/Mesa lockup made that the
-  /// safe default) — every frame through the CPU, which can drop frames on
-  /// 1080p. [stats]: frames shown/dropped every 10 s in `pileus/perf`.
+  /// [linuxHardware]: GPU rendering on Linux, which otherwise renders in
+  /// software (decoding stays on the GPU either way, see `hwdec` below).
+  /// Off by default: through Flutter's shared GL context it has locked up
+  /// amdgpu (old Mesa), and on Mesa 26 in the Flatpak a live channel turned
+  /// every later video blue until restart; it didn't cut the dropped frames
+  /// either. [stats]: frames shown/dropped every 10 s in `pileus/perf`.
   static void configureDesktopVideo({
     required bool linuxHardware,
     required bool stats,
@@ -1124,6 +1126,11 @@ class _MpvPlayerEngine extends PlayerEngine {
       _player,
       configuration: mkv.VideoControllerConfiguration(
         enableHardwareAcceleration: !_swRender,
+        // Linux: decode on the GPU, copy each frame back. Software
+        // rendering can only take copied frames anyway; with GPU rendering,
+        // plain "auto" picked zero-copy vaapi, whose dmabuf hand-off to the
+        // GL texture showed a blue frame (AMD, Mesa 26, in the Flatpak).
+        hwdec: !kIsWeb && Platform.isLinux ? 'auto-copy' : null,
       ),
     );
 
@@ -1527,8 +1534,9 @@ class _MpvPlayerEngine extends PlayerEngine {
     final style = TextStyle(
       fontSize: _style.fontSize,
       color: _style.color,
-      backgroundColor:
-          _style.backgroundEnabled ? const Color(0xAA000000) : Colors.transparent,
+      backgroundColor: _style.backgroundEnabled
+          ? const Color(0xAA000000)
+          : Colors.transparent,
       fontWeight: FontWeight.w500,
       height: 1.4,
     );
