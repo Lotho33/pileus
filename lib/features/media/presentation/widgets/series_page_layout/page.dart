@@ -519,6 +519,15 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                   final tileHFit = availForTiles > 0
                       ? (availForTiles / targetEpisodes).clamp(tileFloor, tileH)
                       : tileH;
+                  // The text is sized as if the season pills were there (see
+                  // _EpisodeTileRow.textHeight).
+                  final availWithPills = widget.seasons.length > 1
+                      ? availForTiles
+                      : _dmax(0.0, availForTiles - (pillsH + 10.0));
+                  final tileTextH = availWithPills > 0
+                      ? (availWithPills / targetEpisodes)
+                          .clamp(tileFloor, tileHFit)
+                      : tileHFit;
                   // winStart/winEnd/displayEpisodes above are already computed
                   // for this frame using the OLD _pageSize (they run before
                   // this LayoutBuilder measures anything) — updating the field
@@ -714,8 +723,7 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                       // with Left from the seasons/episodes
                                       // (default traversal, like the plot).
                                       if (MyList.instance.supported ||
-                                          (sd?.trailerUrl ?? '')
-                                              .isNotEmpty ||
+                                          (sd?.trailerUrl ?? '').isNotEmpty ||
                                           info.isNotEmpty ||
                                           seriesPlot.isNotEmpty) ...[
                                         SizedBox(height: 10 * s),
@@ -724,10 +732,12 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                           runSpacing: 8,
                                           children: [
                                             TvMyListChip(
-                                              item: MyList.itemFrom(widget.pluginId, item,
+                                              item: MyList.itemFrom(
+                                                  widget.pluginId, item,
                                                   mediaType: 'series',
                                                   plot: seriesPlot,
-                                                  genres: sd?.genres ?? const [],
+                                                  genres:
+                                                      sd?.genres ?? const [],
                                                   fanartUrl: fanartUrl,
                                                   logoUrl: sd?.logoUrl ?? ''),
                                             ),
@@ -740,10 +750,10 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                                 currentSeasonPlot.isNotEmpty)
                                               TvInfoChip(
                                                 title: item.title,
-                                                plot: currentSeasonPlot
-                                                        .isNotEmpty
-                                                    ? currentSeasonPlot
-                                                    : seriesPlot,
+                                                plot:
+                                                    currentSeasonPlot.isNotEmpty
+                                                        ? currentSeasonPlot
+                                                        : seriesPlot,
                                                 facts: info,
                                               ),
                                           ],
@@ -948,6 +958,7 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                                       SizedBox(
                                                         height: tileHFit,
                                                         child: _EpisodeTileRow(
+                                                          textHeight: tileTextH,
                                                           pluginId:
                                                               widget.pluginId,
                                                           item: displayEpisodes[

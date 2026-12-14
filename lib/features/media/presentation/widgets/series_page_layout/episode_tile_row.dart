@@ -41,6 +41,11 @@ class _EpisodeTileRow extends StatefulWidget {
   final double seriesRating;
   final int seriesYear;
   final List<String> seriesGenres;
+
+  /// The tile height the text is sized for (≤ the tile's own): the height it
+  /// would have with season pills, so a series without seasons gets roomier
+  /// rows, not bigger titles. Null: the tile's own height.
+  final double? textHeight;
   // Fired on KeyDownEvent (isDown: true) / KeyUpEvent (isDown: false) for
   // arrowUp/arrowDown — lets the parent (which owns the episode index/window
   // state and never gets disposed as focus moves tile-to-tile, unlike this
@@ -82,6 +87,7 @@ class _EpisodeTileRow extends StatefulWidget {
     this.seriesRating = 0.0,
     this.seriesYear = 0,
     this.seriesGenres = const [],
+    this.textHeight,
   });
 
   @override
@@ -112,8 +118,10 @@ class _EpisodeTileRowState extends State<_EpisodeTileRow> {
       // Unchanged from 1080 logical pixels up.
       final vMargin = (sh * (3.0 / 1080.0)).clamp(1.5, 3.0);
       final vPad = (sh * (6.0 / 1080.0)).clamp(3.0, 6.0);
-      final availH =
-          (bc.maxHeight - 2 * vMargin - 2 * vPad - 4).clamp(12.0, 1000.0);
+      final textH = widget.textHeight == null
+          ? bc.maxHeight
+          : _dmax(0.0, widget.textHeight!).clamp(0.0, bc.maxHeight);
+      final availH = (textH - 2 * vMargin - 2 * vPad - 4).clamp(12.0, 1000.0);
 
       // Scale with screen height, but never exceed what fits in availH. The
       // _dmax floors on the upper bound matter on a genuinely cramped tile
