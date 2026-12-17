@@ -147,7 +147,12 @@ class RemoteCast {
         'offline' => '«${t.label}» non risponde: Pileus è aperto?',
         'not_allowed' =>
           '«${t.label}» è in uso da un altro profilo: chiedi di usarla dal Telecomando.',
-        _ => 'Non è stato possibile avviare la riproduzione sul TV.',
+        'self' => 'Questo dispositivo è il TV scelto: scegline un altro.',
+        'rate_limited' => 'Troppi comandi di fila: riprova tra un attimo.',
+        'empty' =>
+          'Il TV non ha accettato questo titolo (dati mancanti o troppo lunghi).',
+        _ => 'Non è stato possibile avviare la riproduzione sul TV'
+            '${r.reason.isEmpty ? '' : ' (${r.reason})'}.',
       };
     } catch (_) {
       return 'Impossibile raggiungere il server.';

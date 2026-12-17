@@ -51,7 +51,11 @@ class RemoteReceiver {
   int _generation = 0;
   Int64 _afterSeq = Int64.ZERO;
   RemotePlayerControl? _player;
-  RemoteTextSink? _text;
+
+  /// Search fields open, newest last: a phone types into the top one (the
+  /// full search opened over the quick one, not the quick one under it).
+  final List<RemoteTextSink> _texts = [];
+  RemoteTextSink? get _text => _texts.isEmpty ? null : _texts.last;
   Timer? _debounce;
   Timer? _positionTick;
 
@@ -97,14 +101,16 @@ class RemoteReceiver {
   }
 
   void attachText(RemoteTextSink s) {
-    _text = s;
+    _texts
+      ..removeWhere((t) => identical(t, s))
+      ..add(s);
     changed();
   }
 
   void detachText(RemoteTextSink s) {
-    if (!identical(_text, s)) return;
-    _text = null;
-    changed();
+    final before = _texts.length;
+    _texts.removeWhere((t) => identical(t, s));
+    if (_texts.length != before) changed();
   }
 
   /// Something a phone shows changed (play/pause, episode, tracks…): sent

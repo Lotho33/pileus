@@ -50,6 +50,29 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
   // The chosen TV's state, followed with a long poll.
   RemotePlayerState? _state;
   RemoteAccess _access = RemoteAccess.REMOTE_ACCESS_UNSPECIFIED;
+  // A refusal holds the request back for a minute (the server answers
+  // DENIED again until then): "Riprova" comes on when it's over.
+  static const _retryAfter = Duration(seconds: 60);
+  DateTime? _deniedAt;
+  Timer? _retryTimer;
+
+  /// Sets [_access] (inside a setState); a new refusal starts the wait.
+  void _setAccess(RemoteAccess a) {
+    if (a == RemoteAccess.REMOTE_ACCESS_DENIED &&
+        _access != RemoteAccess.REMOTE_ACCESS_DENIED) {
+      _deniedAt = DateTime.now();
+      _retryTimer?.cancel();
+      _retryTimer = Timer(_retryAfter, () {
+        if (mounted) setState(() {});
+      });
+    }
+    _access = a;
+  }
+
+  bool get _retryWaiting =>
+      _access == RemoteAccess.REMOTE_ACCESS_DENIED &&
+      _deniedAt != null &&
+      DateTime.now().difference(_deniedAt!) < _retryAfter;
   bool _asking = false;
   bool _online = true;
   Int64 _version = Int64.ZERO;
@@ -82,6 +105,7 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
   void dispose() {
     _watchGeneration++;
     _tick?.cancel();
+    _retryTimer?.cancel();
     _textDebounce?.cancel();
     _text.dispose();
     super.dispose();
@@ -119,7 +143,8 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
     final gen = ++_watchGeneration;
     setState(() {
       _target = t;
-      _access = t?.access ?? RemoteAccess.REMOTE_ACCESS_UNSPECIFIED;
+      _deniedAt = null;
+      _setAccess(t?.access ?? RemoteAccess.REMOTE_ACCESS_UNSPECIFIED);
       _state = t?.state;
       _stateAt = DateTime.now();
       _online = true;
@@ -136,7 +161,7 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
         setState(() {
           _online = r.online;
           if (r.access != RemoteAccess.REMOTE_ACCESS_UNSPECIFIED) {
-            _access = r.access;
+            _setAccess(r.access);
           }
           if (r.hasState()) _state = r.state;
           _stateAt = DateTime.now();
@@ -160,7 +185,7 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
       if (!mounted || r.delivered) return;
       if (r.reason == 'not_allowed') {
         // The TV moved to another profile, or the grant ran out.
-        setState(() => _access = RemoteAccess.REMOTE_ACCESS_LOCKED);
+        setState(() => _setAccess(RemoteAccess.REMOTE_ACCESS_LOCKED));
         return;
       }
       final msg = switch (r.reason) {
@@ -205,7 +230,7 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
       };
       setState(() {
         if (r.access != RemoteAccess.REMOTE_ACCESS_UNSPECIFIED) {
-          _access = r.access;
+          _setAccess(r.access);
         }
       });
       if (msg != null) {
@@ -404,7 +429,9 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
       RemoteAccess.REMOTE_ACCESS_DENIED => (
           Icons.block_rounded,
           'La TV ha rifiutato',
-          'Puoi chiedere di nuovo tra un minuto.',
+          _retryWaiting
+              ? 'Puoi riprovare tra un minuto.'
+              : 'Puoi chiedere di nuovo.',
         ),
       _ => (
           Icons.lock_rounded,
@@ -434,10 +461,10 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
               width: 28, height: 28, child: CircularProgressIndicator())
         else
           FilledButton.icon(
-            onPressed: _asking ? null : _requestAccess,
+            onPressed: _asking || _retryWaiting ? null : _requestAccess,
             icon: const Icon(Icons.front_hand_rounded),
             label: Text(_access == RemoteAccess.REMOTE_ACCESS_DENIED
-                ? 'Chiedi di nuovo'
+                ? 'Riprova'
                 : 'Chiedi di usarla'),
           ),
       ]),

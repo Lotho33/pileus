@@ -101,6 +101,8 @@ class _SearchViewState extends State<_SearchView> {
     // keystroke came from — this is also why the display field below no
     // longer needs to be a real TextField/EditableText at all.
     _controller.addListener(_onControllerChanged);
+    // Text typed on a phone's remote lands here while this screen is open.
+    RemoteReceiver.instance.attachText(_remoteText);
     _recentSub = context.read<DiscoveryBloc>().stream.listen((s) {
       if (s is DiscoveryLoaded && s.searchQuery.isNotEmpty) {
         _recent.settled(s.pluginId, s.searchQuery,
@@ -169,6 +171,7 @@ class _SearchViewState extends State<_SearchView> {
 
   @override
   void dispose() {
+    RemoteReceiver.instance.detachText(_remoteText);
     _recentSub?.cancel();
     _recent.dispose();
     _filtersLoader.dispose();
@@ -251,6 +254,14 @@ class _SearchViewState extends State<_SearchView> {
         query: q,
         filters: Map.from(_activeFilters)));
   }
+
+  // A phone's remote typing: replaces the query as the on-screen keyboard
+  // does (the controller's listener runs the live search).
+  late final _remoteText = RemoteTextSink((text) {
+    if (!mounted) return;
+    _controller.value = TextEditingValue(
+        text: text, selection: TextSelection.collapsed(offset: text.length));
+  });
 
   // The system recognizer's words: searched at once, kept as a recent search.
   Future<void> _listen() async {
