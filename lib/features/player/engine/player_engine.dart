@@ -19,6 +19,7 @@ import 'stream_format.dart';
 import 'subtitle_dedupe.dart';
 import '../upstream_speed.dart';
 import 'video_view_mode.dart';
+import 'web_hls_cap.dart';
 
 export 'buffer_policy.dart' show appliedReserveSec;
 export 'media_track.dart';
@@ -1175,6 +1176,16 @@ class _MpvPlayerEngine extends PlayerEngine {
 
   @override
   void _onUpstreamCap(int maxHeight) {
+    // Web (the TV web build): media_kit plays HLS through hls.js, whose own
+    // ABR measures the LAN like ExoPlayer's. Capped like the web player's
+    // (web_playback_screen.dart); hls.js keeps choosing under the cap.
+    if (kIsWeb) {
+      if (capWebHls(maxHeight)) {
+        perf('web: auto quality cap '
+            '${maxHeight == 0 ? 'off' : '${maxHeight}p'}');
+      }
+      return;
+    }
     if (_userPickedVideo || !_playerCreated) return;
     final cap = _ladder.update(maxHeight, DateTime.now());
     final tracks = [
@@ -1199,8 +1210,7 @@ class _MpvPlayerEngine extends PlayerEngine {
       StreamFormat format = StreamFormat.auto}) async {
     _userPickedVideo = false;
     _ladder.reset();
-    // Web: hls.js plays there (web_playback_screen), with its own cap.
-    if (!kIsWeb) _startUpstream(url);
+    _startUpstream(url);
     // mk.Media.start (media_kit's own contract-level "open at position"
     // hook — verified against the installed media_kit 1.2.6's native
     // player: it sets mpv's own `start` property reactively, off the

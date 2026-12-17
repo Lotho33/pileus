@@ -281,6 +281,26 @@
        before a video opens (web_playback_screen.dart checks it per source,
        media_kit at open), long after DOMContentLoaded. -->
   <script src="hls.min.js" defer></script>
+  <script>
+    // The TV web build plays through media_kit, which builds its hls.js
+    // instance internally and never hands it out: remembered here as
+    // window.__pileusHls so the player can cap its automatic quality to the
+    // CDN speed mycelium measures (player_engine.dart, web_hls_cap.dart).
+    // Deferred scripts run before DOMContentLoaded, so Hls is there by then.
+    document.addEventListener('DOMContentLoaded', function () {
+      var Orig = window.Hls;
+      if (typeof Orig !== 'function' || Orig.__pileus) return;
+      var Wrapped = function (config) {
+        var h = new Orig(config);
+        window.__pileusHls = h;
+        return h;
+      };
+      Object.setPrototypeOf(Wrapped, Orig); // statics: isSupported, Events…
+      Wrapped.prototype = Orig.prototype;
+      Wrapped.__pileus = true;
+      window.Hls = Wrapped;
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
