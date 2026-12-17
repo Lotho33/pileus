@@ -58,6 +58,15 @@ void main() {
           startsWith('http://10.0.0.5:8000/img?u='));
     });
 
+    test('the proxy is asked for a ladder width, none past the ladder', () {
+      expect(posterSrc('https://cdn.example/img/p.jpg', 300, proxy: true),
+          endsWith('&w=360'));
+      expect(posterSrc('https://cdn.example/img/p.jpg', 360, proxy: true),
+          endsWith('&w=360'));
+      expect(backdropSrc('https://cdn.example/img/b.jpg', 1920, proxy: true),
+          isNot(contains('&w=')));
+    });
+
     test('a mycelium image under another base is not wrapped again', () {
       const versus = 'https://media.example/img/versus?h=aA&a=bB';
       expect(posterSrc(versus, 300, proxy: true), versus);

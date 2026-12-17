@@ -17,10 +17,11 @@ import '../perf_profile.dart';
 // earlier "×0.7 in low-power" pass made backdrops visibly soft for one
 // image's worth of RAM. The bandwidth/CPU win comes from the source: a
 // metadata provider's own size ladder, or — for plugin-supplied images on
-// the home carousels — mycelium's `/img` proxy, which now just transcodes to WebP at
-// the source resolution (no server-side resize) and caches one entry per
-// image, shared across every device on that server. Display-size
-// downscaling stays a client concern (memCacheWidth / cacheWidthFor).
+// the home carousels — mycelium's `/img` proxy, which transcodes to WebP and,
+// given `&w=`, scales down to that width (rounded to a short ladder shared
+// with the server, see _imgWidthLadder) so a TV box downloads and decodes a
+// card-sized file instead of the original. The decode cap
+// (memCacheWidth / cacheWidthFor) stays as well.
 //
 // ── web: ImageRenderMethodForWeb.HttpGet on every CachedNetworkImage ────────
 //
@@ -125,18 +126,22 @@ String _rewriteJellyfin(String url, List<int> ladder, int targetPx) {
   return '$url${url.contains('?') ? '&' : '?'}maxWidth=$w';
 }
 
-// mycelium's `/img` proxy: fetch upstream once, transcode to WebP at the
-// source resolution, cache it keyed by the URL alone (no width) so every
-// device/profile that asks for the same image reuses one server-side entry.
-// Fails open (302 to the original) on any problem. No `w` param: the server
-// no longer resizes and ignores it — leaving it off keeps the client's own
-// CachedNetworkImage cache from fragmenting by device pixel width too.
-String? _imgProxy(String upstream) {
+// mycelium's `/img` proxy: fetch upstream once, transcode to WebP, cache it
+// on the server for every device. `w` asks for a copy at most that wide; it
+// is rounded up to the server's own ladder (internal/api/image_proxy.go,
+// imgWidthLadder) so both the server cache and the client's
+// CachedNetworkImage cache hold a few sizes per image, not one per device
+// width. Wider than the ladder = no `w`, the full image. A server without
+// sizes ignores `w`. Fails open (302 to the original) on any problem.
+const _imgWidthLadder = [160, 240, 360, 480, 720, 960, 1280];
+
+String? _imgProxy(String upstream, int targetPx) {
   final base = myceliumHttpBase();
   if (base == null || base.isEmpty || upstream.startsWith(base)) return null;
   if (_isMyceliumImage(upstream)) return null;
   final u = base64Url.encode(utf8.encode(upstream)).replaceAll('=', '');
-  return '$base/img?u=$u';
+  final w = _imgWidthLadder.firstWhere((s) => s >= targetPx, orElse: () => 0);
+  return w > 0 ? '$base/img?u=$u&w=$w' : '$base/img?u=$u';
 }
 
 /// Already a mycelium image (`/img?u=…`, or the `/img/versus` cover the
@@ -170,7 +175,7 @@ String posterSrc(String upstream, int targetPx, {bool proxy = false}) {
   }
   upstream = _rewriteJellyfin(upstream, _jellyfinPosterLadder, targetPx);
   if (!proxy && !_forceProxyOnWeb) return upstream;
-  return _imgProxy(upstream) ?? upstream;
+  return _imgProxy(upstream, targetPx) ?? upstream;
 }
 
 /// Backdrop source URL. For TMDB it picks an appropriate pre-generated size.
@@ -192,7 +197,7 @@ String backdropSrc(String upstream, int targetPx, {bool proxy = false}) {
   }
   upstream = _rewriteJellyfin(upstream, _jellyfinBackdropLadder, targetPx);
   if (!proxy && !_forceProxyOnWeb) return upstream;
-  return _imgProxy(upstream) ?? upstream;
+  return _imgProxy(upstream, targetPx) ?? upstream;
 }
 
 // A `proxy: false` call site (every detail page) means "load the upstream
