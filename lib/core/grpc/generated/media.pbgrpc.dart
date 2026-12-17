@@ -355,6 +355,20 @@ class MediaPipelineClient extends $grpc.Client {
     return $createUnaryCall(_$watchRemoteState, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.RequestRemoteAccessResponse> requestRemoteAccess(
+    $0.RequestRemoteAccessRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$requestRemoteAccess, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.AnswerRemoteAccessResponse> answerRemoteAccess(
+    $0.AnswerRemoteAccessRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$answerRemoteAccess, request, options: options);
+  }
+
   // method descriptors
 
   static final _$getCatalog =
@@ -502,6 +516,16 @@ class MediaPipelineClient extends $grpc.Client {
       '/mycelium.MediaPipeline/WatchRemoteState',
       ($0.WatchRemoteStateRequest value) => value.writeToBuffer(),
       $0.WatchRemoteStateResponse.fromBuffer);
+  static final _$requestRemoteAccess = $grpc.ClientMethod<
+          $0.RequestRemoteAccessRequest, $0.RequestRemoteAccessResponse>(
+      '/mycelium.MediaPipeline/RequestRemoteAccess',
+      ($0.RequestRemoteAccessRequest value) => value.writeToBuffer(),
+      $0.RequestRemoteAccessResponse.fromBuffer);
+  static final _$answerRemoteAccess = $grpc.ClientMethod<
+          $0.AnswerRemoteAccessRequest, $0.AnswerRemoteAccessResponse>(
+      '/mycelium.MediaPipeline/AnswerRemoteAccess',
+      ($0.AnswerRemoteAccessRequest value) => value.writeToBuffer(),
+      $0.AnswerRemoteAccessResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('mycelium.MediaPipeline')
@@ -745,6 +769,24 @@ abstract class MediaPipelineServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.WatchRemoteStateRequest.fromBuffer(value),
         ($0.WatchRemoteStateResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RequestRemoteAccessRequest,
+            $0.RequestRemoteAccessResponse>(
+        'RequestRemoteAccess',
+        requestRemoteAccess_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.RequestRemoteAccessRequest.fromBuffer(value),
+        ($0.RequestRemoteAccessResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.AnswerRemoteAccessRequest,
+            $0.AnswerRemoteAccessResponse>(
+        'AnswerRemoteAccess',
+        answerRemoteAccess_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.AnswerRemoteAccessRequest.fromBuffer(value),
+        ($0.AnswerRemoteAccessResponse value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.CatalogResponse> getCatalog_Pre($grpc.ServiceCall $call,
@@ -995,4 +1037,22 @@ abstract class MediaPipelineServiceBase extends $grpc.Service {
 
   $async.Future<$0.WatchRemoteStateResponse> watchRemoteState(
       $grpc.ServiceCall call, $0.WatchRemoteStateRequest request);
+
+  $async.Future<$0.RequestRemoteAccessResponse> requestRemoteAccess_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RequestRemoteAccessRequest> $request) async {
+    return requestRemoteAccess($call, await $request);
+  }
+
+  $async.Future<$0.RequestRemoteAccessResponse> requestRemoteAccess(
+      $grpc.ServiceCall call, $0.RequestRemoteAccessRequest request);
+
+  $async.Future<$0.AnswerRemoteAccessResponse> answerRemoteAccess_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.AnswerRemoteAccessRequest> $request) async {
+    return answerRemoteAccess($call, await $request);
+  }
+
+  $async.Future<$0.AnswerRemoteAccessResponse> answerRemoteAccess(
+      $grpc.ServiceCall call, $0.AnswerRemoteAccessRequest request);
 }

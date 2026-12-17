@@ -7,6 +7,7 @@ import '../../core/grpc/clients/media_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../player/episode_poster.dart' show numberForEpisode;
 import '../player/models/playback_args.dart';
+import 'remote_access.dart';
 
 // "Guarda su TV" on a phone (mobile app and PWA): a TV chosen as where to
 // play. While one is set, every /player launch (Guarda, Riprendi, a
@@ -39,7 +40,13 @@ class RemoteCast {
         (idx >= 0 && idx < seasons.length ? seasons[idx] : 0);
     final episode = (e['episodeNumber'] as int?) ??
         (idx >= 0 && idx < episodes.length ? episodes[idx] : 0);
+    final thumbs = (e['episodeThumbs'] as List?)?.cast<String>() ?? const [];
     return RemotePlay(
+      backdrop: remoteBackdrop(
+        episodeThumb: idx >= 0 && idx < thumbs.length ? thumbs[idx] : '',
+        backdrop: str('backdrop'),
+        seriesCoverUrl: str('seriesCoverUrl'),
+      ),
       seasonNumber: season,
       episodeNumber: episode,
       pluginId: live
@@ -62,6 +69,14 @@ class RemoteCast {
   static RemotePlay playFromArgs(
           PlaybackArgs a, String streamId, double startAt) =>
       RemotePlay(
+        backdrop: remoteBackdrop(
+          episodeThumb:
+              a.episodeIndex >= 0 && a.episodeIndex < a.episodeThumbs.length
+                  ? a.episodeThumbs[a.episodeIndex]
+                  : '',
+          backdrop: a.backdrop,
+          seriesCoverUrl: a.seriesCoverUrl,
+        ),
         seasonNumber: numberForEpisode(a.seasonNumbers, a.episodeIndex),
         episodeNumber: numberForEpisode(a.episodeNumbers, a.episodeIndex),
         pluginId: a.isLive ? a.livePluginId : a.epPluginId,
@@ -130,6 +145,8 @@ class RemoteCast {
         'not_lan' =>
           'Il telecomando funziona dalla rete di casa o da Tailscale, non dal dominio pubblico.',
         'offline' => '«${t.label}» non risponde: Pileus è aperto?',
+        'not_allowed' =>
+          '«${t.label}» è in uso da un altro profilo: chiedi di usarla dal Telecomando.',
         _ => 'Non è stato possibile avviare la riproduzione sul TV.',
       };
     } catch (_) {
@@ -160,7 +177,10 @@ class RemoteCast {
               : 'Nessun TV con Pileus aperto.')));
       return null;
     }
-    final picked = targets.length == 1
+    // TVs on another profile can't take it until they say yes (Telecomando
+    // → "Chiedi di usarla"): listed, not pickable.
+    final usable = targets.where((t) => remoteAccessAllowed(t.access));
+    final picked = targets.length == 1 && usable.length == 1
         ? targets.first
         : await showModalBottomSheet<RemoteTarget>(
             context: context,
@@ -176,11 +196,20 @@ class RemoteCast {
                           fontWeight: FontWeight.w700)),
                 ),
                 for (final t in targets)
-                  ListTile(
-                    leading: const Icon(Icons.tv_rounded),
-                    title: Text(t.label),
-                    onTap: () => Navigator.pop(ctx, t),
-                  ),
+                  remoteAccessAllowed(t.access)
+                      ? ListTile(
+                          leading: const Icon(Icons.tv_rounded),
+                          title: Text(t.label),
+                          onTap: () => Navigator.pop(ctx, t),
+                        )
+                      : ListTile(
+                          enabled: false,
+                          leading: const Icon(Icons.lock_rounded),
+                          title: Text(t.label),
+                          subtitle: Text(t.state.profileName.isNotEmpty
+                              ? 'In uso da ${t.state.profileName}'
+                              : 'In uso da un altro profilo'),
+                        ),
               ]),
             ),
           );

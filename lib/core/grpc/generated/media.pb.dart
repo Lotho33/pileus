@@ -8708,6 +8708,7 @@ class RemotePlayerState extends $pb.GeneratedMessage {
     $core.String? profileName,
     $core.bool? textInput,
     $core.String? skipLabel,
+    $core.String? backdrop,
   }) {
     final result = RemotePlayerState._();
     if (phase != null) result.phase = phase;
@@ -8734,6 +8735,7 @@ class RemotePlayerState extends $pb.GeneratedMessage {
     if (profileName != null) result.profileName = profileName;
     if (textInput != null) result.textInput = textInput;
     if (skipLabel != null) result.skipLabel = skipLabel;
+    if (backdrop != null) result.backdrop = backdrop;
     return result;
   }
 
@@ -8778,6 +8780,7 @@ class RemotePlayerState extends $pb.GeneratedMessage {
     ..aOS(22, _omitFieldNames ? '' : 'profileName')
     ..aOB(23, _omitFieldNames ? '' : 'textInput')
     ..aOS(24, _omitFieldNames ? '' : 'skipLabel')
+    ..aOS(25, _omitFieldNames ? '' : 'backdrop')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9007,6 +9010,17 @@ class RemotePlayerState extends $pb.GeneratedMessage {
   $core.bool hasSkipLabel() => $_has(23);
   @$pb.TagNumber(24)
   void clearSkipLabel() => $_clearField(24);
+
+  /// A landscape image of what is playing (the episode's still, else the
+  /// backdrop) for the phone's remote; "" = none, use poster.
+  @$pb.TagNumber(25)
+  $core.String get backdrop => $_getSZ(24);
+  @$pb.TagNumber(25)
+  set backdrop($core.String value) => $_setString(24, value);
+  @$pb.TagNumber(25)
+  $core.bool hasBackdrop() => $_has(24);
+  @$pb.TagNumber(25)
+  void clearBackdrop() => $_clearField(25);
 }
 
 /// "Play this" on a TV (a phone's Guarda, "Sposta sulla TV"): the same
@@ -9027,6 +9041,7 @@ class RemotePlay extends $pb.GeneratedMessage {
     $core.String? liveMediaId,
     $core.int? seasonNumber,
     $core.int? episodeNumber,
+    $core.String? backdrop,
   }) {
     final result = RemotePlay._();
     if (pluginId != null) result.pluginId = pluginId;
@@ -9042,6 +9057,7 @@ class RemotePlay extends $pb.GeneratedMessage {
     if (liveMediaId != null) result.liveMediaId = liveMediaId;
     if (seasonNumber != null) result.seasonNumber = seasonNumber;
     if (episodeNumber != null) result.episodeNumber = episodeNumber;
+    if (backdrop != null) result.backdrop = backdrop;
     return result;
   }
 
@@ -9071,6 +9087,7 @@ class RemotePlay extends $pb.GeneratedMessage {
     ..aOS(11, _omitFieldNames ? '' : 'liveMediaId')
     ..aI(12, _omitFieldNames ? '' : 'seasonNumber')
     ..aI(13, _omitFieldNames ? '' : 'episodeNumber')
+    ..aOS(14, _omitFieldNames ? '' : 'backdrop')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9209,6 +9226,15 @@ class RemotePlay extends $pb.GeneratedMessage {
   $core.bool hasEpisodeNumber() => $_has(12);
   @$pb.TagNumber(13)
   void clearEpisodeNumber() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.String get backdrop => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set backdrop($core.String value) => $_setString(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasBackdrop() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearBackdrop() => $_clearField(14);
 }
 
 class RemoteTarget extends $pb.GeneratedMessage {
@@ -9219,6 +9245,7 @@ class RemoteTarget extends $pb.GeneratedMessage {
     RemotePlayerState? state,
     $fixnum.Int64? lastSeen,
     $core.bool? navigation,
+    RemoteAccess? access,
   }) {
     final result = RemoteTarget._();
     if (deviceId != null) result.deviceId = deviceId;
@@ -9227,6 +9254,7 @@ class RemoteTarget extends $pb.GeneratedMessage {
     if (state != null) result.state = state;
     if (lastSeen != null) result.lastSeen = lastSeen;
     if (navigation != null) result.navigation = navigation;
+    if (access != null) result.access = access;
     return result;
   }
 
@@ -9250,6 +9278,8 @@ class RemoteTarget extends $pb.GeneratedMessage {
         subBuilder: RemotePlayerState.$_createMessage)
     ..aInt64(5, _omitFieldNames ? '' : 'lastSeen')
     ..aOB(6, _omitFieldNames ? '' : 'navigation')
+    ..aE<RemoteAccess>(7, _omitFieldNames ? '' : 'access',
+        enumValues: RemoteAccess.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9331,6 +9361,77 @@ class RemoteTarget extends $pb.GeneratedMessage {
   $core.bool hasNavigation() => $_has(5);
   @$pb.TagNumber(6)
   void clearNavigation() => $_clearField(6);
+
+  /// LOCKED / PENDING / DENIED: state carries only profile_name.
+  @$pb.TagNumber(7)
+  RemoteAccess get access => $_getN(6);
+  @$pb.TagNumber(7)
+  set access(RemoteAccess value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAccess() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAccess() => $_clearField(7);
+}
+
+/// A phone on another profile asks to drive the TV: the TV shows who
+/// (RemoteCommand.from_label and from_profile_name) and answers with
+/// AnswerRemoteAccess(from_device_id, allow).
+class RemoteAccessRequest extends $pb.GeneratedMessage {
+  factory RemoteAccessRequest({
+    $core.String? fromProfileName,
+  }) {
+    final result = RemoteAccessRequest._();
+    if (fromProfileName != null) result.fromProfileName = fromProfileName;
+    return result;
+  }
+
+  RemoteAccessRequest._();
+
+  factory RemoteAccessRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoteAccessRequest()..mergeFromBuffer(data, registry);
+  factory RemoteAccessRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RemoteAccessRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RemoteAccessRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: RemoteAccessRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'fromProfileName')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoteAccessRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RemoteAccessRequest copyWith(void Function(RemoteAccessRequest) updates) =>
+      super.copyWith((message) => updates(message as RemoteAccessRequest))
+          as RemoteAccessRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use RemoteAccessRequest() / RemoteAccessRequest.new instead')
+  static RemoteAccessRequest create() => RemoteAccessRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RemoteAccessRequest._();
+  @$core.override
+  RemoteAccessRequest createEmptyInstance() => RemoteAccessRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RemoteAccessRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RemoteAccessRequest>(
+          RemoteAccessRequest.$_createMessage);
+  static RemoteAccessRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get fromProfileName => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set fromProfileName($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFromProfileName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFromProfileName() => $_clearField(1);
 }
 
 enum RemoteCommand_Cmd {
@@ -9341,6 +9442,7 @@ enum RemoteCommand_Cmd {
   audioId,
   subtitleId,
   text,
+  accessRequest,
   notSet
 }
 
@@ -9357,6 +9459,7 @@ class RemoteCommand extends $pb.GeneratedMessage {
     $core.String? audioId,
     $core.String? subtitleId,
     $core.String? text,
+    RemoteAccessRequest? accessRequest,
   }) {
     final result = RemoteCommand._();
     if (seq != null) result.seq = seq;
@@ -9370,6 +9473,7 @@ class RemoteCommand extends $pb.GeneratedMessage {
     if (audioId != null) result.audioId = audioId;
     if (subtitleId != null) result.subtitleId = subtitleId;
     if (text != null) result.text = text;
+    if (accessRequest != null) result.accessRequest = accessRequest;
     return result;
   }
 
@@ -9391,13 +9495,14 @@ class RemoteCommand extends $pb.GeneratedMessage {
     14: RemoteCommand_Cmd.audioId,
     15: RemoteCommand_Cmd.subtitleId,
     16: RemoteCommand_Cmd.text,
+    17: RemoteCommand_Cmd.accessRequest,
     0: RemoteCommand_Cmd.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'RemoteCommand',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
       createEmptyInstance: RemoteCommand.$_createMessage)
-    ..oo(0, [10, 11, 12, 13, 14, 15, 16])
+    ..oo(0, [10, 11, 12, 13, 14, 15, 16, 17])
     ..aInt64(1, _omitFieldNames ? '' : 'seq')
     ..aOS(2, _omitFieldNames ? '' : 'fromDeviceId')
     ..aOS(3, _omitFieldNames ? '' : 'fromLabel')
@@ -9411,6 +9516,8 @@ class RemoteCommand extends $pb.GeneratedMessage {
     ..aOS(14, _omitFieldNames ? '' : 'audioId')
     ..aOS(15, _omitFieldNames ? '' : 'subtitleId')
     ..aOS(16, _omitFieldNames ? '' : 'text')
+    ..aOM<RemoteAccessRequest>(17, _omitFieldNames ? '' : 'accessRequest',
+        subBuilder: RemoteAccessRequest.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9442,6 +9549,7 @@ class RemoteCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(14)
   @$pb.TagNumber(15)
   @$pb.TagNumber(16)
+  @$pb.TagNumber(17)
   RemoteCommand_Cmd whichCmd() => _RemoteCommand_CmdByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(10)
   @$pb.TagNumber(11)
@@ -9450,6 +9558,7 @@ class RemoteCommand extends $pb.GeneratedMessage {
   @$pb.TagNumber(14)
   @$pb.TagNumber(15)
   @$pb.TagNumber(16)
+  @$pb.TagNumber(17)
   void clearCmd() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -9552,6 +9661,17 @@ class RemoteCommand extends $pb.GeneratedMessage {
   $core.bool hasText() => $_has(10);
   @$pb.TagNumber(16)
   void clearText() => $_clearField(16);
+
+  @$pb.TagNumber(17)
+  RemoteAccessRequest get accessRequest => $_getN(11);
+  @$pb.TagNumber(17)
+  set accessRequest(RemoteAccessRequest value) => $_setField(17, value);
+  @$pb.TagNumber(17)
+  $core.bool hasAccessRequest() => $_has(11);
+  @$pb.TagNumber(17)
+  void clearAccessRequest() => $_clearField(17);
+  @$pb.TagNumber(17)
+  RemoteAccessRequest ensureAccessRequest() => $_ensure(11);
 }
 
 class PollRemoteRequest extends $pb.GeneratedMessage {
@@ -10073,6 +10193,8 @@ class SendRemoteCommandResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearDelivered() => $_clearField(1);
 
+  /// "offline" | "not_lan" | "self" | "rate_limited" | "empty" |
+  /// "not_allowed" (another profile: RequestRemoteAccess first)
   @$pb.TagNumber(2)
   $core.String get reason => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -10081,6 +10203,264 @@ class SendRemoteCommandResponse extends $pb.GeneratedMessage {
   $core.bool hasReason() => $_has(1);
   @$pb.TagNumber(2)
   void clearReason() => $_clearField(2);
+}
+
+class RequestRemoteAccessRequest extends $pb.GeneratedMessage {
+  factory RequestRemoteAccessRequest({
+    $core.String? targetDeviceId,
+  }) {
+    final result = RequestRemoteAccessRequest._();
+    if (targetDeviceId != null) result.targetDeviceId = targetDeviceId;
+    return result;
+  }
+
+  RequestRemoteAccessRequest._();
+
+  factory RequestRemoteAccessRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RequestRemoteAccessRequest()..mergeFromBuffer(data, registry);
+  factory RequestRemoteAccessRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RequestRemoteAccessRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RequestRemoteAccessRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: RequestRemoteAccessRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'targetDeviceId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RequestRemoteAccessRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RequestRemoteAccessRequest copyWith(
+          void Function(RequestRemoteAccessRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as RequestRemoteAccessRequest))
+          as RequestRemoteAccessRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RequestRemoteAccessRequest() / RequestRemoteAccessRequest.new instead')
+  static RequestRemoteAccessRequest create() => RequestRemoteAccessRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RequestRemoteAccessRequest._();
+  @$core.override
+  RequestRemoteAccessRequest createEmptyInstance() =>
+      RequestRemoteAccessRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RequestRemoteAccessRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RequestRemoteAccessRequest>(
+          RequestRemoteAccessRequest.$_createMessage);
+  static RequestRemoteAccessRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get targetDeviceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set targetDeviceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTargetDeviceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTargetDeviceId() => $_clearField(1);
+}
+
+class RequestRemoteAccessResponse extends $pb.GeneratedMessage {
+  factory RequestRemoteAccessResponse({
+    RemoteAccess? access,
+    $core.String? reason,
+  }) {
+    final result = RequestRemoteAccessResponse._();
+    if (access != null) result.access = access;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  RequestRemoteAccessResponse._();
+
+  factory RequestRemoteAccessResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RequestRemoteAccessResponse()..mergeFromBuffer(data, registry);
+  factory RequestRemoteAccessResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RequestRemoteAccessResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RequestRemoteAccessResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: RequestRemoteAccessResponse.$_createMessage)
+    ..aE<RemoteAccess>(1, _omitFieldNames ? '' : 'access',
+        enumValues: RemoteAccess.values)
+    ..aOS(2, _omitFieldNames ? '' : 'reason')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RequestRemoteAccessResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RequestRemoteAccessResponse copyWith(
+          void Function(RequestRemoteAccessResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as RequestRemoteAccessResponse))
+          as RequestRemoteAccessResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RequestRemoteAccessResponse() / RequestRemoteAccessResponse.new instead')
+  static RequestRemoteAccessResponse create() =>
+      RequestRemoteAccessResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RequestRemoteAccessResponse._();
+  @$core.override
+  RequestRemoteAccessResponse createEmptyInstance() =>
+      RequestRemoteAccessResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RequestRemoteAccessResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RequestRemoteAccessResponse>(
+          RequestRemoteAccessResponse.$_createMessage);
+  static RequestRemoteAccessResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  RemoteAccess get access => $_getN(0);
+  @$pb.TagNumber(1)
+  set access(RemoteAccess value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccess() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccess() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get reason => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set reason($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReason() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReason() => $_clearField(2);
+}
+
+/// The TV's answer to a RemoteAccessRequest.
+class AnswerRemoteAccessRequest extends $pb.GeneratedMessage {
+  factory AnswerRemoteAccessRequest({
+    $core.String? fromDeviceId,
+    $core.bool? allow,
+  }) {
+    final result = AnswerRemoteAccessRequest._();
+    if (fromDeviceId != null) result.fromDeviceId = fromDeviceId;
+    if (allow != null) result.allow = allow;
+    return result;
+  }
+
+  AnswerRemoteAccessRequest._();
+
+  factory AnswerRemoteAccessRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AnswerRemoteAccessRequest()..mergeFromBuffer(data, registry);
+  factory AnswerRemoteAccessRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AnswerRemoteAccessRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AnswerRemoteAccessRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: AnswerRemoteAccessRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'fromDeviceId')
+    ..aOB(2, _omitFieldNames ? '' : 'allow')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AnswerRemoteAccessRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AnswerRemoteAccessRequest copyWith(
+          void Function(AnswerRemoteAccessRequest) updates) =>
+      super.copyWith((message) => updates(message as AnswerRemoteAccessRequest))
+          as AnswerRemoteAccessRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AnswerRemoteAccessRequest() / AnswerRemoteAccessRequest.new instead')
+  static AnswerRemoteAccessRequest create() => AnswerRemoteAccessRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AnswerRemoteAccessRequest._();
+  @$core.override
+  AnswerRemoteAccessRequest createEmptyInstance() =>
+      AnswerRemoteAccessRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AnswerRemoteAccessRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AnswerRemoteAccessRequest>(
+          AnswerRemoteAccessRequest.$_createMessage);
+  static AnswerRemoteAccessRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get fromDeviceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set fromDeviceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFromDeviceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFromDeviceId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get allow => $_getBF(1);
+  @$pb.TagNumber(2)
+  set allow($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAllow() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAllow() => $_clearField(2);
+}
+
+class AnswerRemoteAccessResponse extends $pb.GeneratedMessage {
+  factory AnswerRemoteAccessResponse() => AnswerRemoteAccessResponse._();
+
+  AnswerRemoteAccessResponse._();
+
+  factory AnswerRemoteAccessResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AnswerRemoteAccessResponse()..mergeFromBuffer(data, registry);
+  factory AnswerRemoteAccessResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AnswerRemoteAccessResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AnswerRemoteAccessResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: AnswerRemoteAccessResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AnswerRemoteAccessResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AnswerRemoteAccessResponse copyWith(
+          void Function(AnswerRemoteAccessResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as AnswerRemoteAccessResponse))
+          as AnswerRemoteAccessResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AnswerRemoteAccessResponse() / AnswerRemoteAccessResponse.new instead')
+  static AnswerRemoteAccessResponse create() => AnswerRemoteAccessResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AnswerRemoteAccessResponse._();
+  @$core.override
+  AnswerRemoteAccessResponse createEmptyInstance() =>
+      AnswerRemoteAccessResponse._();
+  @$core.pragma('dart2js:noInline')
+  static AnswerRemoteAccessResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AnswerRemoteAccessResponse>(
+          AnswerRemoteAccessResponse.$_createMessage);
+  static AnswerRemoteAccessResponse? _defaultInstance;
 }
 
 class WatchRemoteStateRequest extends $pb.GeneratedMessage {
@@ -10159,11 +10539,13 @@ class WatchRemoteStateResponse extends $pb.GeneratedMessage {
     RemotePlayerState? state,
     $fixnum.Int64? version,
     $core.bool? online,
+    RemoteAccess? access,
   }) {
     final result = WatchRemoteStateResponse._();
     if (state != null) result.state = state;
     if (version != null) result.version = version;
     if (online != null) result.online = online;
+    if (access != null) result.access = access;
     return result;
   }
 
@@ -10184,6 +10566,8 @@ class WatchRemoteStateResponse extends $pb.GeneratedMessage {
         subBuilder: RemotePlayerState.$_createMessage)
     ..aInt64(2, _omitFieldNames ? '' : 'version')
     ..aOB(3, _omitFieldNames ? '' : 'online')
+    ..aE<RemoteAccess>(4, _omitFieldNames ? '' : 'access',
+        enumValues: RemoteAccess.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -10239,6 +10623,15 @@ class WatchRemoteStateResponse extends $pb.GeneratedMessage {
   $core.bool hasOnline() => $_has(2);
   @$pb.TagNumber(3)
   void clearOnline() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  RemoteAccess get access => $_getN(3);
+  @$pb.TagNumber(4)
+  set access(RemoteAccess value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAccess() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAccess() => $_clearField(4);
 }
 
 const $core.bool _omitFieldNames =

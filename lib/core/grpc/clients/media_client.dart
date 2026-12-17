@@ -18,6 +18,7 @@ export '../generated/media.pbgrpc.dart'
         RemotePlayerState,
         RemotePlayerState_Phase,
         RemoteTarget,
+        RemoteAccess,
         RemoteAction,
         RemoteCommand,
         PollRemoteRequest,
@@ -25,6 +26,7 @@ export '../generated/media.pbgrpc.dart'
         ListRemoteTargetsResponse,
         SendRemoteCommandResponse,
         WatchRemoteStateResponse,
+        RequestRemoteAccessResponse,
         CatalogItem,
         EpisodeInfo,
         MyListItem,
@@ -185,7 +187,10 @@ class MediaGrpcClient {
   /// (reconnectable_channel.dart).
   MediaGrpcClient(ClientChannel channel, AuthInterceptor interceptor,
       {ClientInterceptor? connectionWatch}) {
-    final interceptors = [interceptor, if (connectionWatch != null) connectionWatch];
+    final interceptors = [
+      interceptor,
+      if (connectionWatch != null) connectionWatch
+    ];
     _mediaStub = MediaPipelineClient(channel, interceptors: interceptors);
     _pluginStub = PluginServiceClient(channel, interceptors: interceptors);
   }
@@ -295,9 +300,8 @@ class MediaGrpcClient {
           options: CallOptions(timeout: _defaultRpcTimeout)));
 
   /// "La mia lista" — see proto/media.proto's MyListItem.
-  Future<MyListResponse> getMyList(MyListRequest request) =>
-      _mediaStub.getMyList(request,
-          options: CallOptions(timeout: _defaultRpcTimeout));
+  Future<MyListResponse> getMyList(MyListRequest request) => _mediaStub
+      .getMyList(request, options: CallOptions(timeout: _defaultRpcTimeout));
 
   /// New episodes of the series this profile follows — the home's "Nuovi
   /// episodi" row (new_episodes.dart).
@@ -330,9 +334,8 @@ class MediaGrpcClient {
   // from the catalog.
   static const _remotePollTimeout = Duration(seconds: 35);
 
-  Future<PollRemoteResponse> pollRemote(PollRemoteRequest request) =>
-      _mediaStub.pollRemote(request,
-          options: CallOptions(timeout: _remotePollTimeout));
+  Future<PollRemoteResponse> pollRemote(PollRemoteRequest request) => _mediaStub
+      .pollRemote(request, options: CallOptions(timeout: _remotePollTimeout));
 
   Future<ReportRemoteStateResponse> reportRemoteState(
           RemotePlayerState state) =>
@@ -356,6 +359,21 @@ class MediaGrpcClient {
           WatchRemoteStateRequest(
               targetDeviceId: targetDeviceId, afterVersion: afterVersion),
           options: CallOptions(timeout: _remotePollTimeout));
+
+  /// A TV on another profile (RemoteAccess.LOCKED): asks it to let this
+  /// phone drive it; the TV answers on screen (mycelium 2.1.2+).
+  Future<RequestRemoteAccessResponse> requestRemoteAccess(
+          String targetDeviceId) =>
+      _mediaStub.requestRemoteAccess(
+          RequestRemoteAccessRequest(targetDeviceId: targetDeviceId),
+          options: CallOptions(timeout: _defaultRpcTimeout));
+
+  /// The TV's answer to a phone's access request.
+  Future<AnswerRemoteAccessResponse> answerRemoteAccess(
+          String fromDeviceId, bool allow) =>
+      _mediaStub.answerRemoteAccess(
+          AnswerRemoteAccessRequest(fromDeviceId: fromDeviceId, allow: allow),
+          options: CallOptions(timeout: _defaultRpcTimeout));
 
   Future<SetMyListItemResponse> setMyListItem(SetMyListItemRequest request) =>
       _mediaStub.setMyListItem(request,

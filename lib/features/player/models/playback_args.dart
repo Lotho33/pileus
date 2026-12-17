@@ -67,6 +67,10 @@ class PlaybackArgs {
   // when an episode has no thumbnail of its own. Same immutability as
   // seriesPoster.
   final String seriesCoverUrl;
+  // A landscape image of the title (its backdrop/fanart), for the phone's
+  // remote (RemotePlayerState.backdrop) when the episode has no still of
+  // its own. "" when the entry point didn't have one.
+  final String backdrop;
   final String parentId;
   final int seekTo;
   // Threaded through to MediaRepository.postProgress so continue-watching
@@ -110,6 +114,7 @@ class PlaybackArgs {
     this.poster = '',
     this.seriesPoster = '',
     this.seriesCoverUrl = '',
+    this.backdrop = '',
     this.parentId = '',
     this.seekTo = 0,
     this.showTitle = '',
@@ -172,6 +177,7 @@ class PlaybackArgs {
       poster: extra?['poster'] as String? ?? '',
       seriesPoster: extra?['seriesPoster'] as String? ?? '',
       seriesCoverUrl: extra?['seriesCoverUrl'] as String? ?? '',
+      backdrop: extra?['backdrop'] as String? ?? '',
       parentId: extra?['parentId'] as String? ?? '',
       seekTo: (extra?['seekTo'] as num?)?.toInt() ?? 0,
       showTitle: extra?['showTitle'] as String? ?? '',
@@ -240,6 +246,7 @@ class PlaybackArgs {
       poster: base.poster,
       seriesPoster: base.seriesPoster,
       seriesCoverUrl: base.seriesCoverUrl,
+      backdrop: base.backdrop,
       parentId: base.parentId.isNotEmpty ? base.parentId : parentId,
       seekTo: base.seekTo,
       showTitle: base.showTitle.isNotEmpty ? base.showTitle : showTitle,
@@ -295,6 +302,7 @@ class PlaybackArgs {
       poster: (poster != null && poster.isNotEmpty) ? poster : this.poster,
       seriesPoster: seriesPoster,
       seriesCoverUrl: seriesCoverUrl,
+      backdrop: backdrop,
       parentId: parentId,
       seekTo: seekTo ?? this.seekTo,
       showTitle: showTitle,

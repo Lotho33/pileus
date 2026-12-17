@@ -42,6 +42,7 @@ import '../forced_subtitles.dart';
 import '../content_view_mode.dart';
 import '../cw_progress.dart';
 import '../../../core/grpc/episode_numbering.dart';
+import '../../remote/remote_access.dart' show remoteBackdrop;
 import '../../remote/remote_receiver.dart';
 import '../player_info.dart';
 import '../engine/player_engine.dart';

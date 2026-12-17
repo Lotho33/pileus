@@ -11,9 +11,10 @@ import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 import '../../core/di/injection.dart';
 import '../../core/grpc/clients/media_client.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/image_sizing.dart' show posterSrc;
+import '../../core/utils/image_sizing.dart' show backdropSrc;
 import '../../shared/utils/tap_guard.dart';
 import '../player/episode_poster.dart' show episodeBadge;
+import 'remote_access.dart';
 import 'remote_cast.dart';
 
 // "Telecomando" on a phone (mobile app and PWA): drives a Pileus TV on the
@@ -21,6 +22,11 @@ import 'remote_cast.dart';
 // seek, episodes, tracks, mute) and typing into its search. Through the
 // server only, from the home network only (SendRemoteCommand answers
 // "not_lan" otherwise). The TV side is remote_receiver.dart.
+//
+// Profiles (mycelium 2.1.2+): a TV on another profile is LOCKED — shown as
+// "In uso da <profilo>" with no details — until it accepts this phone's
+// request (RequestRemoteAccess → the TV's dialog → GRANTED or DENIED).
+// UNSPECIFIED (an older server) counts as OPEN.
 
 class RemoteControlScreen extends StatefulWidget {
   const RemoteControlScreen({super.key});
@@ -43,6 +49,8 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
 
   // The chosen TV's state, followed with a long poll.
   RemotePlayerState? _state;
+  RemoteAccess _access = RemoteAccess.REMOTE_ACCESS_UNSPECIFIED;
+  bool _asking = false;
   bool _online = true;
   Int64 _version = Int64.ZERO;
   int _watchGeneration = 0;
@@ -111,6 +119,7 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
     final gen = ++_watchGeneration;
     setState(() {
       _target = t;
+      _access = t?.access ?? RemoteAccess.REMOTE_ACCESS_UNSPECIFIED;
       _state = t?.state;
       _stateAt = DateTime.now();
       _online = true;
@@ -126,6 +135,9 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
         if (!mounted || gen != _watchGeneration) return;
         setState(() {
           _online = r.online;
+          if (r.access != RemoteAccess.REMOTE_ACCESS_UNSPECIFIED) {
+            _access = r.access;
+          }
           if (r.hasState()) _state = r.state;
           _stateAt = DateTime.now();
           _version = r.version;
@@ -146,6 +158,11 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
     try {
       final r = await _client.sendRemoteCommand(t.deviceId, c);
       if (!mounted || r.delivered) return;
+      if (r.reason == 'not_allowed') {
+        // The TV moved to another profile, or the grant ran out.
+        setState(() => _access = RemoteAccess.REMOTE_ACCESS_LOCKED);
+        return;
+      }
       final msg = switch (r.reason) {
         'not_lan' =>
           'Il telecomando funziona dalla rete di casa o da Tailscale, non dal dominio pubblico.',
@@ -169,6 +186,43 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
   }
 
   void _action(RemoteAction a) => _send(RemoteCommand(action: a));
+
+  /// "Chiedi di usarla": the TV shows the request; its answer arrives with
+  /// the watched state (GRANTED / DENIED), or the request expires (LOCKED).
+  Future<void> _requestAccess() async {
+    final t = _target;
+    if (t == null || _asking) return;
+    setState(() => _asking = true);
+    try {
+      final r = await _client.requestRemoteAccess(t.deviceId);
+      if (!mounted || t.deviceId != _target?.deviceId) return;
+      final msg = switch (r.reason) {
+        '' => null,
+        'not_lan' =>
+          'Il telecomando funziona dalla rete di casa o da Tailscale, non dal dominio pubblico.',
+        'offline' => 'Il TV non risponde: Pileus è aperto?',
+        _ => 'Richiesta non inviata, riprova tra poco.',
+      };
+      setState(() {
+        if (r.access != RemoteAccess.REMOTE_ACCESS_UNSPECIFIED) {
+          _access = r.access;
+        }
+      });
+      if (msg != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
+            content: Text('Impossibile raggiungere il server.')));
+    } finally {
+      if (mounted) setState(() => _asking = false);
+    }
+  }
 
   double get _position {
     final s = _state;
@@ -240,7 +294,9 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppTheme.textMid)),
           ),
-        if (t != null) ...[
+        if (t != null && !remoteAccessAllowed(_access))
+          _locked(t)
+        else if (t != null) ...[
           _castSwitch(t),
           const SizedBox(height: 8),
           if (!_online) _banner('Il TV non risponde: Pileus è ancora aperto?'),
@@ -317,12 +373,74 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
         for (final t in _targets)
           ChoiceChip(
             showCheckmark: false,
-            avatar: Icon(iconOf(t), size: 18),
+            avatar: Icon(
+                t.deviceId == _target?.deviceId
+                    ? (remoteAccessAllowed(_access)
+                        ? iconOf(t)
+                        : Icons.lock_rounded)
+                    : (remoteAccessAllowed(t.access)
+                        ? iconOf(t)
+                        : Icons.lock_rounded),
+                size: 18),
             label: Text(t.label),
             selected: t.deviceId == _target?.deviceId,
             onSelected: (_) => _select(t),
           ),
       ],
+    );
+  }
+
+  /// A TV on another profile: who has it, and the request to use it.
+  Widget _locked(RemoteTarget t) {
+    final who = (_state?.profileName ?? '').isNotEmpty
+        ? _state!.profileName
+        : t.state.profileName;
+    final (IconData icon, String title, String body) = switch (_access) {
+      RemoteAccess.REMOTE_ACCESS_PENDING => (
+          Icons.hourglass_top_rounded,
+          'In attesa della TV…',
+          'Sul TV è comparsa la richiesta: rispondi con il telecomando.',
+        ),
+      RemoteAccess.REMOTE_ACCESS_DENIED => (
+          Icons.block_rounded,
+          'La TV ha rifiutato',
+          'Puoi chiedere di nuovo tra un minuto.',
+        ),
+      _ => (
+          Icons.lock_rounded,
+          who.isNotEmpty ? 'In uso da $who' : 'In uso da un altro profilo',
+          'Per comandarla serve il permesso di chi la sta usando.',
+        ),
+    };
+    final pending = _access == RemoteAccess.REMOTE_ACCESS_PENDING;
+    return Padding(
+      padding: const EdgeInsets.only(top: 32),
+      child: Column(children: [
+        Icon(icon, size: 48, color: AppTheme.textLow),
+        const SizedBox(height: 16),
+        Text(title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                color: AppTheme.textHigh,
+                fontSize: 18,
+                fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Text(body,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppTheme.textMid, height: 1.4)),
+        const SizedBox(height: 20),
+        if (pending)
+          const SizedBox(
+              width: 28, height: 28, child: CircularProgressIndicator())
+        else
+          FilledButton.icon(
+            onPressed: _asking ? null : _requestAccess,
+            icon: const Icon(Icons.front_hand_rounded),
+            label: Text(_access == RemoteAccess.REMOTE_ACCESS_DENIED
+                ? 'Chiedi di nuovo'
+                : 'Chiedi di usarla'),
+          ),
+      ]),
     );
   }
 
@@ -347,54 +465,53 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
             if (s.live) 'In diretta',
             _phaseLabel(s.phase),
           ].where((x) => x.isNotEmpty).join(' · ');
-    final poster = s?.poster ?? '';
-    return Row(
+    final art = s == null || idle ? '' : remoteArt(s);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Landscape, cropped 16:9: the episode still or the backdrop (a
+        // vertical poster only as the last resort, cropped the same way).
         ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: SizedBox(
-            width: 72,
-            height: 108,
-            child: poster.isEmpty || idle
+          borderRadius: BorderRadius.circular(12),
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: art.isEmpty
                 ? Container(
                     color: AppTheme.surface,
                     child: const Icon(Icons.tv_rounded,
-                        color: AppTheme.textLow, size: 32))
-                : CachedNetworkImage(
-                    imageUrl: posterSrc(poster, 216),
-                    fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) =>
-                        Container(color: AppTheme.surface),
+                        color: AppTheme.textLow, size: 40))
+                : LayoutBuilder(
+                    builder: (context, c) => CachedNetworkImage(
+                      imageUrl: backdropSrc(
+                          art,
+                          (c.maxWidth * MediaQuery.devicePixelRatioOf(context))
+                              .round()),
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topCenter,
+                      errorWidget: (_, __, ___) =>
+                          Container(color: AppTheme.surface),
+                    ),
                   ),
           ),
         ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: AppTheme.textHigh,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Text(sub,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppTheme.textMid)),
-              if (s != null && s.error.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(s.error,
-                    maxLines: 2,
-                    style: const TextStyle(color: Colors.redAccent)),
-              ],
-            ],
-          ),
-        ),
+        const SizedBox(height: 12),
+        Text(title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+                color: AppTheme.textHigh,
+                fontSize: 18,
+                fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(sub,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: AppTheme.textMid)),
+        if (s != null && s.error.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(s.error,
+              maxLines: 2, style: const TextStyle(color: Colors.redAccent)),
+        ],
       ],
     );
   }
@@ -591,6 +708,7 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
         'streamId': s.mediaId,
         'seekTo': pos.round(),
         'poster': s.poster,
+        if (s.backdrop.isNotEmpty) 'backdrop': s.backdrop,
         'parentId': s.parentId,
         if (s.title.isNotEmpty) 'title': s.title,
         'showTitle': s.showTitle,

@@ -72,6 +72,38 @@ class SeasonKind extends $pb.ProtobufEnum {
   const SeasonKind._(super.value, super.name);
 }
 
+/// What a phone may do with a TV.
+class RemoteAccess extends $pb.ProtobufEnum {
+  static const RemoteAccess REMOTE_ACCESS_UNSPECIFIED =
+      RemoteAccess._(0, _omitEnumNames ? '' : 'REMOTE_ACCESS_UNSPECIFIED');
+  static const RemoteAccess REMOTE_ACCESS_OPEN =
+      RemoteAccess._(1, _omitEnumNames ? '' : 'REMOTE_ACCESS_OPEN');
+  static const RemoteAccess REMOTE_ACCESS_GRANTED =
+      RemoteAccess._(2, _omitEnumNames ? '' : 'REMOTE_ACCESS_GRANTED');
+  static const RemoteAccess REMOTE_ACCESS_PENDING =
+      RemoteAccess._(3, _omitEnumNames ? '' : 'REMOTE_ACCESS_PENDING');
+  static const RemoteAccess REMOTE_ACCESS_LOCKED =
+      RemoteAccess._(4, _omitEnumNames ? '' : 'REMOTE_ACCESS_LOCKED');
+  static const RemoteAccess REMOTE_ACCESS_DENIED =
+      RemoteAccess._(5, _omitEnumNames ? '' : 'REMOTE_ACCESS_DENIED');
+
+  static const $core.List<RemoteAccess> values = <RemoteAccess>[
+    REMOTE_ACCESS_UNSPECIFIED,
+    REMOTE_ACCESS_OPEN,
+    REMOTE_ACCESS_GRANTED,
+    REMOTE_ACCESS_PENDING,
+    REMOTE_ACCESS_LOCKED,
+    REMOTE_ACCESS_DENIED,
+  ];
+
+  static final $core.List<RemoteAccess?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
+  static RemoteAccess? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const RemoteAccess._(super.value, super.name);
+}
+
 class RemoteAction extends $pb.ProtobufEnum {
   static const RemoteAction REMOTE_ACTION_UNSPECIFIED =
       RemoteAction._(0, _omitEnumNames ? '' : 'REMOTE_ACTION_UNSPECIFIED');

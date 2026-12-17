@@ -894,6 +894,13 @@ message CalendarResponse {
 // name) or from the owner's tailnet (a Tailscale source IP that dialed the
 // server's tailnet address or *.ts.net name). Through a public domain
 // SendRemoteCommand answers delivered=false, reason "not_lan".
+//
+// Profiles: a phone sees and drives freely only a TV on its own profile (or
+// on the profile picker). A TV on another profile is listed with its name
+// and RemoteAccess LOCKED, with no state; RequestRemoteAccess asks the TV,
+// which shows the request (RemoteCommand.access_request) and answers with
+// AnswerRemoteAccess. A granted phone drives the TV while it stays on that
+// profile and the phone keeps using it (2 h from the last command).
 
 message RemoteTrack {
   string id       = 1;
@@ -938,6 +945,9 @@ message RemotePlayerState {
   // The skip prompt on screen ("Salta sigla", "Salta riassunto"…), "" for
   // none: REMOTE_SKIP presses it.
   string skip_label     = 24;
+  // A landscape image of what is playing (the episode's still, else the
+  // backdrop) for the phone's remote; "" = none, use poster.
+  string backdrop       = 25;
 }
 
 // "Play this" on a TV (a phone's Guarda, "Sposta sulla TV"): the same
@@ -957,6 +967,17 @@ message RemotePlay {
   string live_media_id  = 11;  // a live's own id ("" otherwise)
   int32  season_number  = 12;
   int32  episode_number = 13;
+  string backdrop       = 14;  // landscape image, as RemotePlayerState
+}
+
+// What a phone may do with a TV.
+enum RemoteAccess {
+  REMOTE_ACCESS_UNSPECIFIED = 0;  // an older server: no profile rules
+  REMOTE_ACCESS_OPEN    = 1;  // the TV is on the phone's profile, or on the picker
+  REMOTE_ACCESS_GRANTED = 2;  // another profile, the TV said yes
+  REMOTE_ACCESS_PENDING = 3;  // asked, the TV hasn't answered yet
+  REMOTE_ACCESS_LOCKED  = 4;  // another profile: RequestRemoteAccess first
+  REMOTE_ACCESS_DENIED  = 5;  // the TV said no (asking again is possible later)
 }
 
 message RemoteTarget {
@@ -968,6 +989,8 @@ message RemoteTarget {
   // The TV can be driven with the arrows/OK/Back (Android TV); false: only
   // the player commands (Vega).
   bool   navigation = 6;
+  // LOCKED / PENDING / DENIED: state carries only profile_name.
+  RemoteAccess access = 7;
 }
 
 enum RemoteAction {
@@ -991,6 +1014,13 @@ enum RemoteAction {
   REMOTE_KEY_HOME  = 26;
 }
 
+// A phone on another profile asks to drive the TV: the TV shows who
+// (RemoteCommand.from_label and from_profile_name) and answers with
+// AnswerRemoteAccess(from_device_id, allow).
+message RemoteAccessRequest {
+  string from_profile_name = 1;   // "" = the phone has no profile open
+}
+
 message RemoteCommand {
   int64  seq            = 1;   // set by the server, increasing per TV
   string from_device_id = 2;   // set by the server
@@ -1004,6 +1034,7 @@ message RemoteCommand {
     string       audio_id    = 14;
     string       subtitle_id = 15;  // "" = off
     string       text        = 16;  // replaces the focused field's text
+    RemoteAccessRequest access_request = 17;  // set by the server only
   }
 }
 
@@ -1034,17 +1065,33 @@ message SendRemoteCommandRequest {
 }
 message SendRemoteCommandResponse {
   bool   delivered = 1;   // queued for a TV seen polling in the last ~40 s
-  string reason    = 2;   // "offline" | "not_lan" | "self" | "rate_limited" | "empty"
+  // "offline" | "not_lan" | "self" | "rate_limited" | "empty" |
+  // "not_allowed" (another profile: RequestRemoteAccess first)
+  string reason    = 2;
 }
+
+message RequestRemoteAccessRequest  { string target_device_id = 1; }
+message RequestRemoteAccessResponse {
+  RemoteAccess access = 1;  // PENDING when asked; OPEN/GRANTED: no need
+  string reason = 2;        // as SendRemoteCommandResponse.reason, "" = ok
+}
+
+// The TV's answer to a RemoteAccessRequest.
+message AnswerRemoteAccessRequest {
+  string from_device_id = 1;
+  bool   allow          = 2;
+}
+message AnswerRemoteAccessResponse {}
 
 message WatchRemoteStateRequest {
   string target_device_id = 1;
   int64  after_version    = 2;   // 0: answer at once
 }
 message WatchRemoteStateResponse {
-  RemotePlayerState state = 1;
+  RemotePlayerState state = 1;  // only profile_name unless access is OPEN/GRANTED
   int64 version = 2;
   bool  online  = 3;
+  RemoteAccess access = 4;
 }
 
 service MediaPipeline {
@@ -1078,4 +1125,6 @@ service MediaPipeline {
   rpc ListRemoteTargets  (ListRemoteTargetsRequest) returns (ListRemoteTargetsResponse);
   rpc SendRemoteCommand  (SendRemoteCommandRequest) returns (SendRemoteCommandResponse);
   rpc WatchRemoteState   (WatchRemoteStateRequest)  returns (WatchRemoteStateResponse);
+  rpc RequestRemoteAccess (RequestRemoteAccessRequest) returns (RequestRemoteAccessResponse);
+  rpc AnswerRemoteAccess  (AnswerRemoteAccessRequest)  returns (AnswerRemoteAccessResponse);
 }

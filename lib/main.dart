@@ -17,7 +17,8 @@ import 'core/router/app_router.dart';
 import 'core/theme/app_scale.dart';
 import 'core/theme/app_theme.dart';
 import 'shared/utils/back_dispatch.dart';
-import 'core/grpc/clients/media_client.dart' show RemotePlay;
+import 'core/grpc/clients/media_client.dart' show RemoteCommand, RemotePlay;
+import 'features/remote/remote_access_dialog.dart';
 import 'features/remote/remote_receiver.dart';
 import 'features/auth/bloc/auth_bloc.dart';
 import 'features/auth/bloc/auth_state.dart';
@@ -278,6 +279,12 @@ class _PileusAppState extends State<PileusApp> with WidgetsBindingObserver {
         '/player/${p.pluginId}/${Uri.encodeComponent(p.streamId)}',
         extra: remotePlayExtra(p),
       );
+    };
+    // A phone on another profile asks to drive this TV: over whatever is
+    // on screen, the player included (it keeps playing).
+    RemoteReceiver.instance.accessRequest = (RemoteCommand c) {
+      final ctx = appRouter.routerDelegate.navigatorKey.currentContext;
+      if (ctx != null) unawaited(showRemoteAccessRequest(ctx, c));
     };
     if (kIsWeb) {
       FocusManager.instance.addEarlyKeyEventHandler(_webRemoteBack);

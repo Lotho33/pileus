@@ -1454,6 +1454,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
       title: _currentTitle ?? '',
       showTitle: _showTitle,
       poster: s.poster,
+      backdrop: _remoteBackdrop(),
       seasonNumber: s.seasonNumber,
       episodeNumber: s.episodeNumber,
       episodeNumbering: EpisodeNumberings.of(s.pluginId, s.parentId),
@@ -1473,6 +1474,19 @@ class _PlaybackViewState extends State<_PlaybackView> {
       hasPrev: _remoteHasPrev,
       error: _playbackError ?? '',
       skipLabel: _remoteSkipLabel,
+    );
+  }
+
+  /// The phone remote's landscape image: this episode's still, else the
+  /// title's backdrop, else the series' horizontal cover; "" = none (the
+  /// phone uses the poster).
+  String _remoteBackdrop() {
+    final i = _currentEpisodeIndex;
+    final thumbs = _currentEpisodeThumbs;
+    return remoteBackdrop(
+      episodeThumb: i >= 0 && i < thumbs.length ? thumbs[i] : '',
+      backdrop: widget.args.backdrop,
+      seriesCoverUrl: widget.args.seriesCoverUrl,
     );
   }
 

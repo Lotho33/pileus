@@ -186,7 +186,16 @@ class RemoteReceiver {
   /// ("Guarda su TV", "Sposta sulla TV").
   void Function(RemotePlay play)? play;
 
+  /// Set by the app shell: a phone on another profile asks to drive this TV
+  /// (the dialog in remote_access_dialog.dart). Not awaited: the polls go
+  /// on while it is on screen.
+  void Function(RemoteCommand request)? accessRequest;
+
   Future<void> _apply(RemoteCommand c) async {
+    if (c.hasAccessRequest()) {
+      accessRequest?.call(c);
+      return;
+    }
     if (c.hasPlay()) {
       play?.call(c.play);
       return;
@@ -222,6 +231,7 @@ Map<String, dynamic> remotePlayExtra(RemotePlay p) => <String, dynamic>{
       'takeOver': true,
       'seekTo': p.startAt.round(),
       'poster': p.poster,
+      if (p.backdrop.isNotEmpty) 'backdrop': p.backdrop,
       'parentId': p.parentId,
       if (p.title.isNotEmpty) 'title': p.title,
       'showTitle': p.showTitle,

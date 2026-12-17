@@ -234,6 +234,7 @@ class _WatchButtonState extends State<_WatchButton> {
         'title': widget.itemTitle.isNotEmpty ? widget.itemTitle : null,
         'sourceLabel': src.label,
         'poster': cwPoster,
+        if (widget.fanartUrl.isNotEmpty) 'backdrop': widget.fanartUrl,
         'parentId': '',
         'plot': widget.plot,
         'genres': widget.genres,
