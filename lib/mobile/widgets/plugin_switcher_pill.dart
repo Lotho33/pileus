@@ -60,16 +60,20 @@ class PluginSwitcherPill extends StatelessWidget {
               PluginIcon(
                   pluginId: a.pluginId, size: 18, color: AppTheme.textHigh),
               const SizedBox(width: 8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 140),
-                child: Text(
-                  pluginLabel(a),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textHigh,
+              // Flexible: on a narrow phone the label gives way (ellipsis)
+              // instead of overflowing the centred slot in the top bar.
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 140),
+                  child: Text(
+                    pluginLabel(a),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textHigh,
+                    ),
                   ),
                 ),
               ),

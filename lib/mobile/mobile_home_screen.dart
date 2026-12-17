@@ -267,6 +267,10 @@ class _MobileHomeViewState extends State<_MobileHomeView> {
   }
 }
 
+/// Room the top bar's ends take, on each side of the centred pill: the
+/// remote and profile buttons (2 × 48) plus the bar's 8 px right padding.
+const double _topBarSideClearance = 104;
+
 /// Opaque top bar: wordmark + profile button + the active-plugin switcher
 /// pill, sitting above the scrolling content (never over it).
 class _HomeTopBar extends StatelessWidget {
@@ -293,63 +297,68 @@ class _HomeTopBar extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-                  child: Row(
-                    children: [
-                      SvgPicture.asset(
-                        'assets/branding/pileus_wordmark.svg',
-                        height: 26,
-                        colorFilter: const ColorFilter.mode(
-                            AppTheme.textHigh, BlendMode.srcIn),
-                      ),
-                      // The pill sits between the wordmark and the profile
-                      // button rather than on a row of its own below
-                      // — Expanded+Center so it's free to be
-                      // absent (plugins.length <= 1) without leaving a gap,
-                      // and doesn't fight the wordmark/profile button for
-                      // space when its label is long.
-                      Expanded(
-                        child: Center(
-                          child: PluginSwitcherPill(
-                            plugins: plugins,
-                            active: active,
-                            onSelect: onSelect,
+                // The pill is centred on the screen, not in the room left
+                // between the wordmark and the buttons: the remote button
+                // made the right side wider and pushed it off centre. It
+                // keeps the same clearance on both sides (the buttons'
+                // width), shrinking its label if it must.
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+                      child: Row(
+                        children: [
+                          SvgPicture.asset(
+                            'assets/branding/pileus_wordmark.svg',
+                            height: 26,
+                            colorFilter: const ColorFilter.mode(
+                                AppTheme.textHigh, BlendMode.srcIn),
                           ),
-                        ),
+                          const Spacer(),
+                          // Telecomando: drives a Pileus TV on the same
+                          // mycelium (remote_control_screen.dart).
+                          // Lit while a TV is where playback goes
+                          // (remote_cast.dart).
+                          ValueListenableBuilder<RemoteTarget?>(
+                            valueListenable: RemoteCast.instance.target,
+                            builder: (_, cast, __) => IconButton(
+                              onPressed: () => context.push('/remote'),
+                              tooltip: cast == null
+                                  ? 'Telecomando'
+                                  : 'Telecomando · ${cast.label}',
+                              icon: Icon(
+                                  cast == null
+                                      ? Icons.settings_remote_rounded
+                                      : Icons.cast_connected_rounded,
+                                  color: cast == null
+                                      ? AppTheme.textMid
+                                      : AppTheme.primary),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: onProfile,
+                            tooltip: 'Profilo',
+                            icon: const CircleAvatar(
+                              radius: 15,
+                              backgroundColor: AppTheme.surface,
+                              child: Icon(Icons.person_rounded,
+                                  size: 18, color: AppTheme.textMid),
+                            ),
+                          ),
+                        ],
                       ),
-                      // Telecomando: drives a Pileus TV on the same
-                      // mycelium (remote_control_screen.dart).
-                      // Lit while a TV is where playback goes
-                      // (remote_cast.dart).
-                      ValueListenableBuilder<RemoteTarget?>(
-                        valueListenable: RemoteCast.instance.target,
-                        builder: (_, cast, __) => IconButton(
-                          onPressed: () => context.push('/remote'),
-                          tooltip: cast == null
-                              ? 'Telecomando'
-                              : 'Telecomando · ${cast.label}',
-                          icon: Icon(
-                              cast == null
-                                  ? Icons.settings_remote_rounded
-                                  : Icons.cast_connected_rounded,
-                              color: cast == null
-                                  ? AppTheme.textMid
-                                  : AppTheme.primary),
-                        ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: _topBarSideClearance),
+                      child: PluginSwitcherPill(
+                        plugins: plugins,
+                        active: active,
+                        onSelect: onSelect,
                       ),
-                      IconButton(
-                        onPressed: onProfile,
-                        tooltip: 'Profilo',
-                        icon: const CircleAvatar(
-                          radius: 15,
-                          backgroundColor: AppTheme.surface,
-                          child: Icon(Icons.person_rounded,
-                              size: 18, color: AppTheme.textMid),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
             ),
