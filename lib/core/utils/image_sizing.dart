@@ -164,8 +164,8 @@ bool _isMyceliumImage(String url) {
 /// pass `true`; detail pages leave it `false` and load the upstream URL
 /// directly). The proxy fails open, so `true` is always safe.
 ///
-/// On web, [proxy] is forced on regardless of what the caller passed — see
-/// [_forceProxyOnWeb].
+/// On web, on the TV interface and in "hardware modesto", [proxy] is forced
+/// on regardless of what the caller passed — see [_forceProxy].
 String posterSrc(String upstream, int targetPx, {bool proxy = false}) {
   if (upstream.isEmpty) return upstream;
   final lower = upstream.toLowerCase();
@@ -174,20 +174,17 @@ String posterSrc(String upstream, int targetPx, {bool proxy = false}) {
     return _rewriteTmdb(upstream, _tmdbPosterLadder, targetPx);
   }
   upstream = _rewriteJellyfin(upstream, _jellyfinPosterLadder, targetPx);
-  if (!proxy && !_forceProxyOnWeb) return upstream;
+  if (!proxy && !_forceProxy) return upstream;
   return _imgProxy(upstream, targetPx) ?? upstream;
 }
 
 /// Backdrop source URL. For TMDB it picks an appropriate pre-generated size.
 /// For arbitrary plugin images, [proxy] routes them through mycelium's `/img`
 /// WebP proxy — the home hero passes `true`; detail-page backdrops leave it
-/// `false` (the old "box filter + re-JPEG looked bad on a full-screen image"
-/// reason is gone now that the proxy is a Catmull-Rom-quality WebP transcode
-/// with no downscale, but detail pages stay direct by the same
-/// home-carousels-only rule as posterSrc).
+/// `false` and load the upstream URL directly on phones and desktop.
 ///
-/// On web, [proxy] is forced on regardless of what the caller passed — see
-/// [_forceProxyOnWeb].
+/// On web, on the TV interface and in "hardware modesto", [proxy] is forced
+/// on regardless of what the caller passed — see [_forceProxy].
 String backdropSrc(String upstream, int targetPx, {bool proxy = false}) {
   if (upstream.isEmpty) return upstream;
   final lower = upstream.toLowerCase();
@@ -196,7 +193,7 @@ String backdropSrc(String upstream, int targetPx, {bool proxy = false}) {
     return _rewriteTmdb(upstream, _tmdbBackdropLadder, targetPx);
   }
   upstream = _rewriteJellyfin(upstream, _jellyfinBackdropLadder, targetPx);
-  if (!proxy && !_forceProxyOnWeb) return upstream;
+  if (!proxy && !_forceProxy) return upstream;
   return _imgProxy(upstream, targetPx) ?? upstream;
 }
 
@@ -215,4 +212,11 @@ String backdropSrc(String upstream, int targetPx, {bool proxy = false}) {
 // non-TMDB web image through it, unconditionally, is what actually makes
 // HttpGet's own fix hold on detail pages too, not just the home carousels
 // that already passed `proxy: true`.
-const bool _forceProxyOnWeb = kIsWeb;
+//
+// On a TV (and on any device in "hardware modesto") the reason is bytes
+// and decode: a plugin's detail backdrop or poster is often the original
+// upload (1920–3840 px JPEG, hundreds of KB). Through `/img` with `&w=`
+// mycelium scales it to the ladder width once, from the copy it already
+// caches, and every box gets a small WebP. TMDB and Jellyfin images keep
+// their own size ladders (rewritten above, before this).
+bool get _forceProxy => kIsWeb || tvUi || lowPowerUi;

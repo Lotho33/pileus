@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pileus/core/db/models/device_session.dart';
 import 'package:pileus/core/di/injection.dart';
+import 'package:pileus/core/perf_profile.dart';
 import 'package:pileus/core/utils/image_sizing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -52,6 +53,24 @@ void main() {
       getIt.registerSingleton<SharedPreferences>(prefs);
     });
     tearDown(() => getIt.unregister<SharedPreferences>());
+
+    test('detail pages go direct, except on a TV or in hardware modesto', () {
+      const url = 'https://cdn.example/img/b.jpg';
+      expect(backdropSrc(url, 1280), url);
+      addTearDown(() {
+        tvUi = false;
+        lowPowerUi = false;
+      });
+      tvUi = true;
+      expect(backdropSrc(url, 1280), endsWith('&w=1280'));
+      expect(posterSrc(url, 300), endsWith('&w=360'));
+      tvUi = false;
+      lowPowerUi = true;
+      expect(posterSrc(url, 300), startsWith('http://10.0.0.5:8000/img?u='));
+      // TMDB keeps its own ladder.
+      expect(backdropSrc('https://image.tmdb.org/t/p/original/a.jpg', 1920),
+          'https://image.tmdb.org/t/p/w1280/a.jpg');
+    });
 
     test('a plugin image goes through the proxy', () {
       expect(posterSrc('https://cdn.example/img/p.jpg', 300, proxy: true),
