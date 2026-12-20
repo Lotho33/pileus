@@ -142,8 +142,10 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
   void _select(RemoteTarget? t) {
     final gen = ++_watchGeneration;
     setState(() {
+      // Re-selecting the same TV ("Aggiorna") keeps its refusal hold — and
+      // the countdown already armed for it; only a different TV resets it.
+      if (t?.deviceId != _target?.deviceId) _deniedAt = null;
       _target = t;
-      _deniedAt = null;
       _setAccess(t?.access ?? RemoteAccess.REMOTE_ACCESS_UNSPECIFIED);
       _state = t?.state;
       _stateAt = DateTime.now();

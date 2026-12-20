@@ -119,7 +119,23 @@ class _PosterCardViewState extends State<_PosterCardView> {
       focusNode: widget.focusNode,
       onFocusChange: (v) {
         setState(() => _focused = v);
-        if (v) widget.onFocused();
+        if (v) {
+          widget.onFocused();
+        } else {
+          // A held OK outlives this card's focus: some TV boxes deliver the
+          // KeyUp only to the node focused *now* (see held_key_gate.dart), so
+          // pressing Right while OK is held leaves both timers pending and
+          // _selectHeld set — the tap/long-press would then fire on an item
+          // the user already left, and the next OK press here would be
+          // swallowed. The mounted checks in the callbacks don't cover this:
+          // the card stays mounted, only its focus is gone.
+          _longPressTimer?.cancel();
+          _longPressTimer = null;
+          _tapTimer?.cancel();
+          _tapTimer = null;
+          _selectHeld = false;
+          _contextMenuShown = false;
+        }
       },
       onKeyEvent: (node, event) {
         final isOk = event.logicalKey == LogicalKeyboardKey.select ||
