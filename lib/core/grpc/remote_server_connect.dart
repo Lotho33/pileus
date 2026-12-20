@@ -34,10 +34,20 @@ Future<RemoteConnectResult> connectToRemoteServer(
   ParsedServerAddress parsed, {
   Duration timeout = const Duration(seconds: 8),
 }) async {
+  // Remote mode is HTTPS end-to-end: createGrpcChannel's remote branch and
+  // AuthInterceptor's x-http-scheme/x-http-host both hardcode 'https', and
+  // the session never persists the typed scheme. An explicit http:// would
+  // otherwise pass the probe below (remoteBaseUrl honors it) and then leave
+  // every RPC doing a TLS handshake against a plaintext port, unrecoverably
+  // — reject before probing or saving anything.
+  if (parsed.scheme != 'https') {
+    return RemoteConnectResult.failure(
+        'La modalità remote richiede HTTPS: usa https:// invece di '
+        '${parsed.scheme}:// per ${parsed.host}.');
+  }
   final base = parsed.remoteBaseUrl;
   try {
-    final res =
-        await http.get(Uri.parse('$base/pileus/info')).timeout(timeout);
+    final res = await http.get(Uri.parse('$base/pileus/info')).timeout(timeout);
     if (res.statusCode != 200) {
       return RemoteConnectResult.failure(
           'Il server ha risposto HTTP ${res.statusCode} su $base.');

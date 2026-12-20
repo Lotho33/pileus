@@ -147,6 +147,13 @@ class _NativeGrpcWebTransportStream implements GrpcTransportStream {
   final _incomingMessages = StreamController<GrpcMessage>();
   final _outgoingMessages = StreamController<List<int>>();
   StreamSubscription<GrpcMessage>? _responseSub;
+  // Kept so terminate() can abort a request still waiting for its response:
+  // a timed-out or cancelled RPC would otherwise leave the HttpClientRequest
+  // pending forever, and the socket it holds is busy (not idle), so neither
+  // dart:io's idleTimeout nor anything else ever reclaims it. Once the
+  // response has arrived abort() is a no-op and the body is handled via
+  // _responseSub instead.
+  HttpClientRequest? _request;
   bool _closed = false;
 
   _NativeGrpcWebTransportStream({
@@ -171,6 +178,7 @@ class _NativeGrpcWebTransportStream implements GrpcTransportStream {
     final HttpClientRequest request;
     try {
       request = await _httpClient.postUrl(_uri);
+      _request = request;
       _metadata.forEach((key, value) => request.headers.set(key, value));
     } catch (e, st) {
       _fail(e, st);
@@ -255,5 +263,9 @@ class _NativeGrpcWebTransportStream implements GrpcTransportStream {
     await _responseSub?.cancel();
     if (!_outgoingMessages.isClosed) await _outgoingMessages.close();
     if (!_incomingMessages.isClosed) await _incomingMessages.close();
+    // Destroy the pending request's connection: the aborted close() future
+    // surfaces here as an error caught by _send()'s try/catch, which is a
+    // no-op because _closed is already true.
+    _request?.abort();
   }
 }
