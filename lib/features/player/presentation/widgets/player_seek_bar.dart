@@ -391,13 +391,16 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                             final frac = fracAt(d.localPosition.dx);
                             setState(() => _dragPos = frac * dur);
                           },
-                    onHorizontalDragEnd: widget.disabled
-                        ? null
-                        : (_) {
-                            if (_dragPos != null) widget.onSeek(_dragPos!);
-                            setState(() => _dragPos = null);
-                            _endScrub(resume: true);
-                          },
+                    // Always wired, like the KeyUp below: buffering can start
+                    // mid-drag, and gating the end on `disabled` would drop
+                    // the finger lift — the scrub never closes, playback is
+                    // never resumed (the caller resumes only in onScrubEnd)
+                    // and _scrubbing stays true, so no later drag reopens it.
+                    onHorizontalDragEnd: (_) {
+                      if (_dragPos != null) widget.onSeek(_dragPos!);
+                      setState(() => _dragPos = null);
+                      _endScrub(resume: true);
+                    },
                     onTapUp: widget.disabled
                         ? null
                         : (d) {

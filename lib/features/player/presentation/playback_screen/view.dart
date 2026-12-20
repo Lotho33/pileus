@@ -712,6 +712,15 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // doesn't restart forever — past it the manual button is still there.
   final List<DateTime> _autoRestarts = [];
 
+  // _restartPlayerInPlace() awaits fresh.initialize() before it swaps
+  // _engine, so an overlapping second call (a second tap on the overlay's
+  // «Riavvia», or one while the auto-restart above is awaiting) would build
+  // a second engine and leave the first one orphaned — never assigned to
+  // _engine, never opened, never disposed, i.e. a native decoder held for
+  // the life of the process. Both entry points are unguarded (the button's
+  // onPressed is bare), so the overlap is stopped here instead.
+  bool _restartingPlayer = false;
+
   void _onVideoFrozen() {
     // Same "is this stream really ours to recover" gates as the stall
     // watchdog: not mid episode-switch (_lastStreamUrl may still be the
@@ -737,6 +746,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
   }
 
   Future<void> _restartPlayerInPlace() async {
+    if (_restartingPlayer) return; // one restart in flight — see the flag
     final url = _lastStreamUrl;
     if (url == null) return; // nothing resolved yet — nothing to reopen
     // VOD picks up where playback actually was (the button used to be
@@ -753,49 +763,53 @@ class _PlaybackViewState extends State<_PlaybackView> {
       _pendingErrorText = null;
       _videoStarted = false;
     });
+    _restartingPlayer = true;
+    try {
+      // Detach the old engine's callbacks before it's torn down, but don't
+      // dispose it yet — `_engine` must keep pointing at a live, still-usable
+      // instance (buildView() et al.) for as long as `await` below can yield
+      // to a rebuild.
+      final old = _engine;
+      old.onError = null;
+      old.onVideoFrozen = null;
+      old.removeListener(_onEngineChanged);
 
-    // Detach the old engine's callbacks before it's torn down, but don't
-    // dispose it yet — `_engine` must keep pointing at a live, still-usable
-    // instance (buildView() et al.) for as long as `await` below can yield
-    // to a rebuild.
-    final old = _engine;
-    old.onError = null;
-    old.onVideoFrozen = null;
-    old.removeListener(_onEngineChanged);
-
-    final fresh = PlayerEngine.create();
-    // The user's speed choice survives the restart (re-applied on open).
-    unawaited(fresh.setSpeed(old.speed));
-    fresh.onError = _onEngineError;
-    fresh.onVideoFrozen = _onVideoFrozen;
-    fresh.addListener(_onEngineChanged);
-    await fresh.initialize(
-      PlayerSubtitleStyle(
-        fontSize: _subtitleFontSize,
-        color: _subtitleColor,
-        backgroundEnabled: _subtitleBgEnabled,
-        bottomPadding: _subtitleBottomPadding,
-      ),
-      isLive: widget.args.isLive,
-      bufferSeconds: _bufferSec,
-    );
-    if (!mounted) {
-      // The screen itself got torn down while we were awaiting — its own
-      // dispose() already released `old` (still `_engine` at that point);
-      // `fresh` was never wired in, so it's the only thing left to clean up.
-      fresh.dispose();
-      return;
+      final fresh = PlayerEngine.create();
+      // The user's speed choice survives the restart (re-applied on open).
+      unawaited(fresh.setSpeed(old.speed));
+      fresh.onError = _onEngineError;
+      fresh.onVideoFrozen = _onVideoFrozen;
+      fresh.addListener(_onEngineChanged);
+      await fresh.initialize(
+        PlayerSubtitleStyle(
+          fontSize: _subtitleFontSize,
+          color: _subtitleColor,
+          backgroundEnabled: _subtitleBgEnabled,
+          bottomPadding: _subtitleBottomPadding,
+        ),
+        isLive: widget.args.isLive,
+        bufferSeconds: _bufferSec,
+      );
+      if (!mounted) {
+        // The screen itself got torn down while we were awaiting — its own
+        // dispose() already released `old` (still `_engine` at that point);
+        // `fresh` was never wired in, so it's the only thing left to clean up.
+        fresh.dispose();
+        return;
+      }
+      setState(() => _engine = fresh);
+      if (_muted) fresh.setVolume(0);
+      old.dispose();
+      // resumeAt is where this stream actually was when it froze — never
+      // _resumeSeek's original Continue-Watching target, which would rewind
+      // past it. Live has none.
+      _engine.open(url,
+          headers: _lastStreamHeaders,
+          startPosition: resumeAt,
+          format: _lastStreamFormat);
+    } finally {
+      _restartingPlayer = false;
     }
-    setState(() => _engine = fresh);
-    if (_muted) fresh.setVolume(0);
-    old.dispose();
-    // resumeAt is where this stream actually was when it froze — never
-    // _resumeSeek's original Continue-Watching target, which would rewind
-    // past it. Live has none.
-    _engine.open(url,
-        headers: _lastStreamHeaders,
-        startPosition: resumeAt,
-        format: _lastStreamFormat);
   }
 
   // One-shot: backfill the series name / synopsis / parent id when a launch

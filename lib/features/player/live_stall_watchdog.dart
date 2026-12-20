@@ -49,8 +49,14 @@ class LiveStallWatchdog {
 
   /// Call once whenever the position actually advances (e.g. from the
   /// engine's/video element's position stream) — this is what "no progress
-  /// for N seconds" is measured against.
-  void recordProgress() => _lastProgressAt = DateTime.now();
+  /// for N seconds" is measured against. Real progress also drops the strike
+  /// count back to zero, so a stream that stalled, recovered and stalled
+  /// again gets the gentlest tier once more instead of jumping straight to
+  /// [onStallTier2] (same as the TV player's `_onPosition`).
+  void recordProgress() {
+    _lastProgressAt = DateTime.now();
+    _strikes = 0;
+  }
 
   void arm() {
     _timer?.cancel();
