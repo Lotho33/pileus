@@ -1,12 +1,20 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/di/injection.dart' show getIt;
 import '../../../core/grpc/grpc_errors.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../auth/friendly_error.dart';
 import 'profile_management_state.dart';
 
 class ProfileManagementCubit extends Cubit<ProfileMgmtState> {
-  final AuthRepository _repo;
+  // Resolved per call, never cached — same idiom as MediaRepository._client:
+  // rebuildGrpcClients() re-registers AuthRepository when the server moves
+  // (background probe, useServer/connectRemoteServer), shutting the old
+  // HTTP/2 channel down. A reference captured in the constructor would keep
+  // this cubit — which outlives a server switch while the profile settings
+  // screen stays open — talking to the dead channel on every profile
+  // operation, permanently.
+  AuthRepository get _repo => getIt<AuthRepository>();
   final void Function()? onSessionExpired;
   final void Function()? onProfileLocked;
   // Wired to AuthBloc's ForgetDeviceEvent (see injection.dart): forgetting
@@ -15,7 +23,7 @@ class ProfileManagementCubit extends Cubit<ProfileMgmtState> {
   final void Function(String profileId)? onForgetDevice;
   String? _profileId;
 
-  ProfileManagementCubit(this._repo,
+  ProfileManagementCubit(
       {this.onSessionExpired, this.onProfileLocked, this.onForgetDevice})
       : super(const ProfileMgmtInitial());
 
@@ -122,8 +130,7 @@ class ProfileManagementCubit extends Cubit<ProfileMgmtState> {
     // from "did nothing" to whoever's pressing it.
     if (value && previousDefaultId != null && previousDefaultId != id) {
       final profiles = await _repo.getLocalProfiles();
-      final stillExists =
-          profiles.any((p) => p.profileId == previousDefaultId);
+      final stillExists = profiles.any((p) => p.profileId == previousDefaultId);
       if (stillExists) {
         // Genuinely occupied — no-op. The UI gates this and explains why.
         return;

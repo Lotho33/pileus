@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grpc/grpc.dart' show ClientChannel;
 import 'package:pileus/core/db/models/device_session.dart';
 import 'package:pileus/core/db/models/local_profile.dart';
+import 'package:pileus/core/di/injection.dart' show getIt;
 import 'package:pileus/core/grpc/auth_interceptor.dart';
 import 'package:pileus/core/grpc/clients/auth_client.dart';
 import 'package:pileus/features/auth/data/auth_repository.dart';
@@ -34,7 +35,8 @@ Future<void> _seedProfiles(SharedPreferences prefs, List<String> ids) async {
   await prefs.setString('local_profiles', jsonEncode(list));
 }
 
-Future<void> _seedSession(SharedPreferences prefs, {String? lastActiveProfileId}) {
+Future<void> _seedSession(SharedPreferences prefs,
+    {String? lastActiveProfileId}) {
   final session = DeviceSession()
     ..deviceId = 'd1'
     ..deviceJwt = 'jwt'
@@ -50,13 +52,19 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
+    // The cubit resolves AuthRepository from getIt per call, same as
+    // production's injection.dart — register the test repo there instead of
+    // passing it to the constructor.
+    getIt.registerLazySingleton<AuthRepository>(() => _buildRepo(prefs));
   });
+
+  tearDown(() async => getIt.reset());
 
   group('ProfileManagementCubit.setDefault', () {
     test('no default set yet → turning it on succeeds', () async {
       await _seedProfiles(prefs, ['p1', 'p2']);
       await _seedSession(prefs, lastActiveProfileId: null);
-      final cubit = ProfileManagementCubit(_buildRepo(prefs));
+      final cubit = ProfileManagementCubit();
       addTearDown(cubit.close);
       await cubit.load('p1');
 
@@ -72,11 +80,10 @@ void main() {
         () async {
       await _seedProfiles(prefs, ['p1', 'p2']);
       await _seedSession(prefs, lastActiveProfileId: 'p2');
-      final cubit = ProfileManagementCubit(_buildRepo(prefs));
+      final cubit = ProfileManagementCubit();
       addTearDown(cubit.close);
       await cubit.load('p1');
-      expect((cubit.state as ProfileMgmtLoaded).otherDefaultName,
-          'Profile p2');
+      expect((cubit.state as ProfileMgmtLoaded).otherDefaultName, 'Profile p2');
 
       await cubit.setDefault(true);
 
@@ -92,11 +99,12 @@ void main() {
     // dialog) while setDefault's own occupied-check still saw a non-null,
     // mismatched id and silently refused anyway. The toggle looked like it
     // did nothing: no error, no state change, switch stayed off.
-    test('an ORPHANED lastActiveProfileId (no matching profile left) does '
+    test(
+        'an ORPHANED lastActiveProfileId (no matching profile left) does '
         'NOT block setting a new default', () async {
       await _seedProfiles(prefs, ['p1', 'p2']); // 'ghost' is NOT in this list
       await _seedSession(prefs, lastActiveProfileId: 'ghost');
-      final cubit = ProfileManagementCubit(_buildRepo(prefs));
+      final cubit = ProfileManagementCubit();
       addTearDown(cubit.close);
       await cubit.load('p1');
       // The UI's own gate already reads this as "free to set" — setDefault
@@ -115,7 +123,7 @@ void main() {
     test('turning it off clears lastActiveProfileId', () async {
       await _seedProfiles(prefs, ['p1']);
       await _seedSession(prefs, lastActiveProfileId: 'p1');
-      final cubit = ProfileManagementCubit(_buildRepo(prefs));
+      final cubit = ProfileManagementCubit();
       addTearDown(cubit.close);
       await cubit.load('p1');
       expect((cubit.state as ProfileMgmtLoaded).isDefault, isTrue);

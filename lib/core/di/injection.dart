@@ -238,9 +238,12 @@ Future<void> configureDependencies() async {
       ));
   getIt.registerFactory<SettingsCubit>(
       () => SettingsCubit(getIt<SettingsRepository>()));
+  // No AuthRepository argument: the cubit resolves it from getIt per call,
+  // so a rebuildGrpcClients() re-registration reaches it too (it outlives a
+  // server switch while the profile settings screen stays open — see the
+  // cubit's _repo getter).
   getIt.registerFactory<ProfileManagementCubit>(
     () => ProfileManagementCubit(
-      getIt<AuthRepository>(),
       onSessionExpired: () =>
           getIt<AuthBloc>().add(const SessionExpiredEvent()),
       onProfileLocked: _dispatchProfileLocked,
@@ -306,17 +309,24 @@ Future<void> rebuildGrpcClients(
     unawaited(oldChannel.shutdown().catchError((_) {}));
   }
 
+  // No `await` on the unregisters: each one drops the registration
+  // synchronously and none of these four has anything to dispose, so an
+  // `await` here would only yield the event loop between the removal and the
+  // re-registration below — a concurrent getIt<T>() landing in that gap (the
+  // 30 s catalog poll, the PIN dialogs, the SettingsRepository callback)
+  // would hit an unregistered type and throw. Keeping the swap synchronous
+  // makes it atomic.
   if (getIt.isRegistered<AuthGrpcClient>()) {
-    await getIt.unregister<AuthGrpcClient>();
+    getIt.unregister<AuthGrpcClient>();
   }
   if (getIt.isRegistered<MediaGrpcClient>()) {
-    await getIt.unregister<MediaGrpcClient>();
+    getIt.unregister<MediaGrpcClient>();
   }
   if (getIt.isRegistered<AuthRepository>()) {
-    await getIt.unregister<AuthRepository>();
+    getIt.unregister<AuthRepository>();
   }
   if (getIt.isRegistered<MediaRepository>()) {
-    await getIt.unregister<MediaRepository>();
+    getIt.unregister<MediaRepository>();
   }
 
   getIt.registerLazySingleton<AuthGrpcClient>(() =>
