@@ -1,7 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:get_it/get_it.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/server_config.dart';
@@ -56,6 +56,70 @@ final _connectionWatch =
 void reconnectGrpcChannel(String reason) {
   if (kIsWeb) return;
   _currentChannel?.reconnect(reason);
+  // A rebuild always aims at the host captured at startup, so a network
+  // change mid-session would rebuild against a dead address forever — the
+  // check below is what lets the app recover without a restart.
+  unawaited(_rediscoverIfUnreachable(reason));
+}
+
+// Test seams for _rediscoverIfUnreachable: the real probe and resolver both
+// do network I/O (raw TCP socket, UDP broadcast) a unit test can't run.
+// Production leaves all three at their defaults.
+@visibleForTesting
+Future<bool> Function(String host, int port) grpcPortProbe = canReachGrpcPort;
+
+@visibleForTesting
+Future<String> Function() grpcHostResolver = () => resolveGrpcHost();
+
+// A resolution is a ~3 s UDP+TCP race: bound it so a burst of timed-out calls
+// (ReconnectableChannel already throttles the rebuilds themselves to 10 s)
+// can't run it one after another.
+@visibleForTesting
+Duration rediscoverMinInterval = const Duration(seconds: 30);
+
+// When the last check ran (null: never). Public so a test can start each case
+// from a clean throttle.
+@visibleForTesting
+DateTime? lastRediscoverCheck;
+
+// Only a bare IP literal is worth re-resolving: a name the user typed
+// (myserver.ts.net) or a VPN hostname has no "other address" to move to, and
+// a probe that fails on it says nothing about where the server went.
+final _ipLiteralRe = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$');
+bool _isIpLiteral(String host) =>
+    host.contains(':') || _ipLiteralRe.hasMatch(host);
+
+/// Re-resolves the server when the saved host stops answering, so a network
+/// change mid-session (phone leaving home Wi-Fi, Tailscale dropped from the
+/// notification shade) recovers on its own instead of every reconnect
+/// rebuilding the channel against the same dead IP until the app restarts.
+///
+/// Cheap when nothing changed: one TCP connect, and only if a reconnect was
+/// just requested and the last check is older than [rediscoverMinInterval].
+/// Anything but a different reachable IP leaves the saved host untouched —
+/// including remote mode, where resolveGrpcHost returns the saved host by
+/// design. A different address takes the same path a discovery switch does
+/// (_serverMoved), so clients, fingerprint and ports all follow.
+Future<void> _rediscoverIfUnreachable(String reason) async {
+  if (_currentChannel == null) return;
+  final now = DateTime.now();
+  final last = lastRediscoverCheck;
+  if (last != null && now.difference(last) < rediscoverMinInterval) return;
+  lastRediscoverCheck = now;
+  String? saved;
+  var port = ServerPorts.grpc;
+  try {
+    final session = DeviceSession.readFrom(getIt<SharedPreferences>());
+    if (session == null || session.remote == true) return;
+    saved = session.grpcHost;
+    final learned = session.grpcPort;
+    if (learned != null && learned > 0) port = learned;
+  } catch (_) {}
+  if (saved == null || saved.isEmpty || !_isIpLiteral(saved)) return;
+  if (await grpcPortProbe(saved, port)) return;
+  perf('grpc: $saved:$port unreachable after $reason, re-resolving host');
+  final host = await grpcHostResolver();
+  if (host != saved) await _serverMoved(host);
 }
 
 // Shared by every bloc/repo's `onProfileLocked` callback below, mirroring
