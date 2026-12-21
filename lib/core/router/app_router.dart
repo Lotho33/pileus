@@ -93,7 +93,10 @@ final GoRouter appRouter = GoRouter(
           state,
           DetailsScreen(
             pluginId: state.pathParameters['pluginId']!,
-            mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
+            // go_router percent-decodes the segment once (match.dart) and the
+            // call sites encodeComponent it: decoding again would corrupt any
+            // id holding a '%' and throw on an invalid escape.
+            mediaId: state.pathParameters['mediaId']!,
           )),
     ),
     GoRoute(
@@ -102,7 +105,7 @@ final GoRouter appRouter = GoRouter(
           state,
           BrowseScreen(
             pluginId: state.pathParameters['pluginId']!,
-            parentId: Uri.decodeComponent(state.pathParameters['parentId']!),
+            parentId: state.pathParameters['parentId']!,
             title: state.extra as String? ?? '',
           )),
     ),
@@ -114,7 +117,7 @@ final GoRouter appRouter = GoRouter(
             state,
             EpisodeDetailScreen(
               pluginId: state.pathParameters['pluginId']!,
-              mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
+              mediaId: state.pathParameters['mediaId']!,
               episodeList:
                   (extra?['episodeList'] as List?)?.cast<String>() ?? const [],
               episodeTitles:
@@ -144,7 +147,7 @@ final GoRouter appRouter = GoRouter(
           state,
           PlaybackScreen(
             pluginId: state.pathParameters['pluginId']!,
-            mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
+            mediaId: state.pathParameters['mediaId']!,
           )),
     ),
     GoRoute(
