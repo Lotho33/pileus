@@ -1279,6 +1279,11 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       );
 
   void _armAutoHide() {
+    // The tracks sheet re-arms this from a `.whenComplete` once its Future
+    // settles (see _showTracksSheet): the player route can be torn down
+    // while the sheet is still open, and arming then would leave a Timer
+    // nothing ever cancels — dispose() already ran.
+    if (!mounted) return;
     _hideTimer?.cancel();
     _hideTimer = Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _controlsVisible = false);
