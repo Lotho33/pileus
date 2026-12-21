@@ -39,6 +39,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
     _engine.setVolume(_muted ? 0 : 100);
     _remoteMaybeChanged();
   }
+
   late final PlayerUiCubit _uiCubit;
   // Read once from settings in initState, reused verbatim by
   // _restartPlayerInPlace so a manual restart doesn't have to re-read
@@ -161,7 +162,19 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // end-file for a discarded variant, …) must not blank the screen — the
   // error page "flashes then the video starts". Every error now goes
   // through a grace timer that checks this before showing anything.
+  // Seeded by _armStallWatchdog() too, so before the first frame it reads as
+  // "time since arm" — see _sawProgress and the watchdog tick below. Seeding
+  // it is safe for the grace timer above: the seed is always older than the
+  // error's own firedAt.
   DateTime? _lastProgressAt;
+
+  /// True once _onPosition has ticked for real. Until then the stall watchdog
+  /// is measuring a stream that has never reached its first frame.
+  bool _sawProgress = false;
+
+  /// The never-started recovery fires once per arm, never in a re-resolve
+  /// loop on the same dead source.
+  bool _stallRecoveredBeforeFirstFrame = false;
   String? _pendingErrorText;
 
   // ── Skip markers ─────────────────────────────────────────────────────
@@ -588,8 +601,18 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // that case; see _restartPlayerInPlace for the manual fallback.
   void _armStallWatchdog() {
     _stallWatchdog?.cancel();
+    // Seed the baseline: _onPosition only ever fires once the position
+    // actually changes, so a stream that never reaches its first frame emits
+    // nothing and the tick below used to bail out on `last == null` forever —
+    // a dead source left the spinner up with no recovery and no error.
+    _lastProgressAt ??= DateTime.now();
     _stallWatchdog = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!mounted || !_videoStarted) return;
+      if (!mounted) return;
+      // Before any position at all the pre-first-frame branch below must run
+      // (_videoStarted is the first frame itself, so gating on it alone kept
+      // that branch unreachable); once positions flow but the first frame is
+      // still hidden (resume seek in flight) nothing is stalled yet.
+      if (!_videoStarted && _sawProgress) return;
       if (_playbackError != null || _pendingErrorText != null) return;
       // Used to also bail out on `_engine.buffering` here — which meant a
       // stream stuck buffering forever (a dead upstream feed, or an HLS live
@@ -636,6 +659,24 @@ class _PlaybackViewState extends State<_PlaybackView> {
         } else {
           _reresolveCurrent(startSec: 0);
         }
+      }
+
+      // No first frame yet, so the clock above is only measuring "since arm":
+      // a slow resolve or a cold CDN can legitimately take a while, so this
+      // waits twice the buffering leash and, when it does act, goes straight
+      // to the fresh URL (a pause/play nudge is meaningless before a frame
+      // exists) and only once. Same reasoning as LiveStallWatchdog's own
+      // pre-first-frame branch, which mobile/desktop/web share.
+      if (!_sawProgress) {
+        if (_stallRecoveredBeforeFirstFrame) return;
+        final preFirstFrameThreshold =
+            isLive ? const Duration(seconds: 36) : const Duration(seconds: 50);
+        if (stalledFor < preFirstFrameThreshold) return;
+        _stallRecoveredBeforeFirstFrame = true;
+        perf('screen: stall watchdog — no first frame in '
+            '${stalledFor.inSeconds}s → reinitializing (live=$isLive)');
+        reinitialize();
+        return;
       }
 
       if (buffering) {
@@ -1086,6 +1127,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
 
   void _onPosition(Duration pos) {
     _lastProgressAt = DateTime.now();
+    _sawProgress = true;
     _liveFailover?.playing();
     // Real forward progress — whatever the stall watchdog was escalating
     // toward, drop it back to the first (gentlest) tier.
@@ -1414,9 +1456,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
           _uiCubit.state.nextEpisodeSecs != null);
 
   bool get _remoteOutroToNext =>
-      _activeSkip?.type == SkipType.ed &&
-      _hasNextEpisode &&
-      !_resolvingEpisode;
+      _activeSkip?.type == SkipType.ed && _hasNextEpisode && !_resolvingEpisode;
 
   String get _remoteSkipLabel => !_remoteSkipShown
       ? ''
@@ -1437,7 +1477,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
 
   /// Tells the phone about a change it shows (not every position tick).
   void _remoteMaybeChanged() {
-    final sig = '$_remoteSkipLabel|${_engine.playing}|${_engine.buffering}|$_videoStarted|'
+    final sig =
+        '$_remoteSkipLabel|${_engine.playing}|${_engine.buffering}|$_videoStarted|'
         '$_currentEpisodeIndex|$_muted|${_engine.activeAudioTrack?.id}|'
         '${_engine.activeSubtitleTrack?.id}|$_playbackError';
     if (sig == _remoteSig) return;
@@ -1477,7 +1518,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
       live: widget.args.isLive,
       muted: _muted,
       audio: [
-        for (final t in _engine.audioTracks) RemoteTrack(id: t.id, label: t.label)
+        for (final t in _engine.audioTracks)
+          RemoteTrack(id: t.id, label: t.label)
       ],
       subtitles: [for (final t in subs) RemoteTrack(id: t.id, label: t.label)],
       audioId: _engine.activeAudioTrack?.id ?? '',
@@ -1838,7 +1880,6 @@ class _PlaybackViewState extends State<_PlaybackView> {
       genres: _genres,
       plot: _plot,
       isLive: widget.args.isLive,
-
       numbering: EpisodeNumberings.of(s.pluginId, s.parentId),
     );
     final idx = _currentEpisodeIndex;
