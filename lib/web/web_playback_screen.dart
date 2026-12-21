@@ -800,6 +800,13 @@ class _ViewState extends State<_View> {
     if (src.label == _curSourceLabel) return;
     final t = _video.currentTime;
     final at = t.isFinite && t > 0 ? t.toInt() : 0;
+    // Same hand-off as _openEpisode: until the new version reports ready,
+    // suppress the position ticks and the heartbeat save, and stop the
+    // outgoing <video> — otherwise a 'timeupdate' from the stream being left
+    // fires against a _curStreamId that has already flipped (see
+    // _transitioningEpisode's doc). [_onReady] clears the flag.
+    _transitioningEpisode = true;
+    _video.pause();
     _curSourceLabel = src.label;
     _curStreamId = src.id;
     SourceMemory.remember(
