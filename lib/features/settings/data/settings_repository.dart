@@ -223,7 +223,12 @@ class SettingsRepository {
 
   void _push(String pid, String json) {
     _pushProfilePrefs(pid, json).then((_) {
-      _prefs.remove(_dirtyKey(pid));
+      // Only drop the flag if this json is still what's stored locally: a
+      // newer edit landing while the push was in flight set dirty again, and
+      // clearing it here would let the older server copy win on the next sync.
+      if ((_prefs.getString(_blobKey(pid)) ?? '') == json) {
+        _prefs.remove(_dirtyKey(pid));
+      }
     }).catchError((_) {
       // Kept dirty; retried on the next settings change or profile sync.
     });

@@ -205,16 +205,25 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/download-options',
       pageBuilder: (_, state) {
-        final extra = state.extra as Map<String, dynamic>;
+        final extra = state.extra as Map<String, dynamic>? ?? const {};
+        final pluginId = extra['pluginId'] as String? ?? '';
+        final target = extra['target'] as DownloadTarget?;
+        // extra lives in memory only: a deep link, a TV-web URL reload or a
+        // plain go() lands here with nothing to render, and the pageBuilder
+        // runs outside errorBuilder — so fall back to the not-found page
+        // instead of casting null and crashing the route.
+        if (pluginId.isEmpty || target == null) {
+          return _fadePage(state, _RouteNotFound(uri: state.uri));
+        }
         return _fadePage(
             state,
             TvDownloadOptionsScreen(
-              pluginId: extra['pluginId'] as String,
+              pluginId: pluginId,
               preferredSourceLabel:
                   extra['preferredSourceLabel'] as String? ?? '',
-              target: extra['target'] as DownloadTarget,
-              batchGroups: extra['batchGroups'] as List<DownloadBatchGroup>? ??
-                  const [],
+              target: target,
+              batchGroups:
+                  extra['batchGroups'] as List<DownloadBatchGroup>? ?? const [],
             ));
       },
     ),
