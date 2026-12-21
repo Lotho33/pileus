@@ -49,8 +49,14 @@ class UpdateService {
   final SharedPreferences _prefs;
   final http.Client _client;
 
-  UpdateService(this._prefs, {http.Client? client})
-      : _client = client ?? http.Client();
+  /// Repo slug to check against, defaulting to [UpdateConfig.repoSlug].
+  /// Overridable so tests can drive the network path without building with
+  /// `--dart-define=PILEUS_GITHUB_REPO=…`.
+  final String _repoSlug;
+
+  UpdateService(this._prefs, {http.Client? client, String? repoSlug})
+      : _client = client ?? http.Client(),
+        _repoSlug = repoSlug ?? UpdateConfig.repoSlug;
 
   /// Release the HTTP client. Wired to the get_it registration's `dispose:`
   /// so a `getIt.reset()` (the startup-error retry path) doesn't leak it.
@@ -78,7 +84,7 @@ class UpdateService {
   /// Returns update metadata, or null when it can't be determined.
   /// [force] skips the rate limit (use for a manual "check now").
   Future<UpdateInfo?> check({bool force = false}) async {
-    if (!UpdateConfig.isConfigured) return null;
+    if (!UpdateConfig.isConfiguredFor(_repoSlug)) return null;
     if (!force && _rateLimited()) return null;
 
     try {
@@ -87,17 +93,18 @@ class UpdateService {
       // The list endpoint (newest first) covers both stable and beta
       // (pre-release) — /releases/latest silently skips pre-releases.
       final uri = Uri.parse(
-        'https://api.github.com/repos/${UpdateConfig.repoSlug}'
+        'https://api.github.com/repos/$_repoSlug'
         '/releases?per_page=10&page=1',
       );
+
+      // Record the attempt before sending it, so a request that throws
+      // (DNS, socket, timeout) is rate-limited like any other outcome.
+      await _prefs.setInt(
+          _kLastCheckKey, DateTime.now().millisecondsSinceEpoch ~/ 1000);
+
       final resp = await _client.get(uri, headers: {
         'Accept': 'application/vnd.github+json'
       }).timeout(UpdateConfig.requestTimeout);
-
-      // Record the attempt regardless of outcome so a flaky server doesn't
-      // get hammered on every launch.
-      await _prefs.setInt(
-          _kLastCheckKey, DateTime.now().millisecondsSinceEpoch ~/ 1000);
 
       if (resp.statusCode != 200) return null;
       final decoded = jsonDecode(resp.body);

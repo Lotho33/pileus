@@ -38,8 +38,12 @@ class UpdateConfig {
   /// Network timeout for the releases API call.
   static const Duration requestTimeout = Duration(seconds: 8);
 
-  static bool get isConfigured =>
-      enabled && !storeBuild && repoSlug.contains('/');
+  static bool get isConfigured => isConfiguredFor(repoSlug);
+
+  /// Same check for a slug supplied elsewhere, e.g. by [UpdateService]'s
+  /// `repoSlug` override.
+  static bool isConfiguredFor(String slug) =>
+      enabled && !storeBuild && slug.contains('/');
 
   /// Fallback URL to show the user if a release has no `html_url`.
   static String get releasesPageUrl => 'https://github.com/$repoSlug/releases';
