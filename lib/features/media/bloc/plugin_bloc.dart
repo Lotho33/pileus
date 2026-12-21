@@ -106,6 +106,15 @@ class PluginBloc extends Bloc<PluginEvent, PluginState> {
         return;
       }
       emit(PluginError(e.toString(), certMismatch: certMismatch));
+      // Nothing on disk to fall back on, so the error screen would otherwise
+      // stay up until the user taps "Riprova" — even when the server comes
+      // back a moment later. Same background retry as the from-disk case
+      // above; the first success replaces the error (a changed certificate
+      // is different, see the comment up there).
+      if (!certMismatch) {
+        _startPolling();
+        _markOffline(emit);
+      }
     }
   }
 
