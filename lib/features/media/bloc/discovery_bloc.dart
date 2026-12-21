@@ -297,8 +297,11 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
     // response operating on the `current` snapshot taken here.
     final myGeneration = _searchGeneration;
     final current = state;
+    // A loaded state carrying a catalogId is a catalog row — paged by
+    // LoadMoreCatalogEvent, not here. An empty searchQuery is NOT such a
+    // marker: the search screen opens with a default (popularity) search.
     if (current is! DiscoveryLoaded ||
-        (current.searchQuery.isEmpty && current.activeFilters.isEmpty) ||
+        current.catalogId.isNotEmpty ||
         !current.hasMore ||
         current.isLoadingMore) {
       return;
