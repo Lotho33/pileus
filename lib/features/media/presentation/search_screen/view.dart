@@ -637,15 +637,18 @@ class _SearchViewState extends State<_SearchView> {
                                 message: 'Ricerca non riuscita.',
                                 detail: state.errorCode,
                                 autofocus: false,
-                                onRetry: _lastQuery.isEmpty
-                                    ? null
-                                    : () => context
-                                        .read<DiscoveryBloc>()
-                                        .add(SearchRequestEvent(
-                                          pluginId: widget.pluginId,
-                                          query: _lastQuery,
-                                          filters: Map.from(_activeFilters),
-                                        )),
+                                // Always offered, empty query included: the
+                                // screen opened with an empty-query request,
+                                // which is as valid as any other — leaving it
+                                // null stranded a failed first search with no
+                                // way to retry short of typing a new query.
+                                onRetry: () => context
+                                    .read<DiscoveryBloc>()
+                                    .add(SearchRequestEvent(
+                                      pluginId: widget.pluginId,
+                                      query: _lastQuery,
+                                      filters: Map.from(_activeFilters),
+                                    )),
                               );
                             }
                             if (state is DiscoveryLoaded) {
