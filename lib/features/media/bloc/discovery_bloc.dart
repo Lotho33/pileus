@@ -228,13 +228,19 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
       // Pages can shift under a live catalog: an item already shown must
       // not come back as a second card.
       final existingIds = {for (final i in current.items) i.id};
+      final newItems = result.catalog.items
+          .where((i) => !existingIds.contains(i.id))
+          .toList();
+      // A page that adds nothing new ends the row, even when the plugin
+      // insists there is more: a plugin that doesn't paginate (a plain-array
+      // answer, for which the server reports has_more on every page) would
+      // otherwise be asked for page 3, 4, … on every rebuild of the trailing
+      // card, with the loading card never going away.
       emit(current.copyWith(
-        items: [
-          ...current.items,
-          ...result.catalog.items.where((i) => !existingIds.contains(i.id)),
-        ],
-        hasMore: result.catalog.hasMore,
-        currentPage: current.currentPage + 1,
+        items: [...current.items, ...newItems],
+        hasMore: newItems.isEmpty ? false : result.catalog.hasMore,
+        currentPage:
+            newItems.isEmpty ? current.currentPage : current.currentPage + 1,
         isLoadingMore: false,
         loadMoreFailed: false,
       ));
