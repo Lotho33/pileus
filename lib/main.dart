@@ -115,6 +115,19 @@ void main() async {
     runApp(_StartupErrorApp(error: e, trace: st));
     return;
   }
+  await applyStartupConfiguration();
+  runApp(const PileusApp());
+}
+
+/// Everything the happy path configures *after* [configureDependencies]: the
+/// lifecycle observer, the diagnostics/perf flags and the device profile
+/// (TV / "hardware modesto"). Both startup paths run it — [main] and the
+/// "Avvio non riuscito" retry — because the app-level globals it sets
+/// (`tvUi`, `isAndroidTv`, `lowPowerUi`) and [AppLifecycleReactor.attach]
+/// have no other caller: skipping it on a retry left the whole session with
+/// the pointer/mouse plugin settings page instead of the D-pad one, no Watch
+/// Next, and a poll/heartbeat that never pauses in the background.
+Future<void> applyStartupConfiguration() async {
   // Shed background work (the 30 s plugin poll; the libmpv heartbeat via
   // AppLifecycleReactor.state) whenever the OS backgrounds the app.
   AppLifecycleReactor.instance.attach();
@@ -154,7 +167,6 @@ void main() async {
     PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
     PaintingBinding.instance.imageCache.maximumSize = 140;
   }
-  runApp(const PileusApp());
 }
 
 class _StartupErrorApp extends StatefulWidget {
@@ -178,6 +190,10 @@ class _StartupErrorAppState extends State<_StartupErrorApp> {
     } catch (_) {}
     try {
       await configureDependencies();
+      // Same configuration the first attempt ran: without it the app comes
+      // up with `tvUi`/`isAndroidTv`/`lowPowerUi` at their defaults and with
+      // no AppLifecycleReactor observer attached.
+      await applyStartupConfiguration();
       runApp(const PileusApp());
     } catch (e, st) {
       runApp(_StartupErrorApp(error: e, trace: st));
