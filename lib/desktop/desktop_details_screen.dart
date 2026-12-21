@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import '../core/di/injection.dart';
 import '../features/media/season_label.dart';
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
+import '../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../core/theme/app_theme.dart';
 import '../core/utils/image_sizing.dart';
 import '../core/widgets/smart_logo.dart';
@@ -185,11 +186,23 @@ class _Body extends StatelessWidget {
     if (_isSeries && _seasons.isNotEmpty) {
       final season = _seasons.firstWhere((s) => s.episodeCount > 0,
           orElse: () => _seasons.first);
-      final browse = await getIt<MediaRepository>()
-          .browse(pluginId, season.directoryId, '', cache: true);
-      if (!context.mounted) return;
-      if (browse.episodes.isNotEmpty) {
-        _playEpisode(context, season, browse.episodes, 0);
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        final browse = await getIt<MediaRepository>()
+            .browse(pluginId, season.directoryId, '', cache: true);
+        if (!context.mounted) return;
+        if (browse.episodes.isNotEmpty) {
+          _playEpisode(context, season, browse.episodes, 0);
+          return;
+        }
+      } catch (e) {
+        // Used to be unguarded, and onPlay() drops this Future: a failing
+        // Browse escaped as an uncaught async error and the button did
+        // nothing at all, with no message — same guard as mobile's _play.
+        messenger.showSnackBar(SnackBar(
+          content: Text('Impossibile caricare gli episodi: ${grpcMessage(e)}'),
+          behavior: SnackBarBehavior.floating,
+        ));
         return;
       }
     }
