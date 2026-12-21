@@ -11,6 +11,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/injection.dart';
+import '../../../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/utils/back_dispatch.dart';
@@ -195,6 +196,7 @@ class _BodyState extends State<_Body> {
     setState(() => _resolvingBatch = true);
     final repo = getIt<MediaRepository>();
     final targets = <DownloadTarget>[];
+    Object? resolveError;
     try {
       for (final c in group.candidates) {
         if (c.mediaId == widget.target.mediaId) {
@@ -222,13 +224,23 @@ class _BodyState extends State<_Body> {
           episodeNumber: c.episodeNumber,
         ));
       }
-    } catch (_) {
+    } catch (e) {
+      resolveError = e;
       // Whatever resolved so far still goes into confirmBatch — see the
       // sheet's identical reasoning.
     }
     if (!mounted) return;
     setState(() => _resolvingBatch = false);
-    if (targets.isEmpty) return;
+    if (targets.isEmpty) {
+      // targets can only be empty if a GetStreams failure broke the loop
+      // before the already-resolved current episode was reached (candidates
+      // always include it — see DownloadBatchGroup): report it instead of
+      // exiting in silence, same as the sheet.
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              'Impossibile recuperare le sorgenti: ${grpcMessage(resolveError!)}')));
+      return;
+    }
     context.read<DownloadOptionsCubit>().confirmBatch(targets);
   }
 

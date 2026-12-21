@@ -238,25 +238,26 @@ class DownloadsLocalIndex {
   /// sent twice, and one id failing (still offline, transient error) never
   /// blocks the others in the same pass.
   Future<void> syncPendingAcks(MediaRepository repo) async {
-    final all = _readAll();
-    var changed = false;
     for (final id in pendingAckIds()) {
       try {
         final ok = await repo.ackDownloadFetched(id);
-        if (ok) {
-          all[id] = all[id]!.copyWith(acked: true);
-          changed = true;
-        }
+        if (ok) await _markAcked(id);
       } on GrpcError catch (e) {
         // The server already forgot it (expired, deleted): nothing to ack.
-        if (e.code == StatusCode.notFound) {
-          all[id] = all[id]!.copyWith(acked: true);
-          changed = true;
-        }
+        if (e.code == StatusCode.notFound) await _markAcked(id);
       } catch (_) {
         // Leave pending — retried on the next call.
       }
     }
-    if (changed) await _writeAll(all);
+  }
+
+  /// Writes one acked flag, re-reading the map first: the RPC above takes
+  /// seconds, and in between a copy finishing (or a removal) may have added
+  /// or dropped records — persisting a stale snapshot would lose them.
+  Future<void> _markAcked(String id) async {
+    final all = _readAll();
+    final r = all[id];
+    if (r == null) return;
+    await _writeAll({...all, id: r.copyWith(acked: true)});
   }
 }

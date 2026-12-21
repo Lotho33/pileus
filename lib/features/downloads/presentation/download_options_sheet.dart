@@ -263,6 +263,7 @@ class _ReadyBodyState extends State<_ReadyBody> {
     setState(() => _resolvingBatch = true);
     final repo = getIt<MediaRepository>();
     final targets = <DownloadTarget>[];
+    Object? resolveError;
     try {
       for (final c in group.candidates) {
         if (c.mediaId == widget.target.mediaId) {
@@ -290,14 +291,24 @@ class _ReadyBodyState extends State<_ReadyBody> {
           episodeNumber: c.episodeNumber,
         ));
       }
-    } catch (_) {
+    } catch (e) {
+      resolveError = e;
       // Whatever resolved so far still goes into confirmBatch below — a
       // single episode's GetStreams failing shouldn't lose the rest of an
       // otherwise-fine season.
     }
     if (!mounted) return;
     setState(() => _resolvingBatch = false);
-    if (targets.isEmpty) return;
+    if (targets.isEmpty) {
+      // targets can only be empty if a GetStreams failure broke the loop
+      // before the already-resolved current episode was reached (candidates
+      // always include it — see DownloadBatchGroup): report it instead of
+      // exiting in silence, with the entry point's own wording.
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              'Impossibile recuperare le sorgenti: ${grpcMessage(resolveError!)}')));
+      return;
+    }
     context.read<DownloadOptionsCubit>().confirmBatch(targets);
   }
 
