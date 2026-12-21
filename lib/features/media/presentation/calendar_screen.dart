@@ -100,6 +100,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Future<void> _load() async {
+    // The chip can be pressed again while an answer is still open (the TV's
+    // key repeat): only the last request started may write its answer, or a
+    // slow superseded one would leave the old list under the new filter.
+    final token = ++_loadToken;
     setState(() {
       _loading = true;
       _error = null;
@@ -107,7 +111,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     try {
       final r = await _repo.getCalendar(
           days: kCalendarDays, followedOnly: _followedOnly);
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _data = r;
         _loading = false;
@@ -118,13 +122,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
       if (_followedOnly && !_everyPluginAsked) {
         _everyPluginAsked = true;
         _repo.getCalendar(days: kCalendarDays).then((all) {
+          // Not tied to the token: the plugins that answer don't depend on
+          // the filter, and this is asked only once.
           if (mounted) {
             setState(() => _seen.addAll(all.entries.map((e) => e.pluginId)));
           }
         }).catchError((_) {});
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _error = e;
         _loading = false;
@@ -133,6 +139,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   bool _everyPluginAsked = false;
+  int _loadToken = 0;
 
   void _toggleMine() {
     _followedOnly = !_followedOnly;
@@ -256,7 +263,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     Widget body;
     if (_loading && _data == null) {
       body = const Center(child: CircularProgressIndicator());
-    } else if (_error != null && _data == null) {
+    } else if (_error != null) {
+      // Also after a failed reload with a list already on screen: keeping
+      // only the old list would show it under the new filter with no
+      // message and no "Riprova".
       final old = _error is GrpcError &&
           (_error as GrpcError).code == StatusCode.unimplemented;
       body = _Message(
