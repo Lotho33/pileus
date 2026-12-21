@@ -263,6 +263,7 @@ class ContinueWatchingTracker {
     final nextId = s.episodeList[next];
     final nextTitle =
         next < s.episodeTitles.length ? s.episodeTitles[next] : '';
+    ProgressResponse? resp;
     try {
       final nextStreamId = await streamIdForNextEpisode(
         repo,
@@ -271,7 +272,7 @@ class ContinueWatchingTracker {
         sourceLabel: s.sourceLabel,
         prefetched: prefetched,
       );
-      await repo.updateProgress(
+      resp = await repo.updateProgress(
         pluginId: s.pluginId,
         mediaId: nextStreamId,
         parentId: s.parentId,
@@ -293,7 +294,17 @@ class ContinueWatchingTracker {
         seasonNumber: numberForEpisode(s.seasonNumbers, next),
         episodeNumber: numberForEpisode(s.episodeNumbers, next),
       );
-    } catch (_) {}
+    } catch (_) {
+      resp = null;
+    }
+    // Nothing was stored for the next episode — a refused write answers null
+    // (expired session, profile locked by another device), a failed one is
+    // swallowed above. Closing the row then would lose both episodes at
+    // once, and a cleared tracker can no longer write the current one.
+    if (resp == null) {
+      _cleared = false;
+      return;
+    }
     await repo.deleteProgress(providerID: s.pluginId, playableID: s.cwId);
   }
 }
