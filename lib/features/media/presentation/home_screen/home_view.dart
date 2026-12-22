@@ -181,6 +181,7 @@ class _HomeViewState extends State<_HomeView> {
     _cwReloadTimer?.cancel();
     _cwReloadTimer2?.cancel();
     _fadeOutTimer?.cancel();
+    WatchNext.unlisten();
     _router?.routerDelegate.removeListener(_onNav);
     for (final n in _pluginFocusNodes) {
       n.dispose();

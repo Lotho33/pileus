@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -23,9 +24,15 @@ class WatchNext {
   static const _maxItems = 10;
 
   static bool get _enabled =>
-      !kIsWeb && Platform.isAndroid && isAndroidTv && appFlavor != 'mobile';
+      enabledOverride ||
+      (!kIsWeb && Platform.isAndroid && isAndroidTv && appFlavor != 'mobile');
 
   static List<String>? _lastKeys;
+
+  /// Test seam: the platform gate below is false on every non-Android host,
+  /// so a test can't reach the channel paths without flipping this.
+  @visibleForTesting
+  static bool enabledOverride = false;
 
   /// The deep link a Watch Next card opens.
   static String uriFor(ContinueWatchingItem i) => Uri(
@@ -100,11 +107,39 @@ class WatchNext {
     });
   }
 
+  /// Drops the handler [listen] installed. The home's `dispose()` calls it:
+  /// left attached, the handler outlives the home (holding its State) and a
+  /// card opened from the launcher still resumes a title after the user left
+  /// the profile that title belonged to.
+  static void unlisten() {
+    if (!_enabled) return;
+    _channel.setMethodCallHandler(null);
+  }
+
+  /// The screens where no profile is in use — the picker (and the PIN behind
+  /// it) plus the rest of the pre-login flow, the same set `authGuardRedirect`
+  /// lets through. A launch must never be resumed from one of them: the
+  /// profile choice comes first, whatever opened the app. (The device JWT is
+  /// profile-independent, so the auth guard alone can't tell these apart.)
+  static const _waitingForProfilePaths = {
+    '/splash',
+    '/profiles',
+    '/pairing',
+    '/discovery',
+  };
+
   /// Resume the title a Watch Next card asked for, the same way the home's
   /// own Continue Watching card does. [items] is the row as known now (from
   /// disk at a cold start). A title no longer in it just leaves the home.
   static Future<void> resumePending(
       GoRouter router, List<ContinueWatchingItem> Function() items) async {
+    // Checked before takeLaunch() on purpose: bailing out afterwards would
+    // consume the native launch, and nothing asks for it again once the user
+    // does reach a profile — the title would simply be lost.
+    if (_waitingForProfilePaths
+        .contains(router.routeInformationProvider.value.uri.path)) {
+      return;
+    }
     final launch = await takeLaunch();
     if (launch == null) return;
     final item = items()
