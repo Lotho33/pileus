@@ -49,8 +49,8 @@ class _MetaZoneState extends State<_MetaZone> {
       child: AnimatedSwitcher(
         switchInCurve: AppScale.fadeCurve,
         switchOutCurve: AppScale.fadeCurve,
-        duration:
-            lowPowerUi ? Duration.zero : const Duration(milliseconds: 140),
+        duration: motionDuration(
+            lowPowerUi ? Duration.zero : const Duration(milliseconds: 140)),
         // Always widget.alignment, never AnimatedSwitcher.defaultLayoutBuilder
         // (Alignment.center) — every call site here uses the default
         // clipBehavior (Clip.hardEdge), so all of them used to take the

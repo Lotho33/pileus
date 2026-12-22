@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/motion.dart';
 import '../core/di/injection.dart';
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../core/theme/app_theme.dart';
@@ -508,7 +509,7 @@ class _CwTileState extends State<_CwTile> {
             children: [
               AnimatedScale(
                 scale: _hover ? 1.04 : 1,
-                duration: const Duration(milliseconds: 130),
+                duration: motionDuration(const Duration(milliseconds: 130)),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: AspectRatio(

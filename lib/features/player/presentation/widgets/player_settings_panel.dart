@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
@@ -274,7 +275,7 @@ class PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                 const Divider(color: _dividerColor, height: 1),
                 Expanded(
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 160),
+                    duration: motionDuration(const Duration(milliseconds: 160)),
                     switchInCurve: AppScale.fadeCurve,
                     switchOutCurve: AppScale.fadeCurve,
                     child: _view == _PanelView.master
@@ -578,7 +579,7 @@ class _CloseButton extends StatelessWidget {
       onActivate: onTap,
       onDown: onDown,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: motionDuration(const Duration(milliseconds: 120)),
         padding: EdgeInsets.all(AppScale.space(context, 6)),
         decoration: BoxDecoration(
           color: focused
@@ -767,7 +768,7 @@ class _TrackTile extends StatelessWidget {
             Scrollable.ensureVisible(
               context,
               alignment: 0.2,
-              duration: const Duration(milliseconds: 200),
+              duration: motionDuration(const Duration(milliseconds: 200)),
               curve: Curves.easeInOut,
             );
           }
@@ -903,7 +904,8 @@ class _VolumeRow extends StatelessWidget {
                       ),
                     ),
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 100),
+                      duration:
+                          motionDuration(const Duration(milliseconds: 100)),
                       height: 4,
                       width: cc.maxWidth * frac,
                       decoration: BoxDecoration(

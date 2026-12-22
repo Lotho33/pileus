@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/motion.dart';
 import '../../core/di/injection.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/media/bloc/plugin_bloc.dart';
@@ -23,7 +24,7 @@ class OfflineBanner extends StatelessWidget {
           bloc: getIt<PluginBloc>(),
           buildWhen: (a, b) => _offline(a) != _offline(b),
           builder: (context, state) => AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
+            duration: motionDuration(const Duration(milliseconds: 250)),
             child: _offline(state)
                 ? Semantics(
                     liveRegion: true,

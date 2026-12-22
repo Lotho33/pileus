@@ -241,7 +241,7 @@ class _EpisodeTileRowState extends State<_EpisodeTileRow> {
         child: GestureDetector(
           onTap: openPopup,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
+            duration: motionDuration(const Duration(milliseconds: 140)),
             margin: EdgeInsets.symmetric(vertical: vMargin),
             padding: EdgeInsets.symmetric(horizontal: 20, vertical: vPad),
             decoration: BoxDecoration(

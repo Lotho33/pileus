@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/theme/app_scale.dart';
 import '../../../shared/widgets/on_screen_keyboard.dart';
 import '../../../shared/widgets/on_screen_text_display.dart';
@@ -279,8 +280,8 @@ class _PairingCodeField extends StatelessWidget {
         controller: controller,
         focusNode: focusNode,
         hintText: 'es. 8H7K12',
-        hintStyle: TextStyle(
-            color: Colors.white24, fontSize: AppScale.label(context)),
+        hintStyle:
+            TextStyle(color: Colors.white24, fontSize: AppScale.label(context)),
         style:
             TextStyle(color: Colors.white, fontSize: AppScale.label(context)),
         fillColor: const Color(0xFF0D0D1A),
@@ -312,7 +313,7 @@ class _SubmitButton extends StatelessWidget {
       onUp: onNavigateUp,
       onDown: onNavigateDown,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: motionDuration(const Duration(milliseconds: 150)),
         height: AppScale.space(context, 56),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),

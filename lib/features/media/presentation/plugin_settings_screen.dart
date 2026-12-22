@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/perf_profile.dart' show tvUi;
 import '../../../core/grpc/clients/media_client.dart'
@@ -334,7 +335,7 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
       if (ctx != null) {
         Scrollable.ensureVisible(ctx,
             alignment: 0.3,
-            duration: const Duration(milliseconds: 180),
+            duration: motionDuration(const Duration(milliseconds: 180)),
             curve: Curves.easeOut);
       }
     });

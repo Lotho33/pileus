@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/motion.dart';
 import '../../../auth/bloc/auth_bloc.dart';
 import '../../season_label.dart';
 import '../../../auth/bloc/auth_event.dart';

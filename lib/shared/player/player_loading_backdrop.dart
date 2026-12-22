@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/perf_profile.dart';
 import '../../core/utils/image_sizing.dart';
 
@@ -61,7 +62,7 @@ class PlayerLoadingBackdrop extends StatelessWidget {
               imageUrl: backdropSrc(imageUrl, backdropCacheWidth(context)),
               memCacheWidth: backdropCacheWidth(context),
               fit: BoxFit.cover,
-              fadeInDuration: const Duration(milliseconds: 250),
+              fadeInDuration: motionDuration(const Duration(milliseconds: 250)),
               // Weak boxes: same picture, no extra compositing work beyond
               // the dimming below.
               color: Colors.black.withValues(alpha: lowPowerUi ? 0.62 : 0.55),

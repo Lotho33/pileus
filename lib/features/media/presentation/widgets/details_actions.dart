@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/grpc/clients/media_client.dart' show MyListItem;
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/utils/open_trailer.dart';
@@ -22,7 +23,7 @@ Widget detailsSecondaryChip(
   // every other focusable here, just scaled down, so it doesn't lose
   // visibility as a D-pad target.
   return AnimatedContainer(
-    duration: const Duration(milliseconds: 150),
+    duration: motionDuration(const Duration(milliseconds: 150)),
     // As tall as "Guarda" (_buildSingleButton: 18 padding, 20 type, 24
     // icon): at 14 the labels read smaller than the genre chips above them.
     padding: EdgeInsets.symmetric(
@@ -91,13 +92,10 @@ class TvMyListChip extends StatelessWidget {
           focusNode: focusNode,
           onLeft: onLeft,
           onRight: onRight,
-          onActivate: () => toggleMyListWithFeedback(
-              ScaffoldMessenger.of(context), item),
-          builder: (context, focused) => detailsSecondaryChip(
-              context,
-              focused,
-              saved ? Icons.check_rounded : Icons.add_rounded,
-              'La mia lista'),
+          onActivate: () =>
+              toggleMyListWithFeedback(ScaffoldMessenger.of(context), item),
+          builder: (context, focused) => detailsSecondaryChip(context, focused,
+              saved ? Icons.check_rounded : Icons.add_rounded, 'La mia lista'),
         );
       },
     );

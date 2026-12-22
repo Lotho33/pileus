@@ -35,7 +35,7 @@ class _SeeAllResultsButtonState extends State<_SeeAllResultsButton> {
       onActivate: widget.onActivate,
       onUp: widget.onNavigateUp,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: motionDuration(const Duration(milliseconds: 120)),
         padding: EdgeInsets.symmetric(
             horizontal: AppScale.space(context, 10),
             vertical: AppScale.space(context, 4)),

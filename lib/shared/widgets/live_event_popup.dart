@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/motion.dart';
 import '../../core/di/injection.dart';
 import '../../core/grpc/clients/media_client.dart';
 import '../../core/theme/app_scale.dart';
@@ -481,7 +482,7 @@ class _CloseButton extends StatelessWidget {
       focusNode: focusNode,
       onActivate: onClose,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: motionDuration(const Duration(milliseconds: 120)),
         width: 34,
         height: 34,
         decoration: BoxDecoration(
@@ -619,11 +620,9 @@ class _SourceRowsState extends State<_SourceRows> {
   void _scrollToItem(int i) {
     if (!_scroll.hasClients) return;
     final target = (i * _kItemH).clamp(0.0, _scroll.position.maxScrollExtent);
-    _scroll.animateTo(
-      target,
-      duration: const Duration(milliseconds: 150),
-      curve: Curves.easeOut,
-    );
+    motionScrollTo(_scroll.position, target,
+        duration: motionDuration(const Duration(milliseconds: 150)),
+        curve: Curves.easeOut);
   }
 
   @override
@@ -649,84 +648,85 @@ class _SourceRowsState extends State<_SourceRows> {
               paths, widget.sources.map((s) => s.label).toList(),
               open: hasSourceGroups(paths) ? _open : null);
           return List.generate(tree.length, (i) {
-          final r = tree[i];
-          final focused = _focused == i;
-          return Padding(
-            padding: EdgeInsets.only(bottom: 7, left: 14.0 * r.depth),
-            child: TvFocusable(
-              focusNode: _rowFn(i),
-              onFocusChange: (v) {
-                if (v) {
-                  setState(() => _focused = i);
-                  WidgetsBinding.instance
-                      .addPostFrameCallback((_) => _scrollToItem(i));
-                }
-              },
-              onActivate: () => r.isGroup
-                  ? setState(() => _open = toggleGroup(_open, r.group))
-                  : widget.onPlay(widget.sources[r.index!]),
-              onUp: i == 0
-                  ? () => widget.onNavigateUp?.call()
-                  : () => _rowFn(i - 1).requestFocus(),
-              onDown: i < tree.length - 1
-                  ? () => _rowFn(i + 1).requestFocus()
-                  : null,
-              builder: (context, _) => AnimatedContainer(
-                duration: const Duration(milliseconds: 110),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                decoration: BoxDecoration(
-                  color: focused
-                      ? widget.accent.withValues(alpha: 0.22)
-                      : Colors.white.withValues(alpha: 0.05),
-                  borderRadius: const BorderRadius.all(Radius.circular(10)),
-                  border: Border.all(
+            final r = tree[i];
+            final focused = _focused == i;
+            return Padding(
+              padding: EdgeInsets.only(bottom: 7, left: 14.0 * r.depth),
+              child: TvFocusable(
+                focusNode: _rowFn(i),
+                onFocusChange: (v) {
+                  if (v) {
+                    setState(() => _focused = i);
+                    WidgetsBinding.instance
+                        .addPostFrameCallback((_) => _scrollToItem(i));
+                  }
+                },
+                onActivate: () => r.isGroup
+                    ? setState(() => _open = toggleGroup(_open, r.group))
+                    : widget.onPlay(widget.sources[r.index!]),
+                onUp: i == 0
+                    ? () => widget.onNavigateUp?.call()
+                    : () => _rowFn(i - 1).requestFocus(),
+                onDown: i < tree.length - 1
+                    ? () => _rowFn(i + 1).requestFocus()
+                    : null,
+                builder: (context, _) => AnimatedContainer(
+                  duration: motionDuration(const Duration(milliseconds: 110)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  decoration: BoxDecoration(
                     color: focused
-                        ? widget.accent.withValues(alpha: 0.65)
-                        : Colors.white.withValues(alpha: 0.08),
+                        ? widget.accent.withValues(alpha: 0.22)
+                        : Colors.white.withValues(alpha: 0.05),
+                    borderRadius: const BorderRadius.all(Radius.circular(10)),
+                    border: Border.all(
+                      color: focused
+                          ? widget.accent.withValues(alpha: 0.65)
+                          : Colors.white.withValues(alpha: 0.08),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                          r.isGroup
+                              ? (groupIsOpen(_open, r.group)
+                                  ? Icons.expand_more_rounded
+                                  : Icons.chevron_right_rounded)
+                              : Icons.play_arrow_rounded,
+                          color: focused ? Colors.white : Colors.white54,
+                          size: AppScale.space(context, 20)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                            r.isGroup ? '${r.title} (${r.count})' : r.title,
+                            style: TextStyle(
+                              color: focused ? Colors.white : Colors.white70,
+                              fontSize: AppScale.space(context, 20),
+                              fontWeight:
+                                  focused ? FontWeight.w600 : FontWeight.normal,
+                            )),
+                      ),
+                      if (r.index == 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: widget.accent.withValues(alpha: 0.25),
+                            borderRadius:
+                                const BorderRadius.all(Radius.circular(5)),
+                          ),
+                          child: Text('MIGLIORE',
+                              style: TextStyle(
+                                  color: Colors.white60,
+                                  fontSize: AppScale.space(context, 13),
+                                  letterSpacing: 1)),
+                        ),
+                    ],
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                        r.isGroup
-                            ? (groupIsOpen(_open, r.group)
-                                ? Icons.expand_more_rounded
-                                : Icons.chevron_right_rounded)
-                            : Icons.play_arrow_rounded,
-                        color: focused ? Colors.white : Colors.white54,
-                        size: AppScale.space(context, 20)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(r.isGroup ? '${r.title} (${r.count})' : r.title,
-                          style: TextStyle(
-                            color: focused ? Colors.white : Colors.white70,
-                            fontSize: AppScale.space(context, 20),
-                            fontWeight:
-                                focused ? FontWeight.w600 : FontWeight.normal,
-                          )),
-                    ),
-                    if (r.index == 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: widget.accent.withValues(alpha: 0.25),
-                          borderRadius:
-                              const BorderRadius.all(Radius.circular(5)),
-                        ),
-                        child: Text('MIGLIORE',
-                            style: TextStyle(
-                                color: Colors.white60,
-                                fontSize: AppScale.space(context, 13),
-                                letterSpacing: 1)),
-                      ),
-                  ],
-                ),
               ),
-            ),
-          );
-        });
+            );
+          });
         }(),
       ],
     );

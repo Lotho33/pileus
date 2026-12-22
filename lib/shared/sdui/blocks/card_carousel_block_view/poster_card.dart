@@ -316,7 +316,8 @@ class _PosterCardViewState extends State<_PosterCardView> {
                               proxy: true),
                           fit: BoxFit.cover,
                           memCacheWidth: cacheWidthFor(context, widget.width),
-                          fadeInDuration: const Duration(milliseconds: 200),
+                          fadeInDuration:
+                              motionDuration(const Duration(milliseconds: 200)),
                           placeholder: (_, __) =>
                               const ColoredBox(color: AppTheme.surface2),
                           errorWidget: (_, __, ___) =>

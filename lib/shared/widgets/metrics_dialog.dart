@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/motion.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/metrics.dart';
 import 'settings/dialog_action_button.dart';
@@ -53,8 +54,9 @@ class _MetricsDialogState extends State<_MetricsDialog> {
     final pos = _scroll.position;
     final to = (pos.pixels + dir * pos.viewportDimension * 0.6)
         .clamp(pos.minScrollExtent, pos.maxScrollExtent);
-    _scroll.animateTo(to,
-        duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
+    motionScrollTo(_scroll.position, to,
+        duration: motionDuration(const Duration(milliseconds: 180)),
+        curve: Curves.easeOut);
     return KeyEventResult.handled;
   }
 

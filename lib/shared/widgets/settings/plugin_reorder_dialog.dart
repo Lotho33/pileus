@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/grpc/clients/media_client.dart' show PluginInfo;
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
@@ -396,7 +397,7 @@ class _CwMenuButtonState extends State<CwMenuButton> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: motionDuration(const Duration(milliseconds: 160)),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             color: _focused

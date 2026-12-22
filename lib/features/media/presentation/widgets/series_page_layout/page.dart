@@ -568,7 +568,8 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                 child: Align(
                                   alignment: Alignment.topCenter,
                                   child: AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 250),
+                                    duration: motionDuration(
+                                        const Duration(milliseconds: 250)),
                                     switchInCurve: AppScale.fadeCurve,
                                     switchOutCurve: AppScale.fadeCurve,
                                     child: _SeasonPosterPanel(
@@ -858,10 +859,10 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                                         Scrollable.ensureVisible(
                                                             ctx,
                                                             alignment: 0.0,
-                                                            duration:
+                                                            duration: motionDuration(
                                                                 const Duration(
                                                                     milliseconds:
-                                                                        200),
+                                                                        200)),
                                                             curve: Curves
                                                                 .easeInOut);
                                                       }
@@ -934,8 +935,8 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                     SliverToBoxAdapter(
                                       child: AnimatedOpacity(
                                         opacity: _loadingEpisodes ? 0.45 : 1.0,
-                                        duration:
-                                            const Duration(milliseconds: 200),
+                                        duration: motionDuration(
+                                            const Duration(milliseconds: 200)),
                                         child: displayEpisodes.isEmpty
                                             ? Align(
                                                 alignment: Alignment.topLeft,

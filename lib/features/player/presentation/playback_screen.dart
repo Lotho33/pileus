@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/app_lifecycle.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/clients/media_client.dart'

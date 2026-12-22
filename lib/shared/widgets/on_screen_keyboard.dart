@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/theme/app_scale.dart';
 import '../../core/theme/app_theme.dart';
 import 'tv_focusable.dart';
@@ -262,7 +263,9 @@ class OnScreenKeyboardState extends State<OnScreenKeyboard> {
   void _replaceText(String Function(String current) transform) {
     var newText = transform(widget.controller.text);
     final cap = widget.maxLength;
-    if (cap != null && newText.length > cap) newText = newText.substring(0, cap);
+    if (cap != null && newText.length > cap) {
+      newText = newText.substring(0, cap);
+    }
     widget.controller.value = widget.controller.value.copyWith(
       text: newText,
       selection: TextSelection.collapsed(offset: newText.length),
@@ -442,7 +445,8 @@ class _KeyButtonState extends State<_KeyButton> {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) {
               Scrollable.ensureVisible(context,
-                  duration: const Duration(milliseconds: 150), alignment: 0.5);
+                  duration: motionDuration(const Duration(milliseconds: 150)),
+                  alignment: 0.5);
             }
           });
         },

@@ -390,8 +390,8 @@ class _WatchButtonState extends State<_WatchButton> {
             autofocus: true,
             onActivate: onActivate,
             onRight: _focusAfterPlay,
-            builder: (context, focused) => _buildSingleButton(
-                focused, 'Guarda', Icons.play_arrow_rounded),
+            builder: (context, focused) =>
+                _buildSingleButton(focused, 'Guarda', Icons.play_arrow_rounded),
           ),
           _DownloadChip(
             pluginId: widget.pluginId,
@@ -461,8 +461,7 @@ class _WatchButtonState extends State<_WatchButton> {
               onRight: () => _moveChip(_downloadFn, 1,
                   () => _sourceFn(_sources.length - 1).requestFocus()),
             ),
-            ..._extraChips(
-                () => _sourceFn(_sources.length - 1).requestFocus()),
+            ..._extraChips(() => _sourceFn(_sources.length - 1).requestFocus()),
           ],
         ),
       ],
@@ -472,7 +471,7 @@ class _WatchButtonState extends State<_WatchButton> {
   Widget _buildSingleButton(bool focused, String label, IconData icon) {
     final sh = MediaQuery.sizeOf(context).height;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
+      duration: motionDuration(const Duration(milliseconds: 150)),
       padding: EdgeInsets.symmetric(
           horizontal: sh * (40.0 / 1080.0), vertical: sh * (18.0 / 1080.0)),
       decoration: BoxDecoration(
@@ -578,17 +577,19 @@ class _DownloadChipState extends State<_DownloadChip> {
       focusNode: widget.focusNode,
       onLeft: widget.onLeft,
       onRight: widget.onRight,
-      onActivate: done ? () {} : () => pushTvDownloadOptions(
-        context,
-        pluginId: widget.pluginId,
-        preferredSourceLabel: widget.preferredSourceLabel,
-        target: DownloadTarget(
-          mediaId: widget.mediaId,
-          streamId: '',
-          title: widget.itemTitle,
-          poster: widget.posterUrl,
-        ),
-      ),
+      onActivate: done
+          ? () {}
+          : () => pushTvDownloadOptions(
+                context,
+                pluginId: widget.pluginId,
+                preferredSourceLabel: widget.preferredSourceLabel,
+                target: DownloadTarget(
+                  mediaId: widget.mediaId,
+                  streamId: '',
+                  title: widget.itemTitle,
+                  poster: widget.posterUrl,
+                ),
+              ),
       builder: (context, focused) => detailsSecondaryChip(
           context,
           focused,

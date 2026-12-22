@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/grpc/clients/media_client.dart' show PluginInfo;
 import '../../../../core/di/injection.dart';
 import '../../../../core/grpc/host_resolver.dart' show myceliumHttpBase;
@@ -438,7 +439,7 @@ class _PluginNavItemState extends State<_PluginNavItem> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) {
             Scrollable.ensureVisible(context,
-                duration: const Duration(milliseconds: 200));
+                duration: motionDuration(const Duration(milliseconds: 200)));
           }
         });
       },
@@ -451,7 +452,7 @@ class _PluginNavItemState extends State<_PluginNavItem> {
       builder: (context, focused) {
         final active = widget.isSelected || focused;
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: motionDuration(const Duration(milliseconds: 180)),
           margin: EdgeInsets.symmetric(
               horizontal: sh * (16.0 / 1080.0), vertical: sh * (4.0 / 1080.0)),
           padding: EdgeInsets.symmetric(
@@ -634,7 +635,7 @@ class _NavActionState extends State<_NavAction> {
       onRight: widget.onNavigateRight,
       onEsc: widget.onEsc,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: motionDuration(const Duration(milliseconds: 180)),
         margin: EdgeInsets.symmetric(
             horizontal: sh * (16.0 / 1080.0), vertical: sh * (4.0 / 1080.0)),
         padding: EdgeInsets.symmetric(

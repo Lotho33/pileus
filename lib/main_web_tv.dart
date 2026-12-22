@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'core/app_lifecycle.dart';
 import 'core/di/injection.dart';
+import 'core/motion.dart';
 import 'core/perf_profile.dart';
 import 'core/utils/metrics.dart';
 import 'core/utils/perf_log.dart';
@@ -74,10 +75,10 @@ Future<void> runWebTvApp() async {
   // device_profile.dart makes for a known-weak Amlogic box; the Preferenze
   // toggle still lets a capable TV's owner turn it back off, same as any
   // other platform.
-  lowPowerUi = settings.isLowPowerModeSet()
-      ? settings.getLowPowerMode()
-      : true;
+  lowPowerUi = settings.isLowPowerModeSet() ? settings.getLowPowerMode() : true;
   tvUi = true;
+  // Read after tvUi is set: the stored default is "off" on a TV build.
+  uiAnimations = settings.getUiAnimations();
   if (lowPowerUi) {
     PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
     PaintingBinding.instance.imageCache.maximumSize = 140;

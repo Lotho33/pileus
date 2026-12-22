@@ -88,7 +88,7 @@ class _NextEpisodeBannerState extends State<_NextEpisodeBanner> {
                 onActivate: widget.onPlay,
                 onRight: () => _dismissFn.requestFocus(),
                 builder: (context, focused) => AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
+                  duration: motionDuration(const Duration(milliseconds: 120)),
                   padding: EdgeInsets.symmetric(
                       horizontal: AppScale.space(context, 20),
                       vertical: AppScale.space(context, 10)),
@@ -123,7 +123,7 @@ class _NextEpisodeBannerState extends State<_NextEpisodeBanner> {
                 onActivate: widget.onDismiss,
                 onLeft: () => _playFn.requestFocus(),
                 builder: (context, focused) => AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
+                  duration: motionDuration(const Duration(milliseconds: 120)),
                   padding: EdgeInsets.all(AppScale.space(context, 10)),
                   decoration: BoxDecoration(
                     color: focused

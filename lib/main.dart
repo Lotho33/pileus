@@ -25,6 +25,7 @@ import 'features/auth/bloc/auth_state.dart';
 import 'features/settings/data/settings_repository.dart';
 import 'core/grpc/auth_interceptor.dart';
 import 'core/device_profile.dart';
+import 'core/motion.dart';
 import 'core/perf_profile.dart';
 import 'core/utils/error_hooks.dart';
 import 'core/utils/metrics.dart';
@@ -160,6 +161,8 @@ Future<void> applyStartupConfiguration() async {
   }
   lowPowerUi = settings.getLowPowerMode();
   tvUi = true;
+  // Read after tvUi is set: the stored default is "off" on a TV build.
+  uiAnimations = settings.getUiAnimations();
   applyAndroidVideoSettings(settings, tvSwitches: true);
   // The TV UI also runs on a desktop (Linux/Windows) through mpv.
   applyDesktopVideoSettings(settings);

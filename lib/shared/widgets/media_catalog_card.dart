@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/theme/app_scale.dart';
 import '../../core/utils/image_sizing.dart';
 import 'card_badge.dart';
@@ -72,7 +73,7 @@ class MediaCatalogCard extends StatelessWidget {
             Scrollable.ensureVisible(
               context,
               alignment: 0.1,
-              duration: const Duration(milliseconds: 250),
+              duration: motionDuration(const Duration(milliseconds: 250)),
               curve: Curves.easeInOut,
             );
           }
@@ -134,7 +135,8 @@ class MediaCatalogCard extends StatelessWidget {
                                 posterUrl, cacheWidthFor(context, width)),
                             fit: BoxFit.cover,
                             memCacheWidth: cacheWidthFor(context, width),
-                            fadeInDuration: const Duration(milliseconds: 200),
+                            fadeInDuration: motionDuration(
+                                const Duration(milliseconds: 200)),
                             placeholder: (_, __) =>
                                 const ColoredBox(color: Color(0xFF1A1A2A)),
                             errorWidget: (_, __, ___) =>

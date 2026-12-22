@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../player_info.dart';
 
@@ -63,8 +64,9 @@ class _PlayerInfoPanelState extends State<PlayerInfoPanel> {
         final to = (_scroll.offset +
                 (k == LogicalKeyboardKey.arrowDown ? step : -step))
             .clamp(0.0, _scroll.position.maxScrollExtent);
-        _scroll.animateTo(to,
-            duration: const Duration(milliseconds: 160), curve: Curves.easeOut);
+        motionScrollTo(_scroll.position, to,
+            duration: motionDuration(const Duration(milliseconds: 160)),
+            curve: Curves.easeOut);
       }
       return KeyEventResult.handled;
     }

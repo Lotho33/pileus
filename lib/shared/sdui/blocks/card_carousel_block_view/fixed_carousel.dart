@@ -370,7 +370,7 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
             padding: EdgeInsets.symmetric(vertical: _scaleOvf),
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: translateX),
-              duration: const Duration(milliseconds: 260),
+              duration: motionDuration(const Duration(milliseconds: 260)),
               curve: Curves.easeOutCubic,
               builder: (_, tx, __) => Transform.translate(
                 offset: Offset(-tx, 0),

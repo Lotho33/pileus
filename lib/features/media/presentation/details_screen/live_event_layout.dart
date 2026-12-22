@@ -149,7 +149,8 @@ class _LiveEventLayoutState extends State<_LiveEventLayout> {
                 imageUrl: backdropSrc(bgUrl, backdropCacheWidth(context)),
                 fit: BoxFit.cover,
                 memCacheWidth: backdropCacheWidth(context),
-                fadeInDuration: const Duration(milliseconds: 400),
+                fadeInDuration:
+                    motionDuration(const Duration(milliseconds: 400)),
                 errorWidget: (_, __, ___) => const SizedBox.shrink(),
               ),
             ),
@@ -241,7 +242,8 @@ class _LiveEventLayoutState extends State<_LiveEventLayout> {
                           Row(children: [
                             Icon(Icons.schedule_rounded,
                                 size: sh * (15.0 / 1080.0),
-                                color: AppTheme.textHigh.withValues(alpha: 0.6)),
+                                color:
+                                    AppTheme.textHigh.withValues(alpha: 0.6)),
                             SizedBox(width: sh * (6.0 / 1080.0)),
                             Text(startTime,
                                 style: TextStyle(
@@ -359,7 +361,7 @@ class _SourceListState extends State<_SourceList> {
                   ? () => _rowFn(i + 1).requestFocus()
                   : null,
               builder: (context, _) => AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
+                duration: motionDuration(const Duration(milliseconds: 120)),
                 padding: EdgeInsets.symmetric(
                     horizontal: sh * (16.0 / 1080.0),
                     vertical: sh * (12.0 / 1080.0)),
@@ -440,7 +442,7 @@ class _ErrorWithRetry extends StatelessWidget {
           autofocus: true,
           onActivate: onRetry,
           builder: (context, focused) => AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
+            duration: motionDuration(const Duration(milliseconds: 120)),
             padding: EdgeInsets.symmetric(
                 horizontal: sh * (20.0 / 1080.0),
                 vertical: sh * (10.0 / 1080.0)),

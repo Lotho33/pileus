@@ -24,7 +24,7 @@ class _PageButtonState extends State<_PageButton> {
     return TvFocusable(
       onActivate: widget.onTap,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
+        duration: motionDuration(const Duration(milliseconds: 140)),
         padding: EdgeInsets.symmetric(
             horizontal: sh * (28.0 / 1080.0), vertical: sh * (14.0 / 1080.0)),
         decoration: BoxDecoration(
@@ -73,7 +73,8 @@ class _SeasonPosterPanel extends StatelessWidget {
                 imageUrl: posterSrc(posterUrl, cacheWidthFor(context, 360)),
                 fit: BoxFit.cover,
                 memCacheWidth: cacheWidthFor(context, 360),
-                fadeInDuration: const Duration(milliseconds: 200),
+                fadeInDuration:
+                    motionDuration(const Duration(milliseconds: 200)),
                 placeholder: (_, __) =>
                     const ColoredBox(color: Color(0xFF1A1A2A)),
                 errorWidget: (_, __, ___) => PlaceholderPoster(title: title),

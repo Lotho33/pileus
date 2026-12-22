@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/motion.dart';
 import '../features/remote/remote_cast.dart';
 import '../core/di/injection.dart';
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
@@ -848,7 +849,8 @@ class _CwCard extends StatelessWidget {
                             imageUrl: posterSrc(item.poster, imgW, proxy: true),
                             memCacheWidth: imgW,
                             fit: BoxFit.cover,
-                            fadeInDuration: const Duration(milliseconds: 180),
+                            fadeInDuration: motionDuration(
+                                const Duration(milliseconds: 180)),
                             placeholder: (_, __) =>
                                 const ColoredBox(color: AppTheme.surface2),
                             errorWidget: (_, __, ___) =>

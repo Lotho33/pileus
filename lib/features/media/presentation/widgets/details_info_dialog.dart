@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
 import 'details_actions.dart' show detailsSecondaryChip;
@@ -136,8 +137,10 @@ class _DetailsInfoDialogState extends State<DetailsInfoDialog> {
   void _step(double by) {
     if (!_scroll.hasClients) return;
     final p = _scroll.position;
-    _scroll.animateTo((p.pixels + by).clamp(0.0, p.maxScrollExtent),
-        duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
+    motionScrollTo(
+        _scroll.position, (p.pixels + by).clamp(0.0, p.maxScrollExtent),
+        duration: motionDuration(const Duration(milliseconds: 180)),
+        curve: Curves.easeOut);
   }
 
   @override
@@ -208,8 +211,7 @@ class _DetailsInfoDialogState extends State<DetailsInfoDialog> {
                                   fontSize: fs,
                                   height: 1.55)),
                         for (var i = 0; i < widget.facts.length; i++) ...[
-                          SizedBox(
-                              height: i == 0 && plot.isEmpty ? 0 : 22 * u),
+                          SizedBox(height: i == 0 && plot.isEmpty ? 0 : 22 * u),
                           Text(widget.facts[i].label.toUpperCase(),
                               style: label),
                           SizedBox(height: 6 * u),
@@ -231,7 +233,8 @@ class _DetailsInfoDialogState extends State<DetailsInfoDialog> {
                       autofocus: true,
                       onActivate: () => Navigator.of(context).pop(),
                       builder: (context, focused) => AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
+                        duration:
+                            motionDuration(const Duration(milliseconds: 150)),
                         padding: EdgeInsets.symmetric(
                             horizontal: 26 * u, vertical: 14 * u),
                         decoration: BoxDecoration(

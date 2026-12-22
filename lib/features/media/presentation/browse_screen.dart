@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/clients/media_client.dart';
 import '../../../core/theme/app_scale.dart';
@@ -195,7 +196,7 @@ class _BackButton extends StatelessWidget {
       onActivate: onTap,
       onEsc: onTap,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: motionDuration(const Duration(milliseconds: 120)),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: focused
@@ -315,7 +316,7 @@ class _EpisodeTile extends StatelessWidget {
       autofocus: autofocus,
       onActivate: navigate,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
+        duration: motionDuration(const Duration(milliseconds: 140)),
         margin: EdgeInsets.only(bottom: tileH * 0.07),
         padding: EdgeInsets.symmetric(
             horizontal: tileH * 0.26, vertical: tileH * 0.22),

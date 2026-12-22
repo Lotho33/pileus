@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/motion.dart';
 import '../../core/di/injection.dart';
 import '../../core/theme/app_scale.dart';
 import '../../core/theme/app_theme.dart';
@@ -21,7 +22,10 @@ import '../widgets/pileus_spinner.dart';
 const double _kIconAspect = 1516.099470 / 1229.844208;
 const double _kWordmarkAspect = 1578.305115 / 708.277230;
 
-const _kCloseDuration = Duration(milliseconds: 380);
+/// The logo wipe-out. Zero while the "Animazioni (BETA)" switch is off —
+/// an `AnimationController` snaps straight to the end value.
+Duration get _kCloseDuration =>
+    motionDuration(const Duration(milliseconds: 380));
 
 // Reveals [fraction] (0..1) of [child]'s left edge, clipping the rest to
 // nothing — used to wipe the wordmark in from behind the icon's right edge.
@@ -78,8 +82,12 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
-    _ctrl =
-        AnimationController(vsync: this, duration: _authBloc.splashDuration);
+    // The reveal timeline is gated by the "Animazioni (BETA)" switch: with it
+    // off the lockup is already fully revealed on the first frame. Only the
+    // controller's clock is zeroed — AuthBloc's own splash timing (which also
+    // drives its timer) is untouched, so navigation is unchanged.
+    _ctrl = AnimationController(
+        vsync: this, duration: motionDuration(_authBloc.splashDuration));
     _ctrl.forward();
     _closeCtrl = AnimationController(vsync: this, duration: _kCloseDuration);
     // Dispatched exactly once here, not from build() — build() re-running

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../models/duration_format.dart';
@@ -375,7 +376,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
 
           return AnimatedOpacity(
             opacity: widget.disabled ? 0.45 : 1.0,
-            duration: const Duration(milliseconds: 150),
+            duration: motionDuration(const Duration(milliseconds: 150)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

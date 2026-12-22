@@ -218,7 +218,7 @@ class _SeriesRelatedCarouselState extends State<_SeriesRelatedCarousel> {
                 final cardW = posterH / 1.5; // poster is exactly _w * 1.5
                 final cardGap = (cardW * 0.10).clamp(8.0, 20.0);
                 return AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
+                  duration: motionDuration(const Duration(milliseconds: 200)),
                   switchInCurve: AppScale.fadeCurve,
                   switchOutCurve: AppScale.fadeCurve,
                   // ListView (non-builder) → all items eagerly built → all
@@ -477,7 +477,7 @@ class _RelatedCard extends StatelessWidget {
           Scrollable.ensureVisible(
             context,
             alignment: 0.1,
-            duration: const Duration(milliseconds: 200),
+            duration: motionDuration(const Duration(milliseconds: 200)),
             curve: Curves.easeOut,
           );
         });
@@ -495,7 +495,7 @@ class _RelatedCard extends StatelessWidget {
             Stack(
               children: [
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 140),
+                  duration: motionDuration(const Duration(milliseconds: 140)),
                   width: _w,
                   height: _w * 1.5,
                   decoration: BoxDecoration(
@@ -526,7 +526,8 @@ class _RelatedCard extends StatelessWidget {
                                 posterSrc(poster, cacheWidthFor(context, _w)),
                             fit: BoxFit.cover,
                             memCacheWidth: cacheWidthFor(context, _w),
-                            fadeInDuration: const Duration(milliseconds: 200),
+                            fadeInDuration: motionDuration(
+                                const Duration(milliseconds: 200)),
                             placeholder: (_, __) => const PosterSkeleton(),
                             errorWidget: (_, __, ___) =>
                                 PlaceholderPoster(title: title),

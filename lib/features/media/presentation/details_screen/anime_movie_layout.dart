@@ -46,7 +46,7 @@ class _AnimeMovieLayout extends StatelessWidget {
               imageUrl: backdropSrc(bgUrl, backdropCacheWidth(context)),
               fit: BoxFit.cover,
               memCacheWidth: backdropCacheWidth(context),
-              fadeInDuration: const Duration(milliseconds: 300),
+              fadeInDuration: motionDuration(const Duration(milliseconds: 300)),
               errorWidget: (_, __, ___) => const SizedBox.shrink(),
             ),
           ),
@@ -271,8 +271,9 @@ class _AnimeMovieLayout extends StatelessWidget {
                                             fit: BoxFit.cover,
                                             memCacheWidth:
                                                 cacheWidthFor(context, posterW),
-                                            fadeInDuration: const Duration(
-                                                milliseconds: 200),
+                                            fadeInDuration: motionDuration(
+                                                const Duration(
+                                                    milliseconds: 200)),
                                             placeholder: (_, __) =>
                                                 const PosterSkeleton(),
                                             errorWidget: (_, __, ___) =>

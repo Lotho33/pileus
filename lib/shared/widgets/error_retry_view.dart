@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/theme/app_scale.dart';
 import '../../core/theme/app_theme.dart';
 import 'tv_focusable.dart';
@@ -225,7 +226,7 @@ class _ErrorActionButton extends StatelessWidget {
       onLeft: onLeft,
       onRight: onRight,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
+        duration: motionDuration(const Duration(milliseconds: 140)),
         padding: EdgeInsets.symmetric(
           horizontal: AppScale.space(context, 24),
           vertical: AppScale.space(context, 12),

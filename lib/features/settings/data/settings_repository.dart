@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/db/models/device_session.dart';
 import '../../../core/grpc/auth_interceptor.dart';
+import '../../../core/perf_profile.dart';
 import '../../media/data/plugin_prefs.dart';
 import 'profile_prefs.dart';
 
@@ -46,6 +47,7 @@ class SettingsRepository {
   static const _kVodBufferSec = 'settings.vodBufferSec';
   static const _kLiveBufferSec = 'settings.liveBufferSec';
   static const _kLowPowerMode = 'settings.lowPowerMode';
+  static const _kUiAnimations = 'settings.uiAnimations';
   static const _kDiagnostics = 'settings.diagnostics';
   static const _kSoftwareVideoDecoder = 'settings.softwareVideoDecoder';
   static const _kLinuxHardwareVideo = 'settings.linuxHardwareVideo';
@@ -133,6 +135,14 @@ class SettingsRepository {
   // auto-detect). When false, main.dart is free to set it from hardware
   // detection; when true, that stored choice is authoritative.
   bool isLowPowerModeSet() => _prefs.containsKey(_kLowPowerMode);
+
+  // "Animazioni (BETA)" — with it off every interface transition, fade,
+  // scale and scroll runs in zero time (see core/motion.dart). Device-level,
+  // not per-profile: it's about what this box can draw smoothly. Off by
+  // default on a TV build — the TV animations aren't finished yet — and on
+  // everywhere else, where `tvUi` is false.
+  bool getUiAnimations() => _prefs.getBool(_kUiAnimations) ?? !tvUi;
+  Future<void> setUiAnimations(bool v) => _prefs.setBool(_kUiAnimations, v);
 
   // Android player escape hatches for boxes whose video hardware misbehaves
   // (Tanix W2: picture freezes while audio goes on). Device-level, off by

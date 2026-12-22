@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../core/motion.dart';
 import '../core/app_lifecycle.dart';
 import '../core/di/injection.dart';
 import '../core/grpc/clients/media_client.dart'
@@ -1463,7 +1464,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                         // and _onEngine's _started gate for what "ready" waits on.
                         return Positioned.fill(
                           child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 400),
+                            duration: motionDuration(
+                                const Duration(milliseconds: 400)),
                             child: child,
                           ),
                         );

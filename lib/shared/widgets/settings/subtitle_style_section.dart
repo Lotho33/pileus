@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/theme/app_scale.dart';
 import '../tv_focusable.dart';
 
@@ -222,7 +223,7 @@ class _ColorSwatch extends StatelessWidget {
       builder: (context, focused) => Tooltip(
         message: label,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
+          duration: motionDuration(const Duration(milliseconds: 120)),
           width: size,
           height: size,
           decoration: BoxDecoration(
@@ -314,7 +315,7 @@ class _SliderRow extends StatelessWidget {
                   ),
                 ),
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 100),
+                  duration: motionDuration(const Duration(milliseconds: 100)),
                   height: 4,
                   width: cc.maxWidth * frac,
                   decoration: BoxDecoration(

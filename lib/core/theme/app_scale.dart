@@ -1,6 +1,8 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../motion.dart';
+
 /// The app's actual responsive scale — every ratio here already existed,
 /// duplicated, across home_screen.dart (_PluginNavItem/_NavAction),
 /// browse_screen.dart (_BackButton/title) and the Settings module before
@@ -85,7 +87,11 @@ abstract final class AppScale {
   // visibly stepping out of sync (2026-09 audit). 150ms/easeOutCubic was
   // already the most common value across call sites; this is just the one
   // place that value now lives, instead of each site re-guessing it.
-  static const Duration focusDuration = Duration(milliseconds: 150);
+  // Gated by the "Animazioni (BETA)" switch (core/motion.dart): with it off
+  // every focus scale/border change snaps instead of easing, which is why
+  // this can no longer be a `const`.
+  static Duration get focusDuration =>
+      motionDuration(const Duration(milliseconds: 150));
   static const Curve focusCurve = Curves.easeOutCubic;
 
   // `AnimatedSwitcher.switchInCurve`/`switchOutCurve` both default to

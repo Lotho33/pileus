@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:web/web.dart' as web;
 
+import '../core/motion.dart';
 import '../core/app_lifecycle.dart';
 import '../core/di/injection.dart';
 import '../core/utils/metrics.dart';
@@ -1793,7 +1794,7 @@ class _ViewState extends State<_View> {
             IgnorePointer(
               child: AnimatedOpacity(
                 opacity: _videoStarted ? 0.0 : 1.0,
-                duration: const Duration(milliseconds: 400),
+                duration: motionDuration(const Duration(milliseconds: 400)),
                 child: _loadingBackdrop(),
               ),
             ),

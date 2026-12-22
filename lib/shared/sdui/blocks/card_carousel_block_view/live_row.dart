@@ -223,7 +223,7 @@ class _LiveRowViewState extends State<_LiveRowView> {
             padding: EdgeInsets.symmetric(vertical: _scaleOvf),
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: translateX),
-              duration: const Duration(milliseconds: 220),
+              duration: motionDuration(const Duration(milliseconds: 220)),
               curve: Curves.easeOutCubic,
               builder: (_, tx, __) => Transform.translate(
                 offset: Offset(-tx, 0),

@@ -566,7 +566,8 @@ class _SearchViewState extends State<_SearchView> {
                       // vertical space the carousel and the focused-item info
                       // panel below it need to stay readable.
                       AnimatedSize(
-                        duration: const Duration(milliseconds: 220),
+                        duration:
+                            motionDuration(const Duration(milliseconds: 220)),
                         curve: Curves.easeOutCubic,
                         child: !_keyboardVisible
                             ? const SizedBox(

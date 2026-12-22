@@ -1043,7 +1043,7 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
             child: AnimatedSwitcher(
               duration: lowPowerUi
                   ? Duration.zero
-                  : const Duration(milliseconds: 140),
+                  : motionDuration(const Duration(milliseconds: 140)),
               switchInCurve: AppScale.fadeCurve,
               switchOutCurve: AppScale.fadeCurve,
               // AnimatedSwitcher.defaultLayoutBuilder stacks old/new children
@@ -1437,7 +1437,7 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
                   switchOutCurve: AppScale.fadeCurve,
                   duration: lowPowerUi
                       ? Duration.zero
-                      : const Duration(milliseconds: 120),
+                      : motionDuration(const Duration(milliseconds: 120)),
                   // Anchored bottomCenter, not AnimatedSwitcher.defaultLayoutBuilder's
                   // Alignment.center — this strip is Positioned(bottom: 0), so a
                   // shorter incoming row (e.g. switching from a live/poster

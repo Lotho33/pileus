@@ -556,7 +556,8 @@ class _HomeViewState extends State<_HomeView> {
                         child: AnimatedSlide(
                           offset:
                               navVisible ? Offset.zero : const Offset(-1, 0),
-                          duration: const Duration(milliseconds: 200),
+                          duration:
+                              motionDuration(const Duration(milliseconds: 200)),
                           curve: Curves.easeInOut,
                           child: child!,
                         ),

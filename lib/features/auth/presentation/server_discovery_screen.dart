@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/config/server_config.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/host_resolver.dart' show discoverServerOnLan;
@@ -620,12 +621,13 @@ class _GradientButton extends StatelessWidget {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) {
             Scrollable.ensureVisible(context,
-                duration: const Duration(milliseconds: 150), alignment: 0.5);
+                duration: motionDuration(const Duration(milliseconds: 150)),
+                alignment: 0.5);
           }
         });
       },
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: motionDuration(const Duration(milliseconds: 150)),
         height: AppScale.space(context, 56),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
@@ -682,7 +684,8 @@ class _TextActionButton extends StatelessWidget {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) {
             Scrollable.ensureVisible(context,
-                duration: const Duration(milliseconds: 150), alignment: 0.5);
+                duration: motionDuration(const Duration(milliseconds: 150)),
+                alignment: 0.5);
           }
         });
       },

@@ -86,7 +86,7 @@ class _RecentSearchesRowState extends State<_RecentSearchesRow> {
           i < _nodes.length - 1 ? () => _nodes[i + 1].requestFocus() : null,
       semanticLabel: label,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: motionDuration(const Duration(milliseconds: 120)),
         padding: EdgeInsets.symmetric(
             horizontal: AppScale.space(context, 12),
             vertical: AppScale.space(context, 6)),

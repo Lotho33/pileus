@@ -4,6 +4,7 @@ import 'dart:math' as math;
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/perf_profile.dart';
 import '../../core/theme/app_scale.dart';
 import '../../core/theme/app_theme.dart';
@@ -41,7 +42,7 @@ class PileusSpinner extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
-      duration: const Duration(milliseconds: 220),
+      duration: motionDuration(const Duration(milliseconds: 220)),
       curve: Curves.easeOut,
       builder: (context, opacity, child) =>
           Opacity(opacity: opacity, child: child),
@@ -217,7 +218,7 @@ class _PileusLoadingSwitcherState extends State<PileusLoadingSwitcher> {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
+      duration: motionDuration(const Duration(milliseconds: 220)),
       switchInCurve: AppScale.fadeCurve,
       switchOutCurve: AppScale.fadeCurve,
       child: _effectiveLoading

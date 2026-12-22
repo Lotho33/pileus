@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../core/motion.dart';
 import '../core/app_lifecycle.dart';
 import '../core/di/injection.dart';
 import '../core/grpc/clients/media_client.dart'
@@ -1192,7 +1193,8 @@ class _ViewState extends State<_View> with WindowListener {
                   builder: (context, s) {
                     if (_takeoverPrompt != null) {
                       return AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 400),
+                        duration:
+                            motionDuration(const Duration(milliseconds: 400)),
                         child: KeyedSubtree(
                           key: const ValueKey('takeover'),
                           child: _TakeoverOverlay(
@@ -1202,7 +1204,8 @@ class _ViewState extends State<_View> with WindowListener {
                     }
                     if (_error != null) {
                       return AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 400),
+                        duration:
+                            motionDuration(const Duration(milliseconds: 400)),
                         child: KeyedSubtree(
                           key: const ValueKey('error'),
                           child: _ErrorOverlay(
@@ -1212,7 +1215,8 @@ class _ViewState extends State<_View> with WindowListener {
                     }
                     if (s is PlaybackFailed) {
                       return AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 400),
+                        duration:
+                            motionDuration(const Duration(milliseconds: 400)),
                         child: KeyedSubtree(
                           key: const ValueKey('error'),
                           child: _ErrorOverlay(
@@ -1230,7 +1234,8 @@ class _ViewState extends State<_View> with WindowListener {
                     // once it's finally lifted.
                     if (s is! PlaybackReady || !_started) {
                       return AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 400),
+                        duration:
+                            motionDuration(const Duration(milliseconds: 400)),
                         child: KeyedSubtree(
                           key: const ValueKey('loading'),
                           child: _LoadingOverlay(
@@ -1259,7 +1264,8 @@ class _ViewState extends State<_View> with WindowListener {
                       );
                     }
                     return AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 400),
+                      duration:
+                          motionDuration(const Duration(milliseconds: 400)),
                       child: KeyedSubtree(
                         key: const ValueKey('ready'),
                         child: Stack(

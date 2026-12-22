@@ -312,7 +312,7 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
                 padding: EdgeInsets.symmetric(vertical: _scaleOvf),
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(end: translateX),
-                  duration: const Duration(milliseconds: 260),
+                  duration: motionDuration(const Duration(milliseconds: 260)),
                   curve: Curves.easeOutCubic,
                   builder: (_, tx, __) => Transform.translate(
                     offset: Offset(-tx, 0),
@@ -608,7 +608,8 @@ class _ContinueWatchingCardState extends State<_ContinueWatchingCard> {
                               proxy: true),
                           fit: BoxFit.cover,
                           memCacheWidth: cacheWidthFor(context, widget.width),
-                          fadeInDuration: const Duration(milliseconds: 200),
+                          fadeInDuration:
+                              motionDuration(const Duration(milliseconds: 200)),
                           errorWidget: (_, __, ___) =>
                               const ColoredBox(color: Color(0xFF1A1A2A)),
                         )

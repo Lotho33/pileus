@@ -5,6 +5,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'core/app_lifecycle.dart';
 import 'core/di/injection.dart';
+import 'core/motion.dart';
 import 'core/perf_profile.dart';
 import 'core/utils/error_hooks.dart';
 import 'core/utils/metrics.dart';
@@ -65,6 +66,7 @@ Future<void> runDesktopApp() async {
 
   isAndroidTv = false;
   lowPowerUi = false;
+  uiAnimations = settings.getUiAnimations();
 
   runApp(const PileusDesktopApp());
 }

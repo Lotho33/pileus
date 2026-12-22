@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/grpc/clients/media_client.dart';
 import '../../../../core/perf_profile.dart';
 import '../../../../core/utils/image_sizing.dart';
@@ -143,7 +144,7 @@ class _HomeHeroBackgroundState extends State<HomeHeroBackground> {
             fit: BoxFit.cover,
             alignment: const Alignment(0, -0.25),
             memCacheWidth: srcW,
-            fadeInDuration: const Duration(milliseconds: 200),
+            fadeInDuration: motionDuration(const Duration(milliseconds: 200)),
             errorWidget: (_, __, ___) => const SizedBox.shrink(),
           ),
         ),
@@ -208,8 +209,8 @@ class _HomeHeroBackgroundState extends State<HomeHeroBackground> {
             // short — two full-screen layers blending for 400ms per
             // navigation step was continuous GPU fill during a scroll.
             // Instant under "hardware modesto".
-            duration:
-                lowPowerUi ? Duration.zero : const Duration(milliseconds: 180),
+            duration: motionDuration(
+                lowPowerUi ? Duration.zero : const Duration(milliseconds: 180)),
             curve: Curves.easeOut,
             child: _layer(_urlB),
           ),

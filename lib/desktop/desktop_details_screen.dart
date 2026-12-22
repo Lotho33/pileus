@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/motion.dart';
 import '../core/di/injection.dart';
 import '../features/media/season_label.dart';
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
@@ -1303,7 +1304,7 @@ class _RelatedCardState extends State<_RelatedCard> {
             children: [
               AnimatedScale(
                 scale: _hover ? 1.05 : 1,
-                duration: const Duration(milliseconds: 130),
+                duration: motionDuration(const Duration(milliseconds: 130)),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: AspectRatio(

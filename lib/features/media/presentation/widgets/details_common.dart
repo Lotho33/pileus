@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/perf_profile.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
@@ -39,7 +40,7 @@ class _DetailsBackButtonState extends State<DetailsBackButton> {
     return TvFocusable(
       onActivate: widget.onTap,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: motionDuration(const Duration(milliseconds: 120)),
         padding: EdgeInsets.symmetric(
             horizontal: sh * (18.0 / 1080.0), vertical: sh * (12.0 / 1080.0)),
         decoration: BoxDecoration(
@@ -140,7 +141,7 @@ class _PopupPlayButtonState extends State<PopupPlayButton> {
       onLeft: widget.onLeft,
       onRight: widget.onRight,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: motionDuration(const Duration(milliseconds: 150)),
         // The focus edge is 0.5 thicker: taken off the padding, so the
         // button keeps its size and the ones beside it don't move.
         padding: EdgeInsets.symmetric(
@@ -227,7 +228,7 @@ class PopupCloseButton extends StatelessWidget {
       onEsc: onClose,
       onDown: onDown,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: motionDuration(const Duration(milliseconds: 120)),
         width: d,
         height: d,
         alignment: Alignment.center,
@@ -416,8 +417,9 @@ class _FocusableScrollTargetState extends State<FocusableScrollTarget> {
   void _scrollBy(double delta) {
     final max = _scrollCtrl.position.maxScrollExtent;
     final target = (_scrollCtrl.offset + delta).clamp(0.0, max);
-    _scrollCtrl.animateTo(target,
-        duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
+    motionScrollTo(_scrollCtrl.position, target,
+        duration: motionDuration(const Duration(milliseconds: 180)),
+        curve: Curves.easeOut);
   }
 
   @override
@@ -446,7 +448,7 @@ class _FocusableScrollTargetState extends State<FocusableScrollTarget> {
         if (focused && Scrollable.maybeOf(context) != null) {
           Scrollable.ensureVisible(
             context,
-            duration: const Duration(milliseconds: 200),
+            duration: motionDuration(const Duration(milliseconds: 200)),
             alignment: 0.5,
           );
         }
@@ -473,7 +475,7 @@ class _FocusableScrollTargetState extends State<FocusableScrollTarget> {
         return KeyEventResult.ignored;
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: motionDuration(const Duration(milliseconds: 120)),
         // AnimatedContainer asserts margin.isNonNegative — a negative
         // margin here (to keep the box's outer edge flush with the
         // surrounding text column while the padding below made room for

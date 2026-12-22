@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/grpc/auth_interceptor.dart';
 import '../../../../core/grpc/clients/auth_client.dart'
@@ -291,7 +292,7 @@ class _RememberDeviceToggle extends StatelessWidget {
           child: Row(
             children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
+                duration: motionDuration(const Duration(milliseconds: 150)),
                 width: 22,
                 height: 22,
                 decoration: BoxDecoration(
