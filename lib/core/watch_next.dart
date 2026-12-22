@@ -23,16 +23,17 @@ class WatchNext {
   // The row is the recent part of Continue Watching, not all of it.
   static const _maxItems = 10;
 
+  /// Set by the tests to exercise the row off a real Android TV
+  /// (`Platform.isAndroid` can't be faked on the host). Null in production.
+  @visibleForTesting
+  static bool? enabledOverride;
+
   static bool get _enabled =>
-      enabledOverride ||
+      enabledOverride ??
       (!kIsWeb && Platform.isAndroid && isAndroidTv && appFlavor != 'mobile');
 
   static List<String>? _lastKeys;
 
-  /// Test seam: the platform gate below is false on every non-Android host,
-  /// so a test can't reach the channel paths without flipping this.
-  @visibleForTesting
-  static bool enabledOverride = false;
 
   /// The deep link a Watch Next card opens.
   static String uriFor(ContinueWatchingItem i) => Uri(
@@ -148,6 +149,12 @@ class WatchNext {
             i.playableID == launch.playableId)
         .firstOrNull;
     if (item == null) return;
+    // Over whatever is on screen — a player included, which closes first (same
+    // as RemoteReceiver.instance.play in main.dart). Pushing straight on top
+    // would leave the previous PlaybackScreen mounted underneath: a second
+    // engine and a second heartbeat fighting over the profile's single
+    // playback lease, and Back landing on the old title instead of the home.
+    router.go('/home');
     PlayerLaunchGuard.push(
       router,
       '/player/${item.providerID}/${Uri.encodeComponent(item.playableID)}',
