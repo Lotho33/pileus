@@ -954,14 +954,29 @@ class MediaRepository {
   Future<List<String>> loadPluginOrder() async {
     _refreshProfilePrefsIfStale();
     final synced = _settings.getPluginOrder();
-    if (synced.isNotEmpty) return synced;
-    // Self-limiting: once seeded, getPluginOrder() stops being empty, so
-    // this legacy read never fires again for this profile.
+    final marker = _legacyMigratedKey(_pluginOrderKeyPrefix);
+    final migrated = _prefs.getBool(marker) ?? false;
+    if (synced.isNotEmpty || migrated) {
+      if (!migrated) unawaited(_prefs.setBool(marker, true));
+      return synced;
+    }
+    // Once per profile: the legacy row is never deleted, so "synced is
+    // empty" alone can't mean "not migrated yet" — see loadPluginPrefs.
     final legacy = await _legacyLoadPluginOrder();
+    await _prefs.setBool(marker, true);
     if (legacy.isNotEmpty) {
       await _settings.setPluginOrder(legacy);
     }
     return legacy;
+  }
+
+  /// Device-local flag: the old local-only row of [prefix] (plugin order or
+  /// home customisation) was already copied into the synced ProfilePrefs
+  /// for the active profile. Outside the 'layoutcache:' keyspace, so a
+  /// catalog-cache wipe leaves it alone.
+  String _legacyMigratedKey(String prefix) {
+    final pid = _interceptor.profileId ?? '';
+    return '__legacy_migrated__$prefix:$pid';
   }
 
   Future<List<String>> _legacyLoadPluginOrder() async {
@@ -993,11 +1008,24 @@ class MediaRepository {
   }
 
   /// Server-synced, same story as [loadPluginOrder] above.
+  ///
+  /// The old local-only row is copied into the synced prefs once per
+  /// profile. It used to be copied whenever the synced prefs were empty —
+  /// but they become empty again when the user un-hides the last hidden
+  /// plugin, and the old row (never deleted) then brought the plugin back
+  /// as hidden at the next load (a plugin update or a crash re-lists the
+  /// plugins).
   Future<PluginPrefs> loadPluginPrefs() async {
     _refreshProfilePrefsIfStale();
     final synced = _settings.getPluginPrefs();
-    if (!synced.isEmpty) return synced;
+    final marker = _legacyMigratedKey(_pluginPrefsKeyPrefix);
+    final migrated = _prefs.getBool(marker) ?? false;
+    if (!synced.isEmpty || migrated) {
+      if (!migrated) unawaited(_prefs.setBool(marker, true));
+      return synced;
+    }
     final legacy = await _legacyLoadPluginPrefs();
+    await _prefs.setBool(marker, true);
     if (!legacy.isEmpty) {
       await _settings.setPluginPrefs(legacy);
     }
