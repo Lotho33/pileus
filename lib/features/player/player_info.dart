@@ -171,6 +171,8 @@ PlayerInfo mergePlayerInfo(PlayerInfo base,
 
   bool hasYear() => facts.any((f) => RegExp(r'^\d{4}$').hasMatch(f));
 
+  bool isRuntime(String f) => f.contains('min') || f.endsWith(' h');
+
   if (item != null && item.hasMovie()) {
     final m = item.movie;
     if (!hasYear() && m.year > 0) facts.insert(0, '${m.year}');
@@ -189,8 +191,18 @@ PlayerInfo mergePlayerInfo(PlayerInfo base,
     final e = item.episode;
     // The episode's own plot beats the series' one the player carries.
     if (e.plot.trim().isNotEmpty) plot = e.plot.trim();
-    if (!facts.any((f) => f.contains('min') || f.endsWith(' h'))) {
-      fact(formatRuntime(e.duration));
+    // Same for the runtime, and here it has to *replace* it rather than be
+    // skipped: TV and web never refresh the length across an in-place episode
+    // switch, so what the player carries is the launch episode's ("1 h" for a
+    // 60-minute pilot while a 42-minute one plays).
+    final runtime = formatRuntime(e.duration);
+    if (runtime.isNotEmpty) {
+      final at = facts.indexWhere(isRuntime);
+      if (at >= 0) {
+        facts[at] = runtime;
+      } else {
+        fact(runtime);
+      }
     }
     if (e.vote > 0 && !facts.any((f) => f.startsWith('★'))) {
       fact(formatRating(e.vote));

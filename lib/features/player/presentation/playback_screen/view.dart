@@ -245,6 +245,19 @@ class _PlaybackViewState extends State<_PlaybackView> {
   double _rating = 0;
   List<String> _genres = const [];
   int _year = 0;
+  // This episode's real length, refreshed on every in-place switch — the twin
+  // of mobile/desktop's _curDurationSeconds. widget.args.durationSeconds is
+  // the *launch* episode's and both the seek bar's known-length floor and the
+  // Info panel read it, so leaving it alone would keep the first episode's
+  // length on screen for the whole session. null = unknown, falls back to the
+  // launch value (same fallback chain PlaybackArgs.copyWith gives the other
+  // three players).
+  int? _currentDurationSeconds;
+
+  /// This episode's known length: its own once switched, the launch
+  /// episode's until then.
+  int get _knownDurationSeconds =>
+      _currentDurationSeconds ?? widget.args.durationSeconds;
   bool _resolvingEpisode = false;
   // True from the moment _resolveEpisodeAt commits to switching episode
   // until the new stream is confirmed open (_onPosition/_saveProgress can
@@ -1693,6 +1706,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
         _year = (prefetched.year != null && prefetched.year! > 0)
             ? prefetched.year!
             : widget.args.year;
+        _currentDurationSeconds = prefetched.durationSeconds;
         _playbackReady = false;
         _resolvingEpisode = false;
         _autoAdvanced = false;
@@ -1764,6 +1778,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
         _year = (details != null && details.item.year > 0)
             ? details.item.year
             : widget.args.year;
+        _currentDurationSeconds =
+            (ep != null && ep.duration > 0) ? ep.duration * 60 : null;
         _playbackReady = false;
         _resolvingEpisode = false;
         _autoAdvanced = false;
@@ -1878,8 +1894,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
       episodeNumber: s.episodeNumber,
       year: _year,
       rating: _rating,
-      durationSeconds: widget.args.durationSeconds > 0
-          ? widget.args.durationSeconds
+      durationSeconds: _knownDurationSeconds > 0
+          ? _knownDurationSeconds
           : _engine.duration.inSeconds,
       genres: _genres,
       plot: _plot,
@@ -2442,8 +2458,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                             _currentEpisodeIndex + 1)
                                         : null,
                                     skipIntervals: _skipIntervals,
-                                    knownDurationSeconds:
-                                        widget.args.durationSeconds,
+                                    knownDurationSeconds: _knownDurationSeconds,
                                     loading: loading,
                                     active: visible,
                                     statusMessage:
