@@ -11,6 +11,7 @@ import '../core/app_lifecycle.dart';
 import '../core/di/injection.dart';
 import '../core/grpc/clients/media_client.dart'
     show DetailsResponse, StreamSource;
+import '../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../core/perf_profile.dart';
 import '../core/theme/app_theme.dart';
 import '../features/media/bloc/plugin_bloc.dart';
@@ -1002,7 +1003,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       if (mounted) {
         setState(() {
           _resolvingEpisode = false;
-          _playbackError = 'Impossibile cambiare episodio: $e';
+          _playbackError = 'Impossibile cambiare episodio: ${grpcMessage(e)}';
         });
       }
     }
@@ -1022,7 +1023,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       if (mounted) {
         setState(() {
           _resolvingEpisode = false;
-          _playbackError = 'Impossibile cambiare episodio: $e';
+          _playbackError = 'Impossibile cambiare episodio: ${grpcMessage(e)}';
         });
       }
     }

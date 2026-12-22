@@ -20,6 +20,7 @@ import '../../../core/grpc/clients/media_client.dart'
         RemotePlayerState_Phase,
         RemoteTrack,
         StreamSource;
+import '../../../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../../../core/perf_profile.dart';
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';

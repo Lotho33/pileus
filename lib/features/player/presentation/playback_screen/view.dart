@@ -1608,7 +1608,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
       if (mounted) {
         setState(() {
           _resolvingEpisode = false;
-          _playbackError = 'Impossibile cambiare episodio: $e';
+          _playbackError = 'Impossibile cambiare episodio: ${grpcMessage(e)}';
         });
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _errorOverlayKey.currentState?.requestInitialFocus();

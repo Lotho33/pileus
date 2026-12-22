@@ -12,6 +12,7 @@ import '../core/app_lifecycle.dart';
 import '../core/di/injection.dart';
 import '../core/grpc/clients/media_client.dart'
     show DetailsResponse, StreamSource;
+import '../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../core/perf_profile.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/metrics.dart';
@@ -695,7 +696,7 @@ class _ViewState extends State<_View> with WindowListener {
       if (mounted) {
         setState(() {
           _resolvingEpisode = false;
-          _error = 'Impossibile cambiare episodio: $e';
+          _error = 'Impossibile cambiare episodio: ${grpcMessage(e)}';
         });
       }
     }
@@ -719,7 +720,7 @@ class _ViewState extends State<_View> with WindowListener {
       if (mounted) {
         setState(() {
           _resolvingEpisode = false;
-          _error = 'Impossibile cambiare episodio: $e';
+          _error = 'Impossibile cambiare episodio: ${grpcMessage(e)}';
         });
       }
     }

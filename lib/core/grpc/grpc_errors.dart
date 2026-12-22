@@ -1,3 +1,5 @@
+import 'dart:async' show TimeoutException;
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:grpc/grpc.dart';
 
@@ -57,7 +59,28 @@ bool isUnavailable(Object e) =>
 /// see [isFailedPrecondition]) rather than `toString()`, which prepends the
 /// verbose "GrpcError (code, ...)" wrapper. Falls back to `toString()` for
 /// anything else, or if the message is empty.
+///
+/// Two families never carry a server-written message — the client builds
+/// them itself, in English: `package:grpc` wraps every transport failure as
+/// `GrpcError.unavailable('Error connecting: SocketException: Connection
+/// refused…')` (its client/call.dart) and `DEADLINE_EXCEEDED` comes back as
+/// "Deadline exceeded", while a resolve that hangs raises `dart:async`'s
+/// `TimeoutException("… Future not completed")`. Since this function's output
+/// is shown on every Italian screen (players, calendar, downloads, details),
+/// those get a generic Italian message instead; the raw text is logged right
+/// here — same single choke point as [isUnauthenticated] above, so no call
+/// site has to remember to.
 String grpcMessage(Object e) {
+  if (e is TimeoutException) {
+    debugPrint('[grpc] timeout (raw message not shown): $e');
+    return 'Il server non risponde. Riprova.';
+  }
+  if (e is GrpcError &&
+      (e.code == StatusCode.unavailable ||
+          e.code == StatusCode.deadlineExceeded)) {
+    debugPrint('[grpc] transport failure (raw message not shown): $e');
+    return 'Impossibile raggiungere il server. Riprova.';
+  }
   if (e is GrpcError && (e.message?.isNotEmpty ?? false)) return e.message!;
   return e.toString();
 }

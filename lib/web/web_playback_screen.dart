@@ -199,6 +199,28 @@ const _hlsTraceEvents = [
   'hlsFragLoaded',
 ];
 
+/// hls.js's own taxonomy is English, and its `details`/`type` were shown to
+/// the user verbatim — an Italian UI reading "Riproduzione interrotta
+/// (manifestLoadError)." says nothing actionable. The handful of codes that
+/// can reach the fatal-error overlay get an Italian wording; anything else
+/// falls back to a generic message, since the raw code is already in the
+/// `_dlog` line at the error listener for whoever debugs it.
+String _hlsFatalMessage(_HlsErrorData data) {
+  switch (data.details ?? data.type ?? '') {
+    case 'manifestLoadError':
+      return 'il manifesto del video non è raggiungibile';
+    case 'manifestParseError':
+    case 'manifestKeyError':
+      return 'il manifesto del video non è valido';
+    case 'networkError':
+      return 'la connessione al server è caduta';
+    case 'mediaError':
+      return 'il video non viene riprodotto';
+    default:
+      return 'errore di riproduzione';
+  }
+}
+
 /// Web player — a plain HTML5 `<video>` behind an [HtmlElementView].
 ///
 /// SPIKE-LEVEL. Known limits (see docs/WEB.md):
@@ -1470,8 +1492,8 @@ class _ViewState extends State<_View> {
                   _onPlaybackTakenOver('');
                   return;
                 }
-                setState(() => _fatalError = 'Riproduzione interrotta '
-                    '(${data.details ?? data.type ?? 'errore hls.js'}).');
+                setState(() => _fatalError =
+                    'Riproduzione interrotta (${_hlsFatalMessage(data)}).');
               }
             }).toJS);
         // How many renditions hls.js actually extracted from the master —
