@@ -79,6 +79,18 @@ class _ViewState extends State<_View> {
     });
   }
 
+  /// The poll can drop the series that is open — its last episode deleted
+  /// here or on another device — and [_open] is only cleared by the user.
+  /// Left as it is, the header keeps naming a series that is no longer on
+  /// screen (next to "Nessun download") and the next Back press is spent
+  /// re-closing a group that does not exist instead of leaving the page.
+  void _dropGoneGroup(DownloadsListState state) {
+    final open = _open;
+    if (open == null || state is! DownloadsListLoaded) return;
+    if (groupDownloads(state.downloads).any((g) => g.key == open.key)) return;
+    setState(() => _open = null);
+  }
+
   FocusNode _nodeFor(String key) => _nodes.putIfAbsent(key, () => FocusNode());
 
   @override
@@ -114,7 +126,8 @@ class _ViewState extends State<_View> {
                       .requestFocus(),
                 ),
                 Expanded(
-                  child: BlocBuilder<DownloadsListCubit, DownloadsListState>(
+                  child: BlocConsumer<DownloadsListCubit, DownloadsListState>(
+                    listener: (_, state) => _dropGoneGroup(state),
                     builder: (context, state) => switch (state) {
                       DownloadsListLoading() =>
                         const Center(child: PileusSpinner(size: 48)),
