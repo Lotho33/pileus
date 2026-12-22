@@ -743,6 +743,10 @@ class _ViewState extends State<_View> {
     _liveWatchdog?.disarm();
     _upstream?.stop();
     _heartbeat.close(); // final save
+    // Drop the prefetch still in flight: its getStreams → resolveStream →
+    // getDetails chain runs up to ~50s and would keep resolving for a player
+    // that is about to release this device's lease.
+    _prefetcher.clear();
     // Best-effort, never blocks teardown — see ReleasePlaybackRequest's own
     // doc (contract "One device playing per profile"): frees this device's
     // hold on the lease at once instead of leaving it to lapse by itself

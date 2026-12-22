@@ -976,6 +976,10 @@ class _PlaybackViewState extends State<_PlaybackView> {
     _heartbeat.close(); // final save
     final viewModeToken = _viewModeToken;
     if (viewModeToken != null) contentViewModes.close(viewModeToken);
+    // Drop the prefetch still in flight: its getStreams → resolveStream →
+    // getDetails chain runs up to ~50s and would keep resolving for a player
+    // that is about to release this device's lease.
+    _prefetcher.clear();
     // Best-effort, never blocks teardown — catches any exit path that
     // doesn't go through _exitPlayer (e.g. a profile switch/logout popping
     // the whole nav stack while the player is open). Harmless to call twice

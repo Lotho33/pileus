@@ -1,4 +1,7 @@
-import '../../core/grpc/clients/media_client.dart' show DetailsResponse;
+import 'dart:async';
+
+import '../../core/grpc/clients/media_client.dart'
+    show DetailsResponse, ResolveStreamEvent;
 import '../media/data/media_repository.dart';
 import 'player_tuning.dart';
 
@@ -64,6 +67,12 @@ class EpisodePrefetcher {
   // "previous" instead of letting the prefetched "next" land).
   int _generation = 0;
   PrefetchedEpisode? _cached;
+  // The resolveStream still in flight, plus what _start() waits on, so
+  // [clear] can drop it now instead of leaving the gRPC stream (and the
+  // server-side resolve/proxy it started) open until its next event or the
+  // 25s timeout — a player that already closed must not keep working.
+  StreamSubscription<ResolveStreamEvent>? _resolveSub;
+  Completer<void>? _resolveDone;
 
   bool get isBusy => _busy;
   PrefetchedEpisode? get cached => _cached;
@@ -135,19 +144,34 @@ class EpisodePrefetcher {
       String? resolvedUrl;
       Map<String, String> httpHeaders = const {};
       String? skipTimesJson;
-      await for (final ev in repo
+      // Kept as a subscription rather than `await for` so [clear] can cancel
+      // it mid-flight (see the fields' doc).
+      final done = _resolveDone = Completer<void>();
+      _resolveSub = repo
           .resolveStream(pluginId, match.id)
-          .timeout(kPrefetchResolveTimeout)) {
-        if (ev.hasResult()) {
+          .timeout(kPrefetchResolveTimeout)
+          .listen(
+        (ev) {
+          if (!ev.hasResult()) return;
           resolvedUrl = ev.result.resolvedUrl;
           httpHeaders = ev.result.httpHeaders;
           skipTimesJson = ev.result.extra['skip_times'];
-          break;
-        }
-      }
-      if (generation != _generation ||
-          resolvedUrl == null ||
-          resolvedUrl.isEmpty) {
+          if (!done.isCompleted) done.complete();
+        },
+        onError: (Object _) {
+          if (!done.isCompleted) done.complete();
+        },
+        onDone: () {
+          if (!done.isCompleted) done.complete();
+        },
+      );
+      await done.future;
+      await _resolveSub?.cancel();
+      _resolveSub = null;
+      _resolveDone = null;
+      // Copied out: the listener writes it, so flow analysis won't promote it.
+      final url = resolvedUrl;
+      if (generation != _generation || url == null || url.isEmpty) {
         return;
       }
 
@@ -168,7 +192,7 @@ class EpisodePrefetcher {
       _cached = PrefetchedEpisode(
         mediaId: nextId,
         streamId: match.id,
-        resolvedUrl: resolvedUrl,
+        resolvedUrl: url,
         httpHeaders: httpHeaders,
         sourceLabel: match.label,
         title: (details != null && details.item.title.isNotEmpty)
@@ -194,5 +218,13 @@ class EpisodePrefetcher {
     _generation++;
     _busy = false;
     _cached = null;
+    final sub = _resolveSub;
+    final done = _resolveDone;
+    _resolveSub = null;
+    _resolveDone = null;
+    // Completing the waiter too: cancelling alone would park _start() on a
+    // future that can never complete any more.
+    sub?.cancel();
+    if (done != null && !done.isCompleted) done.complete();
   }
 }
