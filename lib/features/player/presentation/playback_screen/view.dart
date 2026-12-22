@@ -1114,6 +1114,23 @@ class _PlaybackViewState extends State<_PlaybackView> {
         fallbackPoster: widget.args.poster,
       );
 
+  /// The episode line the TV overlay shows under the title: this episode's
+  /// own numbering, formatted like everywhere else in the app
+  /// (episode_poster.dart's episodeBadge). `_currentEpisodeIndex` is only a
+  /// position in the list — a series served in blocks of 100 has its 350th
+  /// episode at index 49, and a season can start at a special — so the
+  /// overlay must not label it as the episode number. Empty when the plugin
+  /// never tagged the episode: the overlay then falls back to the position.
+  String _overlayEpisodeLabel() {
+    final number =
+        numberForEpisode(_currentEpisodeNumbers, _currentEpisodeIndex);
+    if (number <= 0) return '';
+    return episodeBadge(
+        numberForEpisode(_currentSeasonNumbers, _currentEpisodeIndex), number,
+        numbering:
+            EpisodeNumberings.of(widget.args.epPluginId, widget.args.parentId));
+  }
+
   /// This episode's Continue Watching cover — its own thumbnail if we have
   /// one, the series poster otherwise, `widget.args.poster` (the entry
   /// point's own cover) as a last resort. See episode_poster.dart's doc
@@ -2426,6 +2443,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                     title: _currentTitle,
                                     episodeIndex: _currentEpisodeIndex,
                                     episodeCount: _currentEpisodeList.length,
+                                    episodeLabel: _overlayEpisodeLabel(),
                                     onBack: _exitPlayer,
                                     onOpenSettings: _openSettings,
                                     onOpenInfo: _openInfo,
