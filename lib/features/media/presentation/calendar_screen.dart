@@ -523,7 +523,14 @@ class _Row extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8 * u),
                           image: DecorationImage(
-                            image: image,
+                            // imageBuilder receives the provider unwrapped:
+                            // memCacheWidth applied only to the widget
+                            // octo_image built and then threw away.
+                            // Re-wrapping shares that ResizeImageKey, so the
+                            // thumb is decoded once at cacheWidth instead of
+                            // a second time at its native resolution.
+                            image: ResizeImage.resizeIfNeeded(
+                                cacheWidthFor(context, thumbW), null, image),
                             fit: BoxFit.cover,
                             colorFilter: dim
                                 ? const ColorFilter.mode(

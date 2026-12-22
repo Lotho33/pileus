@@ -241,10 +241,10 @@ class SmartLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final halo = logoHaloFor(url, meta,
-        backgroundLuminance: backgroundLuminance);
-    final size = logoDisplaySize(url, meta,
-        maxWidth: maxWidth, maxHeight: maxHeight);
+    final halo =
+        logoHaloFor(url, meta, backgroundLuminance: backgroundLuminance);
+    final size =
+        logoDisplaySize(url, meta, maxWidth: maxWidth, maxHeight: maxHeight);
     return Align(
       alignment: alignment,
       widthFactor: 1,
@@ -294,7 +294,12 @@ class SmartLogo extends StatelessWidget {
       imageBuilder: (_, imageProvider) => _withHalo(
         halo,
         (tint) => Image(
-          image: imageProvider,
+          // imageBuilder receives the provider unwrapped: memCacheWidth was
+          // applied only to the widget octo_image built and then threw away.
+          // Re-wrapping gives this Image the same ResizeImageKey, so the
+          // bitmap is decoded once at cacheW instead of a second time at the
+          // logo's native resolution.
+          image: ResizeImage.resizeIfNeeded(cacheW, null, imageProvider),
           width: size.w,
           height: size.h,
           fit: BoxFit.contain,
