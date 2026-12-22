@@ -267,13 +267,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
       // Also after a failed reload with a list already on screen: keeping
       // only the old list would show it under the new filter with no
       // message and no "Riprova".
-      final old = _error is GrpcError &&
-          (_error as GrpcError).code == StatusCode.unimplemented;
+      final code = _error is GrpcError ? (_error as GrpcError).code : null;
+      final old = code == StatusCode.unimplemented;
+      // DEADLINE_EXCEEDED is the client's own timeout and UNAVAILABLE a
+      // connection that went away: neither message was written by the server
+      // for display (see grpcMessage), so grpc-dart's English "Deadline
+      // exceeded" would land here verbatim, saying nothing about the server.
+      final slow =
+          code == StatusCode.deadlineExceeded || code == StatusCode.unavailable;
       body = _Message(
         u: u,
         text: old
             ? 'Questo server non ha ancora il calendario delle uscite.'
-            : grpcMessage(_error!),
+            : slow
+                ? 'Il server non ha risposto in tempo.'
+                : grpcMessage(_error!),
         action: old ? null : 'Riprova',
         onAction: old ? null : _load,
       );
