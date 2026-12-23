@@ -110,6 +110,18 @@ class DeviceDownloads extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Drops the leftover `.part` of a copy that never completed. A partial is
+  /// worth keeping only while the download it came from is still on the
+  /// server (the next try resumes from it); once that download is gone there
+  /// is nothing to resume, and since a failed copy leaves no local record no
+  /// screen ever lists it — the bytes would stay on the disk for good.
+  Future<void> discardPartial(String downloadId) async {
+    if (!supported) return;
+    final dir = await deviceDownloadsDir();
+    if (dir == null) return;
+    await deleteLocalFile(_partPath(dir, downloadId));
+  }
+
   Future<void> _pump() async {
     if (_working) return;
     _working = true;
