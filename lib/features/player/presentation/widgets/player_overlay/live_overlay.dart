@@ -476,6 +476,22 @@ class _LiveSourcePanelState extends State<_LiveSourcePanel> {
     });
   }
 
+  // The panel mounts inside the player's focus scope, which still holds the
+  // «Sorgente» button that opened it, so Flutter discards the rows'
+  // `autofocus` request (a scope with a focused child never applies one) and
+  // the keys keep going to that button: OK toggled the panel shut instead of
+  // confirming a source, and Back never reached onEsc so the whole overlay
+  // got hidden. Same no-op autofocus PlaybackScreen works around by pushing
+  // focus after the frame — do it here too, once the row nodes exist.
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _fns.isEmpty || anyHasFocus(_fns)) return;
+      _fns[0].requestFocus();
+    });
+  }
+
   @override
   void dispose() {
     for (final n in _fns) {
