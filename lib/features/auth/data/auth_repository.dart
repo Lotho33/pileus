@@ -10,6 +10,7 @@ import '../../../core/db/models/local_profile.dart';
 import '../../../core/di/injection.dart' show getIt;
 import '../../../core/grpc/auth_interceptor.dart';
 import '../../../core/grpc/clients/auth_client.dart';
+import '../../media/data/media_repository.dart';
 import '../../settings/data/settings_repository.dart';
 
 /// `ClientChannel` connects lazily — the HTTP/2 handshake only starts on
@@ -193,6 +194,17 @@ class AuthRepository {
   Future<void> forgetServer() async {
     await DeviceSession.clear(_prefs);
     await _writeProfiles(const []);
+    // The catalog cache is keyed 'layoutcache:<plugin>/<catalog>/<page>' — no
+    // server in the key — so every row written against the server being left
+    // (its titles, its continue watching, poster URLs pointing at its host)
+    // would be served cache-first, with no network call at all, to the next
+    // server's home for the whole 24h TTL. Wipe them here too; the profile's
+    // plugin order/prefs rows are not cache and survive (clearCatalogCache).
+    // getIt lookup (not a ctor dep) — same reason as syncProfilesFromServer's
+    // SettingsRepository: rebuildGrpcClients replaces MediaRepository.
+    if (getIt.isRegistered<MediaRepository>()) {
+      await getIt<MediaRepository>().clearCatalogCache();
+    }
     _interceptor.clear();
   }
 
