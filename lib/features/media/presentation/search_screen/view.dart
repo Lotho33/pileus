@@ -292,12 +292,15 @@ class _SearchViewState extends State<_SearchView> {
         _activeFilters[id] = value;
       }
     });
-    if (_lastQuery.isNotEmpty || _activeFilters.isNotEmpty) {
-      context.read<DiscoveryBloc>().add(SearchRequestEvent(
-          pluginId: widget.pluginId,
-          query: _lastQuery,
-          filters: Map.from(_activeFilters)));
-    }
+    // Always dispatch. The opening empty-query request (initState) never goes
+    // through _submit, so _lastQuery stays '' there: gating on
+    // `_lastQuery.isNotEmpty || _activeFilters.isNotEmpty` would swallow the
+    // request that removes the LAST filter on an empty query, leaving the
+    // previous (filtered) results on screen under a 0-filter funnel button.
+    context.read<DiscoveryBloc>().add(SearchRequestEvent(
+        pluginId: widget.pluginId,
+        query: _lastQuery,
+        filters: Map.from(_activeFilters)));
   }
 
   Future<void> _onFilterBtn() async {
