@@ -29,20 +29,31 @@ List<SkipInterval> parseSkipTimes(String? skipJson) {
     final list = jsonDecode(skipJson) as List;
     return list
         .map((r) {
-          final interval = r['interval'] as Map<String, dynamic>;
-          final typeStr = (r['skipType'] as String?) ?? '';
-          final type = switch (typeStr) {
-            'op' => SkipType.op,
-            'ed' => SkipType.ed,
-            'recap' => SkipType.recap,
-            _ => null,
-          };
-          if (type == null) return null;
-          return SkipInterval(
-            type: type,
-            start: (interval['startTime'] as num).toDouble(),
-            end: (interval['endTime'] as num).toDouble(),
-          );
+          // Per-entry guard: one malformed entry must only drop itself, not
+          // every marker in the blob.
+          try {
+            final interval = r['interval'] as Map<String, dynamic>;
+            final typeStr = (r['skipType'] as String?) ?? '';
+            final type = switch (typeStr) {
+              'op' => SkipType.op,
+              'ed' => SkipType.ed,
+              'recap' => SkipType.recap,
+              _ => null,
+            };
+            if (type == null) return null;
+            // Some plugins send the bounds as strings ("1300"); parse them
+            // instead of casting so those markers stay usable.
+            final start = num.tryParse('${interval['startTime']}');
+            final end = num.tryParse('${interval['endTime']}');
+            if (start == null || end == null) return null;
+            return SkipInterval(
+              type: type,
+              start: start.toDouble(),
+              end: end.toDouble(),
+            );
+          } catch (_) {
+            return null;
+          }
         })
         .whereType<SkipInterval>()
         .toList();
