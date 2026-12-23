@@ -81,6 +81,12 @@ class _EpisodePopupState extends State<_EpisodePopup> {
   FocusNode _playFn(int i) =>
       i == 0 ? _firstPlayFn : _playFns.putIfAbsent(i, () => FocusNode());
   WarmTicket? _warm;
+  // The series' Continue Watching row — mycelium keeps one per series, holding
+  // whichever episode was watched last. Without it the Play button below
+  // always starts the episode at 0, and the player's markStarted(0) write
+  // (playback_screen/view.dart) then erases the position the user had reached
+  // before leaving. See _resumeSeekSec for when it applies.
+  ContinueWatchingItem? _resume;
 
   @override
   void dispose() {
@@ -102,10 +108,51 @@ class _EpisodePopupState extends State<_EpisodePopup> {
     return '${parts[2]}/${parts[1]}/${parts[0]}';
   }
 
+  /// Seconds this episode resumes at, 0 when there is nothing to resume.
+  ///
+  /// The row belongs to whichever episode was last watched, so it only counts
+  /// for the one tapped here (same stream id, or the same real S/E numbers)
+  /// and only when it holds real progress — a "roll-forward" row (the next
+  /// episode, parked at ~31 s just to clear the server's progress filter)
+  /// starts from the top, the same rule as continueWatchingPlayerExtra.
+  int get _resumeSeekSec {
+    final r = _resume;
+    if (r == null) return 0;
+    if (r.totalTime <= 0 && r.progressTime <= 35) return 0;
+    final ep = widget.item;
+    final sameStream = _sources.any((s) => s.id == r.playableID);
+    final sameEpisode = r.episodeNumber > 0 &&
+        ep.episodeNumber > 0 &&
+        r.episodeNumber == ep.episodeNumber &&
+        (r.seasonNumber <= 0 ||
+            ep.seasonNumber <= 0 ||
+            r.seasonNumber == ep.seasonNumber);
+    return sameStream || sameEpisode ? r.progressTime.toInt() : 0;
+  }
+
+  /// Play button label: «Riprendi» when this episode has a saved position,
+  /// the source's own language label otherwise (unchanged behaviour).
+  String _playLabel(int i) {
+    final lang = _sources[i].label;
+    if (_resumeSeekSec <= 0) return lang.isNotEmpty ? lang : 'Guarda';
+    return lang.isNotEmpty ? 'Riprendi $lang' : 'Riprendi';
+  }
+
+  Future<void> _checkResume() async {
+    if (widget.parentId.isEmpty) return;
+    // Same lookup as the mobile/desktop "Riprendi" buttons — see
+    // resume_lookup.dart. Best-effort there too: no row (or a failing call)
+    // just leaves the plain "Guarda" button.
+    final match = await findResumeEntry(getIt<MediaRepository>(),
+        pluginId: widget.pluginId, itemId: widget.parentId, isSeries: true);
+    if (mounted) setState(() => _resume = match);
+  }
+
   @override
   void initState() {
     super.initState();
     final loaded = _loadAll();
+    _checkResume();
     // Resolve ahead of Play the auto-focused first source (preferredFirst
     // put the Play rule's own choice there).
     _warm = getIt<StreamWarmer>().schedule(widget.pluginId, () async {
@@ -546,10 +593,7 @@ class _EpisodePopupState extends State<_EpisodePopup> {
                                               i < _sources.length;
                                               i++)
                                             PopupPlayButton(
-                                              label:
-                                                  _sources[i].label.isNotEmpty
-                                                      ? _sources[i].label
-                                                      : 'Guarda',
+                                              label: _playLabel(i),
                                               autofocus: i == 0,
                                               // Preferred language first.
                                               primary: i == 0,
@@ -622,6 +666,13 @@ class _EpisodePopupState extends State<_EpisodePopup> {
                                                     'seriesCoverUrl':
                                                         widget.seriesCoverUrl,
                                                     'parentId': widget.parentId,
+                                                    // The series' saved position,
+                                                    // but only when it is this
+                                                    // episode's (0 otherwise).
+                                                    // Same key the Continue
+                                                    // Watching card sends — see
+                                                    // continueWatchingPlayerExtra.
+                                                    'seekTo': _resumeSeekSec,
                                                     // Series-level metadata for
                                                     // the continue-watching card
                                                     // + its hero. Always the
