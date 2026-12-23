@@ -6,7 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.content.pm.PackageManager
+import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.os.Build
+import android.view.Display
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -20,6 +23,10 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getProfile" -> result.success(deviceProfile())
+                    // What this device can play (video_caps.dart → the
+                    // x-client-caps header): a media server sends the
+                    // original only if the screen and decoder can take it.
+                    "getVideoCaps" -> result.success(videoCaps())
                     // Remote control from a phone (remote_receiver.dart): a
                     // key pressed on the app's own window, down then up —
                     // the same path as the TV remote's, focus and Back
@@ -85,6 +92,48 @@ class MainActivity : FlutterActivity() {
     // (auto-enables "hardware modesto" on boxes that can't sustain 1080p
     // video + Flutter compositing — Amlogic S905W/X etc.). Everything here
     // is best-effort: any field may come back null/0.
+    // hdr: the screen reports HDR10. hevc: a hardware HEVC Main10 decoder
+    // (the software one can't keep up with a 10-bit film). maxHeight: the
+    // screen's tallest mode, short side (a phone held either way). Each part
+    // falls back to "no" on any error.
+    private fun videoCaps(): Map<String, Any> {
+        var hdr = false
+        var maxHeight = 0
+        try {
+            val d: Display? = if (Build.VERSION.SDK_INT >= 30) display
+                else @Suppress("DEPRECATION") windowManager.defaultDisplay
+            if (d != null) {
+                if (Build.VERSION.SDK_INT >= 24) {
+                    val types = d.hdrCapabilities?.supportedHdrTypes ?: IntArray(0)
+                    hdr = types.contains(Display.HdrCapabilities.HDR_TYPE_HDR10)
+                }
+                if (Build.VERSION.SDK_INT >= 23) {
+                    for (m in d.supportedModes) {
+                        maxHeight = maxOf(maxHeight, minOf(m.physicalWidth, m.physicalHeight))
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        var hevc = false
+        try {
+            for (info in MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos) {
+                if (info.isEncoder) continue
+                if (info.supportedTypes.none { it.equals("video/hevc", ignoreCase = true) }) continue
+                val software = if (Build.VERSION.SDK_INT >= 29) info.isSoftwareOnly
+                    else info.name.startsWith("OMX.google.") || info.name.startsWith("c2.android.")
+                if (software) continue
+                val levels = info.getCapabilitiesForType("video/hevc").profileLevels
+                if (levels.any { it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10 }) {
+                    hevc = true
+                    break
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        return mapOf("hdr" to hdr, "hevc" to hevc, "maxHeight" to maxHeight)
+    }
+
     private fun deviceProfile(): Map<String, Any?> {
         val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val mem = ActivityManager.MemoryInfo()

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:grpc/grpc.dart';
 
 import '../config/server_config.dart';
+import '../video_caps.dart';
 
 class AuthInterceptor extends ClientInterceptor {
   String? _jwt;
@@ -186,6 +187,9 @@ class AuthInterceptor extends ClientInterceptor {
     return <String, String>{
       if (httpHost != null) 'x-http-host': httpHost,
       if (httpHost != null) 'x-http-scheme': _httpSchemeHeader,
+      // What this device can play (video_caps.dart), so a plugin can send
+      // the original only where it can be shown. Not auth: always sent.
+      if (VideoCaps.header != null) 'x-client-caps': VideoCaps.header!,
       if (_jwt != null) 'authorization': 'Bearer $_jwt',
       if (_jwt != null && _profileId != null) 'x-profile-id': _profileId!,
       // Always for the CURRENT profile by construction — setCredentials

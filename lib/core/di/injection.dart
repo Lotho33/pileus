@@ -33,6 +33,7 @@ import '../../features/player/stream_warmer.dart';
 import '../../features/settings/bloc/profile_management_cubit.dart';
 import '../../features/settings/bloc/settings_cubit.dart';
 import '../../features/settings/data/settings_repository.dart';
+import '../video_caps.dart';
 
 final GetIt getIt = GetIt.instance;
 
@@ -158,6 +159,8 @@ Future<void> configureDependencies() async {
   Metrics.installFluidity();
 
   // 2. Interceptor JWT (singleton — aggiornato post-login)
+  // Before the first request: the x-client-caps header every call carries.
+  await VideoCaps.init();
   final interceptor = AuthInterceptor();
   getIt.registerSingleton<AuthInterceptor>(interceptor);
   // Player "Formato" remembered per content, per profile.
