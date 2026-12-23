@@ -241,7 +241,8 @@ class _LiveEventLayoutState extends State<_LiveEventLayout> {
                           Row(children: [
                             Icon(Icons.schedule_rounded,
                                 size: sh * (15.0 / 1080.0),
-                                color: AppTheme.textHigh.withValues(alpha: 0.6)),
+                                color:
+                                    AppTheme.textHigh.withValues(alpha: 0.6)),
                             SizedBox(width: sh * (6.0 / 1080.0)),
                             Text(startTime,
                                 style: TextStyle(

@@ -622,7 +622,7 @@ class _FilterChipBtnState extends State<_FilterChipBtn> {
             Scrollable.ensureVisible(
               ctx,
               alignment: 0.35,
-              duration: const Duration(milliseconds: 200),
+              duration: motionDuration(const Duration(milliseconds: 200)),
               curve: Curves.easeOut,
             );
           });

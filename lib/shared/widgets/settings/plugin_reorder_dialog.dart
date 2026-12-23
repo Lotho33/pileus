@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/grpc/clients/media_client.dart' show PluginInfo;
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
@@ -137,7 +138,11 @@ class _PluginReorderDialogState extends State<PluginReorderDialog> {
       case LogicalKeyboardKey.escape:
       case LogicalKeyboardKey.backspace:
       case LogicalKeyboardKey.goBack:
-        if (!_grabbed && !consumeBackEvent()) return KeyEventResult.handled;
+        // Always through the gate first: a grabbed row still has to mark the
+        // dedup window, or Android's platform path (main.dart's didPopRoute)
+        // finds it empty for this same press and pops the dialog instead of
+        // leaving the cancelled drag on screen.
+        if (!consumeBackEvent()) return KeyEventResult.handled;
         if (_grabbed) {
           _cancelGrab();
         } else {

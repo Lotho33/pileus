@@ -4,6 +4,7 @@ import 'dart:math' as math;
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/perf_profile.dart';
 import '../../core/theme/app_scale.dart';
 import '../../core/theme/app_theme.dart';
@@ -41,7 +42,7 @@ class PileusSpinner extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
-      duration: const Duration(milliseconds: 220),
+      duration: motionDuration(const Duration(milliseconds: 220)),
       curve: Curves.easeOut,
       builder: (context, opacity, child) =>
           Opacity(opacity: opacity, child: child),
@@ -85,12 +86,23 @@ class _SteppedSpinnerState extends State<_SteppedSpinner> {
   Timer? _timer;
   int _step = 0;
 
+  // Steps follow TickerMode, not initState: a Timer.periodic keeps firing
+  // whatever the tree around it says, and the app hides pages exactly through
+  // TickerMode — home_view freezes every non-active plugin page with
+  // Offstage + TickerMode(enabled: false), and the Overlay does the same to a
+  // route sitting under an opaque one (the player). Left running, a spinner
+  // that nobody can see still rebuilds 12×/s for as long as it stays hidden.
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(_interval, (_) {
-      if (mounted) setState(() => _step = (_step + 1) % _steps);
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ticking = TickerMode.valuesOf(context).enabled;
+    if (ticking == (_timer != null)) return;
+    _timer?.cancel();
+    _timer = ticking
+        ? Timer.periodic(_interval, (_) {
+            if (mounted) setState(() => _step = (_step + 1) % _steps);
+          })
+        : null;
   }
 
   @override

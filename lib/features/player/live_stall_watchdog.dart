@@ -35,6 +35,15 @@ class LiveStallWatchdog {
 
   Timer? _timer;
   DateTime? _lastProgressAt;
+
+  /// False until [recordProgress] has been called at least once: the clock is
+  /// then only measuring "how long since [arm]", i.e. a stream that has never
+  /// reached its first frame. See [arm].
+  bool _sawProgress = false;
+
+  /// The never-started recovery fires once per [arm] — a second attempt on
+  /// the same dead source would just re-resolve in a loop.
+  bool _recoveredBeforeFirstFrame = false;
   int _strikes = 0;
 
   LiveStallWatchdog({
@@ -49,17 +58,43 @@ class LiveStallWatchdog {
 
   /// Call once whenever the position actually advances (e.g. from the
   /// engine's/video element's position stream) — this is what "no progress
-  /// for N seconds" is measured against.
-  void recordProgress() => _lastProgressAt = DateTime.now();
+  /// for N seconds" is measured against. Real progress also drops the strike
+  /// count back to zero, so a stream that stalled, recovered and stalled
+  /// again gets the gentlest tier once more instead of jumping straight to
+  /// [onStallTier2] (same as the TV player's `_onPosition`).
+  void recordProgress() {
+    _lastProgressAt = DateTime.now();
+    _sawProgress = true;
+    _strikes = 0;
+  }
 
   void arm() {
     _timer?.cancel();
+    // Seed the baseline. [recordProgress] only ever arrives from the position
+    // listener, and the engines emit a position *only when it changes* with
+    // the last emitted one starting at Duration.zero — so a stream that never
+    // reaches its first frame emits nothing at all, the baseline stayed null
+    // and the tick below bailed out forever: a dead source left the spinner
+    // up with no tier1, no tier2 and no error.
+    _lastProgressAt ??= DateTime.now();
     _timer = Timer.periodic(checkEvery, (_) {
       if (!isHealthy()) return;
       final last = _lastProgressAt;
       if (last == null) return;
       final stalledFor = DateTime.now().difference(last);
       final buffering = isBuffering();
+      if (!_sawProgress) {
+        // Still no first frame: a slow resolve or a cold CDN can legitimately
+        // take a while, so this waits twice the buffering leash instead of
+        // the plain one — and when it does act it goes straight to the fresh
+        // resolve (the pause/play nudge is meaningless before a frame exists)
+        // and only once.
+        if (_recoveredBeforeFirstFrame) return;
+        if (stalledFor < bufferingStallThreshold * 2) return;
+        _recoveredBeforeFirstFrame = true;
+        onStallTier2();
+        return;
+      }
       final threshold = buffering ? bufferingStallThreshold : stallThreshold;
       if (stalledFor < threshold) return;
 

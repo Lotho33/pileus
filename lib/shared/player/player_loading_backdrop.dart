@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/perf_profile.dart';
 import '../../core/theme/app_scale.dart';
 import '../../core/utils/image_sizing.dart';

@@ -37,6 +37,17 @@ class _SearchViewState extends State<_SearchView> {
   // FocusNode pattern home_screen.dart's quick search had before it was
   // fixed and migrated onto this same utility.
   final _firstResultFocus = SafeFocusRef();
+  // The «Riprova» button of the DiscoveryError branch — with no results on
+  // screen it's the only thing below the keyboard, and the only way out of a
+  // failed search on a TV. This screen keeps focus on the keyboard (which
+  // claims every arrow key), so ErrorRetryView is built with autofocus:
+  // false and hands its button's node over instead: without this, Down out
+  // of the grid's bottom row had nothing to land on and the button stayed
+  // reachable by pointer only. SafeFocusRef for the same reason as
+  // _firstResultFocus — the button only exists while that branch is the one
+  // on screen, and its node is detached otherwise.
+  final _errorRetryFn = FocusNode();
+  late final _errorRetryFocus = SafeFocusRef()..set(_errorRetryFn);
   final _keyboardKey = GlobalKey<OnScreenKeyboardState>();
   final _filterBtnFn = FocusNode();
   final _voiceBtnFn = FocusNode();
@@ -179,6 +190,7 @@ class _SearchViewState extends State<_SearchView> {
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     _backBtnFn.dispose();
+    _errorRetryFn.dispose();
     _filterBtnFn.dispose();
     _voiceBtnFn.dispose();
     _filterPanelFirstFn.dispose();
@@ -280,12 +292,15 @@ class _SearchViewState extends State<_SearchView> {
         _activeFilters[id] = value;
       }
     });
-    if (_lastQuery.isNotEmpty || _activeFilters.isNotEmpty) {
-      context.read<DiscoveryBloc>().add(SearchRequestEvent(
-          pluginId: widget.pluginId,
-          query: _lastQuery,
-          filters: Map.from(_activeFilters)));
-    }
+    // Always dispatch. The opening empty-query request (initState) never goes
+    // through _submit, so _lastQuery stays '' there: gating on
+    // `_lastQuery.isNotEmpty || _activeFilters.isNotEmpty` would swallow the
+    // request that removes the LAST filter on an empty query, leaving the
+    // previous (filtered) results on screen under a 0-filter funnel button.
+    context.read<DiscoveryBloc>().add(SearchRequestEvent(
+        pluginId: widget.pluginId,
+        query: _lastQuery,
+        filters: Map.from(_activeFilters)));
   }
 
   Future<void> _onFilterBtn() async {
@@ -590,6 +605,17 @@ class _SearchViewState extends State<_SearchView> {
                                     // reveal.
                                     if (_firstResultFocus.requestFocus()) {
                                       setState(() => _keyboardVisible = false);
+                                      return;
+                                    }
+                                    // A failed search leaves «Riprova» as the
+                                    // only thing below: it takes the focus the
+                                    // keyboard would otherwise swallow, and
+                                    // recedes with it so the error has room.
+                                    // SafeFocusRef reports false for it too
+                                    // whenever the error branch isn't the one
+                                    // on screen, so this stays a no-op then.
+                                    if (_errorRetryFocus.requestFocus()) {
+                                      setState(() => _keyboardVisible = false);
                                     }
                                   },
                                 ),
@@ -638,15 +664,19 @@ class _SearchViewState extends State<_SearchView> {
                                 message: 'Ricerca non riuscita.',
                                 detail: state.errorCode,
                                 autofocus: false,
-                                onRetry: _lastQuery.isEmpty
-                                    ? null
-                                    : () => context
-                                        .read<DiscoveryBloc>()
-                                        .add(SearchRequestEvent(
-                                          pluginId: widget.pluginId,
-                                          query: _lastQuery,
-                                          filters: Map.from(_activeFilters),
-                                        )),
+                                retryFocusNode: _errorRetryFn,
+                                // Always offered, empty query included: the
+                                // screen opened with an empty-query request,
+                                // which is as valid as any other — leaving it
+                                // null stranded a failed first search with no
+                                // way to retry short of typing a new query.
+                                onRetry: () => context
+                                    .read<DiscoveryBloc>()
+                                    .add(SearchRequestEvent(
+                                      pluginId: widget.pluginId,
+                                      query: _lastQuery,
+                                      filters: Map.from(_activeFilters),
+                                    )),
                               );
                             }
                             if (state is DiscoveryLoaded) {

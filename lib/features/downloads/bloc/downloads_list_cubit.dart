@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:grpc/grpc.dart' show GrpcError;
 
 import '../../../core/app_lifecycle.dart';
 import '../../../core/grpc/clients/media_client.dart' show DownloadInfo;
@@ -89,17 +90,31 @@ class DownloadsListCubit extends Cubit<DownloadsListState> {
     }
   }
 
+  // MediaRepository.cancelDownload/deleteDownload answer `false` for *every*
+  // failure — unreachable server, dead session, download already gone
+  // server-side, ok=false — and never throw (see their doc). Dropping that
+  // bool here left the callers with nothing to catch: a refused
+  // cancel/delete looked exactly like a successful one, so the snackbar in
+  // downloads_page.dart's `_run` could never fire and the TV action dialog
+  // showed nothing at all. Re-raise so the failure reaches the user; the
+  // refresh still runs first, so the row shows the truth either way.
+  void _refused(bool ok) {
+    if (!ok) throw const GrpcError.unknown('il server non ha completato');
+  }
+
   Future<void> cancelDownload(String downloadId) async {
-    await _repo.cancelDownload(downloadId);
+    final ok = await _repo.cancelDownload(downloadId);
     await _refresh();
     unawaited(DownloadedIndex.instance.refresh(force: true));
+    _refused(ok);
   }
 
   Future<void> deleteDownload(String downloadId) async {
-    await _repo.deleteDownload(downloadId);
+    final ok = await _repo.deleteDownload(downloadId);
     await _refresh();
     // The details screens may offer it again now.
     unawaited(DownloadedIndex.instance.refresh(force: true));
+    _refused(ok);
   }
 
   @override

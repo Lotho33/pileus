@@ -315,10 +315,13 @@ class MediaGrpcClient {
         return r;
       });
 
-  /// The release calendar, every plugin merged (calendar.dart).
+  /// The release calendar, every plugin merged (calendar.dart). A screen the
+  /// user waits on, and one the server answers only once its slowest plugin
+  /// is done (30s per plugin on its side): [_readRpcTimeout], not the
+  /// carousel's 20s, or the answer is thrown away while the server is still
+  /// legitimately working on it.
   Future<CalendarResponse> getCalendar(CalendarRequest request) => _mediaStub
-          .getCalendar(request,
-              options: CallOptions(timeout: _defaultRpcTimeout))
+          .getCalendar(request, options: CallOptions(timeout: _readRpcTimeout))
           .then((r) {
         for (final e in r.entries) {
           EpisodeNumberings.note(

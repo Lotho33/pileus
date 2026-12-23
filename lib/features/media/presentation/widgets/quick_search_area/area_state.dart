@@ -421,7 +421,7 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
             onVoice: _voice ? _listen : null,
           ),
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
+            duration: motionDuration(const Duration(milliseconds: 200)),
             switchInCurve: AppScale.fadeCurve,
             switchOutCurve: AppScale.fadeCurve,
             transitionBuilder: (child, anim) =>
@@ -553,7 +553,8 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
                                 padding: EdgeInsets.only(
                                     bottom: AppScale.space(context, 13)),
                                 child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 150),
+                                  duration: motionDuration(
+                                      const Duration(milliseconds: 150)),
                                   switchInCurve: AppScale.fadeCurve,
                                   switchOutCurve: AppScale.fadeCurve,
                                   transitionBuilder: (child, anim) =>

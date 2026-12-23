@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../core/motion.dart';
 import '../core/db/models/local_profile.dart';
 import '../core/di/injection.dart';
 import '../core/theme/app_theme.dart';
@@ -192,7 +193,7 @@ class _ProfileTileState extends State<_ProfileTile> {
             children: [
               AnimatedScale(
                 scale: _hover ? 1.04 : 1,
-                duration: const Duration(milliseconds: 130),
+                duration: motionDuration(const Duration(milliseconds: 130)),
                 child: SizedBox(
                   width: _kTile,
                   height: _kTile,
@@ -214,7 +215,8 @@ class _ProfileTileState extends State<_ProfileTile> {
                                         ImageRenderMethodForWeb.HttpGet,
                                     imageUrl: p.avatarUrl,
                                     cacheManager: profileAvatarCache,
-                                    cacheKey: profileAvatarCacheKey(p.avatarUrl),
+                                    cacheKey:
+                                        profileAvatarCacheKey(p.avatarUrl),
                                     memCacheWidth: 320,
                                     fit: BoxFit.cover,
                                     errorWidget: (_, __, ___) =>

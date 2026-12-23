@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_scale.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/perf_profile.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
@@ -417,8 +418,9 @@ class _FocusableScrollTargetState extends State<FocusableScrollTarget> {
   void _scrollBy(double delta) {
     final max = _scrollCtrl.position.maxScrollExtent;
     final target = (_scrollCtrl.offset + delta).clamp(0.0, max);
-    _scrollCtrl.animateTo(target,
-        duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
+    motionScrollTo(_scrollCtrl.position, target,
+        duration: motionDuration(const Duration(milliseconds: 180)),
+        curve: Curves.easeOut);
   }
 
   @override
@@ -447,7 +449,7 @@ class _FocusableScrollTargetState extends State<FocusableScrollTarget> {
         if (focused && Scrollable.maybeOf(context) != null) {
           Scrollable.ensureVisible(
             context,
-            duration: const Duration(milliseconds: 200),
+            duration: motionDuration(const Duration(milliseconds: 200)),
             alignment: 0.5,
           );
         }

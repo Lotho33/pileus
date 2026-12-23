@@ -106,7 +106,8 @@ class ProfilePrefs {
       pluginOrder.isEmpty &&
       pluginPrefs.isEmpty &&
       preferredLanguage == null &&
-      deviceSubtitles.isEmpty;
+      deviceSubtitles.isEmpty &&
+      _unknownBlocks.isEmpty;
 
   /// Tolerant: "", "{}", `{"v":1}`, malformed JSON, or an unexpected shape
   /// all yield [empty] rather than throwing.

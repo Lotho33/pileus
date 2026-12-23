@@ -74,6 +74,13 @@ class _SettingsTextInputState extends State<_SettingsTextInput> {
   late final _controller = TextEditingController(text: widget.initialValue);
   final _fieldFn = FocusNode();
   final _keyboardKey = GlobalKey<OnScreenKeyboardState>();
+  // The keyboard swallows arrow-down on its last row (OnScreenKeyboard's
+  // onNavigateDown is the only way out of it), so without these the
+  // Annulla/Salva row below was unreachable with the remote and the dialog
+  // could only be left via Esc/Back or by guessing the keyboard's "Invio"
+  // key — same wiring as profile_pin_dialog.dart's rename dialog.
+  final _cancelFn = FocusNode();
+  final _saveFn = FocusNode();
   // Was: "Salva" with an empty field just closed the dialog like "Annulla"
   // (both ended up popping null) — the user got zero feedback that nothing
   // was saved. Now an empty save is refused with an inline message instead
@@ -104,6 +111,8 @@ class _SettingsTextInputState extends State<_SettingsTextInput> {
   void dispose() {
     _controller.removeListener(_onTextChanged);
     _fieldFn.dispose();
+    _cancelFn.dispose();
+    _saveFn.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -170,15 +179,23 @@ class _SettingsTextInputState extends State<_SettingsTextInput> {
               controller: _controller,
               onSubmit: _save,
               onNavigateUp: () => _fieldFn.requestFocus(),
+              onNavigateDown: () => _cancelFn.requestFocus(),
             ),
           ],
         ),
         actions: [
-          DialogActionButton(label: 'Annulla', onPressed: () => _pop()),
+          DialogActionButton(
+            label: 'Annulla',
+            focusNode: _cancelFn,
+            onPressed: () => _pop(),
+            onRight: () => _saveFn.requestFocus(),
+          ),
           DialogActionButton(
             label: 'Salva',
             primary: true,
+            focusNode: _saveFn,
             onPressed: _save,
+            onLeft: () => _cancelFn.requestFocus(),
           ),
         ],
       ),

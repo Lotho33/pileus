@@ -429,6 +429,18 @@ class MediaRepository {
   static DateTime _detailsCachedAt(DetailsResponse r) => detailsLogoPending(r)
       ? DateTime.now().subtract(_detailsCacheTtl - const Duration(seconds: 4))
       : DateTime.now();
+
+  // Same rule as getStreams: an answer without a details payload can be a
+  // plugin that isn't ready yet — never let it stick for the whole TTL, or
+  // a screen opened right after a background hero read it stays empty.
+  static bool _detailsHasPayload(DetailsResponse r) =>
+      r.hasMovie() ||
+      r.hasSeries() ||
+      r.hasEpisode() ||
+      r.hasLive() ||
+      r.hasVideo() ||
+      r.hasMusic() ||
+      r.hasPodcast();
   final Map<String, (DetailsResponse, DateTime)> _detailsCache = {};
   final Map<String, Future<DetailsResponse>> _detailsInFlight = {};
 
@@ -449,7 +461,9 @@ class MediaRepository {
       final resp = await _client.getDetails(
           DetailsRequest(pluginId: pluginId, mediaId: mediaId),
           urgent: true);
-      _putCapped(_detailsCache, key, resp, at: _detailsCachedAt(resp));
+      if (_detailsHasPayload(resp)) {
+        _putCapped(_detailsCache, key, resp, at: _detailsCachedAt(resp));
+      }
       return resp;
     }
     // Two heroes built in the same frame used to fire the same call twice.
@@ -481,7 +495,9 @@ class MediaRepository {
     try {
       final resp = await _client
           .getDetails(DetailsRequest(pluginId: pluginId, mediaId: mediaId));
-      _putCapped(_detailsCache, key, resp, at: _detailsCachedAt(resp));
+      if (_detailsHasPayload(resp)) {
+        _putCapped(_detailsCache, key, resp, at: _detailsCachedAt(resp));
+      }
       return resp;
     } finally {
       _detailsInFlight.remove(key);

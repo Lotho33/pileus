@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/clients/media_client.dart';
 import '../../../core/theme/app_scale.dart';
@@ -124,8 +125,7 @@ class _EpisodeDetailScreenState extends State<EpisodeDetailScreen> {
               (ep?.duration ?? 0) * 60; // EpisodeDetails.duration is minutes
           // The rule's pick first: it's the auto-focused button.
           _sources = preferredFirst(streamsRes.sources,
-              pluginId: widget.pluginId,
-              seriesId: detailsRes.item.showId);
+              pluginId: widget.pluginId, seriesId: detailsRes.item.showId);
           _loading = false;
         });
         // _EpisodeBodyState's own initState handles the initial-focus
@@ -691,9 +691,8 @@ class _EpisodeBodyState extends State<_EpisodeBody> {
                                   scale: s,
                                   focusNode: _downloadFn,
                                   onUp: () => _backFn.requestFocus(),
-                                  onLeft: () =>
-                                      _sourceFn[sources.length - 1]
-                                          .requestFocus(),
+                                  onLeft: () => _sourceFn[sources.length - 1]
+                                      .requestFocus(),
                                 ),
                               ],
                             ),
@@ -745,8 +744,7 @@ class _EpMeta extends StatelessWidget {
   final CatalogItem item;
   final String pluginId;
   final double scale;
-  const _EpMeta(
-      {required this.item, required this.pluginId, this.scale = 1.0});
+  const _EpMeta({required this.item, required this.pluginId, this.scale = 1.0});
 
   @override
   Widget build(BuildContext context) {

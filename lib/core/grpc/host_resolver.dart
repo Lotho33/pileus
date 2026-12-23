@@ -63,6 +63,14 @@ String _webHost() {
   }
 }
 
+/// Short TCP probe of a gRPC endpoint (2 s), used by injection.dart to check
+/// whether the saved server is still reachable mid-session — see
+/// `_rediscoverIfUnreachable` there. Deliberately shorter than the resolver's
+/// own probe timeout: this runs right after a call already failed, and a
+/// false "unreachable" only costs one resolution, not a broken app.
+Future<bool> canReachGrpcPort(String host, int port) =>
+    canReach(host, port, const Duration(seconds: 2));
+
 /// Resolves the best reachable gRPC host for Mycelium.
 ///
 /// Strategy (all in parallel, first reachable answer wins):

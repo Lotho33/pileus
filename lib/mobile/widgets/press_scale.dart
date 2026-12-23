@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../core/motion.dart';
 
 /// Wraps a card so a touch scales it down slightly (immediate feedback) and
 /// a long-press gives a haptic tick before firing [onLongPress] — the "hold
@@ -51,7 +52,7 @@ class _PressScaleState extends State<PressScale> {
       onLongPressCancel: () => _set(false),
       child: AnimatedScale(
         scale: _down ? widget.pressedScale : 1.0,
-        duration: const Duration(milliseconds: 110),
+        duration: motionDuration(const Duration(milliseconds: 110)),
         curve: Curves.easeOut,
         child: widget.child,
       ),

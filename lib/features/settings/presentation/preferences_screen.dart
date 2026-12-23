@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/injection.dart';
+import '../../../core/motion.dart';
 import '../../../core/perf_profile.dart';
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
@@ -169,6 +170,9 @@ class _PreferencesBodyState extends State<_PreferencesBody> {
         const SettingsSectionHeader('Interfaccia'),
         const _LowPowerPrefRow(),
         if (!kIsWeb && Platform.isAndroid) const _OverscanPrefRow(),
+        SizedBox(height: AppScale.space(context, 12)),
+        const SettingsSectionHeader('Interfaccia'),
+        const _AnimationsPrefRow(),
         SizedBox(height: AppScale.space(context, 12)),
         // The perf log goes to adb logcat — nothing to read it with on a TV
         // browser.
@@ -426,6 +430,38 @@ class _LowPowerPrefRowState extends State<_LowPowerPrefRow> {
       caption: 'Meno effetti grafici (aloni, ingrandimenti, dissolvenze) e '
           'immagini più leggere. Automatico lo attiva sui box più lenti. '
           'Vale per questo dispositivo.',
+    );
+  }
+}
+
+/// "Animazioni (BETA)" — one switch for every interface transition, fade,
+/// scale and scroll (see core/motion.dart). Self-contained like
+/// _LowPowerPrefRow: the widgets read the global when they next build, so
+/// the change shows on the next screen rather than mid-transition.
+class _AnimationsPrefRow extends StatefulWidget {
+  const _AnimationsPrefRow();
+
+  @override
+  State<_AnimationsPrefRow> createState() => _AnimationsPrefRowState();
+}
+
+class _AnimationsPrefRowState extends State<_AnimationsPrefRow> {
+  final _repo = getIt<SettingsRepository>();
+  late bool _on = _repo.getUiAnimations();
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsToggleRow(
+      label: 'Animazioni (BETA)',
+      caption: 'Spente: schermate, card e overlay compaiono senza '
+          'transizioni. Su TV parte spenta perché non sono ancora rifinite; '
+          'la scelta vale su questo dispositivo.',
+      value: _on,
+      onChanged: (v) {
+        setState(() => _on = v);
+        _repo.setUiAnimations(v);
+        uiAnimations = v;
+      },
     );
   }
 }

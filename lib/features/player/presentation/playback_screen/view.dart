@@ -39,6 +39,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
     _engine.setVolume(_muted ? 0 : 100);
     _remoteMaybeChanged();
   }
+
   late final PlayerUiCubit _uiCubit;
   // Read once from settings in initState, reused verbatim by
   // _restartPlayerInPlace so a manual restart doesn't have to re-read
@@ -161,7 +162,19 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // end-file for a discarded variant, …) must not blank the screen — the
   // error page "flashes then the video starts". Every error now goes
   // through a grace timer that checks this before showing anything.
+  // Seeded by _armStallWatchdog() too, so before the first frame it reads as
+  // "time since arm" — see _sawProgress and the watchdog tick below. Seeding
+  // it is safe for the grace timer above: the seed is always older than the
+  // error's own firedAt.
   DateTime? _lastProgressAt;
+
+  /// True once _onPosition has ticked for real. Until then the stall watchdog
+  /// is measuring a stream that has never reached its first frame.
+  bool _sawProgress = false;
+
+  /// The never-started recovery fires once per arm, never in a re-resolve
+  /// loop on the same dead source.
+  bool _stallRecoveredBeforeFirstFrame = false;
   String? _pendingErrorText;
 
   // ── Skip markers ─────────────────────────────────────────────────────
@@ -174,6 +187,14 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // ── Episode navigation (mutabile durante la sessione) ─────────────────────
   late int _currentEpisodeIndex;
   late int _currentSeasonIndex;
+  // The series' season directories in order and their labels — what a season
+  // crossing needs (episode_nav.dart's stepToAdjacentSeason). Seeded from the
+  // launch args and backfilled by _resolveSeasonsIfMissing when the launch
+  // didn't carry them: a Continue Watching resume knows only the episode, so
+  // reading widget.args here kept the player on the one season its rebuilt
+  // list covers, with no "Prossimo episodio" past its last entry.
+  late List<String> _allSeasonIds;
+  late List<String> _allSeasonLabels;
   late String _currentMediaId;
   // The stream (source) id actually playing — GetStreams' per-source id,
   // which carries the language. What Continue Watching stores ([_cwId]) and
@@ -232,6 +253,19 @@ class _PlaybackViewState extends State<_PlaybackView> {
   double _rating = 0;
   List<String> _genres = const [];
   int _year = 0;
+  // This episode's real length, refreshed on every in-place switch — the twin
+  // of mobile/desktop's _curDurationSeconds. widget.args.durationSeconds is
+  // the *launch* episode's and both the seek bar's known-length floor and the
+  // Info panel read it, so leaving it alone would keep the first episode's
+  // length on screen for the whole session. null = unknown, falls back to the
+  // launch value (same fallback chain PlaybackArgs.copyWith gives the other
+  // three players).
+  int? _currentDurationSeconds;
+
+  /// This episode's known length: its own once switched, the launch
+  /// episode's until then.
+  int get _knownDurationSeconds =>
+      _currentDurationSeconds ?? widget.args.durationSeconds;
   bool _resolvingEpisode = false;
   // True from the moment _resolveEpisodeAt commits to switching episode
   // until the new stream is confirmed open (_onPosition/_saveProgress can
@@ -280,6 +314,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
         ? args.episodeIndex
         : args.episodeIndex.clamp(0, args.episodeList.length - 1);
     _currentSeasonIndex = args.seasonIndex;
+    _allSeasonIds = args.allSeasonIds;
+    _allSeasonLabels = args.allSeasonLabels;
     _currentMediaId = widget.mediaId;
     final launchStream = args.directStreamId;
     if (launchStream != null && launchStream.isNotEmpty) {
@@ -588,8 +624,18 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // that case; see _restartPlayerInPlace for the manual fallback.
   void _armStallWatchdog() {
     _stallWatchdog?.cancel();
+    // Seed the baseline: _onPosition only ever fires once the position
+    // actually changes, so a stream that never reaches its first frame emits
+    // nothing and the tick below used to bail out on `last == null` forever —
+    // a dead source left the spinner up with no recovery and no error.
+    _lastProgressAt ??= DateTime.now();
     _stallWatchdog = Timer.periodic(const Duration(seconds: 4), (_) {
-      if (!mounted || !_videoStarted) return;
+      if (!mounted) return;
+      // Before any position at all the pre-first-frame branch below must run
+      // (_videoStarted is the first frame itself, so gating on it alone kept
+      // that branch unreachable); once positions flow but the first frame is
+      // still hidden (resume seek in flight) nothing is stalled yet.
+      if (!_videoStarted && _sawProgress) return;
       if (_playbackError != null || _pendingErrorText != null) return;
       // Used to also bail out on `_engine.buffering` here — which meant a
       // stream stuck buffering forever (a dead upstream feed, or an HLS live
@@ -636,6 +682,24 @@ class _PlaybackViewState extends State<_PlaybackView> {
         } else {
           _reresolveCurrent(startSec: 0);
         }
+      }
+
+      // No first frame yet, so the clock above is only measuring "since arm":
+      // a slow resolve or a cold CDN can legitimately take a while, so this
+      // waits twice the buffering leash and, when it does act, goes straight
+      // to the fresh URL (a pause/play nudge is meaningless before a frame
+      // exists) and only once. Same reasoning as LiveStallWatchdog's own
+      // pre-first-frame branch, which mobile/desktop/web share.
+      if (!_sawProgress) {
+        if (_stallRecoveredBeforeFirstFrame) return;
+        final preFirstFrameThreshold =
+            isLive ? const Duration(seconds: 36) : const Duration(seconds: 50);
+        if (stalledFor < preFirstFrameThreshold) return;
+        _stallRecoveredBeforeFirstFrame = true;
+        perf('screen: stall watchdog — no first frame in '
+            '${stalledFor.inSeconds}s → reinitializing (live=$isLive)');
+        reinitialize();
+        return;
       }
 
       if (buffering) {
@@ -712,6 +776,15 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // doesn't restart forever — past it the manual button is still there.
   final List<DateTime> _autoRestarts = [];
 
+  // _restartPlayerInPlace() awaits fresh.initialize() before it swaps
+  // _engine, so an overlapping second call (a second tap on the overlay's
+  // «Riavvia», or one while the auto-restart above is awaiting) would build
+  // a second engine and leave the first one orphaned — never assigned to
+  // _engine, never opened, never disposed, i.e. a native decoder held for
+  // the life of the process. Both entry points are unguarded (the button's
+  // onPressed is bare), so the overlap is stopped here instead.
+  bool _restartingPlayer = false;
+
   void _onVideoFrozen() {
     // Same "is this stream really ours to recover" gates as the stall
     // watchdog: not mid episode-switch (_lastStreamUrl may still be the
@@ -737,6 +810,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
   }
 
   Future<void> _restartPlayerInPlace() async {
+    if (_restartingPlayer) return; // one restart in flight — see the flag
     final url = _lastStreamUrl;
     if (url == null) return; // nothing resolved yet — nothing to reopen
     // VOD picks up where playback actually was (the button used to be
@@ -753,49 +827,53 @@ class _PlaybackViewState extends State<_PlaybackView> {
       _pendingErrorText = null;
       _videoStarted = false;
     });
+    _restartingPlayer = true;
+    try {
+      // Detach the old engine's callbacks before it's torn down, but don't
+      // dispose it yet — `_engine` must keep pointing at a live, still-usable
+      // instance (buildView() et al.) for as long as `await` below can yield
+      // to a rebuild.
+      final old = _engine;
+      old.onError = null;
+      old.onVideoFrozen = null;
+      old.removeListener(_onEngineChanged);
 
-    // Detach the old engine's callbacks before it's torn down, but don't
-    // dispose it yet — `_engine` must keep pointing at a live, still-usable
-    // instance (buildView() et al.) for as long as `await` below can yield
-    // to a rebuild.
-    final old = _engine;
-    old.onError = null;
-    old.onVideoFrozen = null;
-    old.removeListener(_onEngineChanged);
-
-    final fresh = PlayerEngine.create();
-    // The user's speed choice survives the restart (re-applied on open).
-    unawaited(fresh.setSpeed(old.speed));
-    fresh.onError = _onEngineError;
-    fresh.onVideoFrozen = _onVideoFrozen;
-    fresh.addListener(_onEngineChanged);
-    await fresh.initialize(
-      PlayerSubtitleStyle(
-        fontSize: _subtitleFontSize,
-        color: _subtitleColor,
-        backgroundEnabled: _subtitleBgEnabled,
-        bottomPadding: _subtitleBottomPadding,
-      ),
-      isLive: widget.args.isLive,
-      bufferSeconds: _bufferSec,
-    );
-    if (!mounted) {
-      // The screen itself got torn down while we were awaiting — its own
-      // dispose() already released `old` (still `_engine` at that point);
-      // `fresh` was never wired in, so it's the only thing left to clean up.
-      fresh.dispose();
-      return;
+      final fresh = PlayerEngine.create();
+      // The user's speed choice survives the restart (re-applied on open).
+      unawaited(fresh.setSpeed(old.speed));
+      fresh.onError = _onEngineError;
+      fresh.onVideoFrozen = _onVideoFrozen;
+      fresh.addListener(_onEngineChanged);
+      await fresh.initialize(
+        PlayerSubtitleStyle(
+          fontSize: _subtitleFontSize,
+          color: _subtitleColor,
+          backgroundEnabled: _subtitleBgEnabled,
+          bottomPadding: _subtitleBottomPadding,
+        ),
+        isLive: widget.args.isLive,
+        bufferSeconds: _bufferSec,
+      );
+      if (!mounted) {
+        // The screen itself got torn down while we were awaiting — its own
+        // dispose() already released `old` (still `_engine` at that point);
+        // `fresh` was never wired in, so it's the only thing left to clean up.
+        fresh.dispose();
+        return;
+      }
+      setState(() => _engine = fresh);
+      if (_muted) fresh.setVolume(0);
+      old.dispose();
+      // resumeAt is where this stream actually was when it froze — never
+      // _resumeSeek's original Continue-Watching target, which would rewind
+      // past it. Live has none.
+      _engine.open(url,
+          headers: _lastStreamHeaders,
+          startPosition: resumeAt,
+          format: _lastStreamFormat);
+    } finally {
+      _restartingPlayer = false;
     }
-    setState(() => _engine = fresh);
-    if (_muted) fresh.setVolume(0);
-    old.dispose();
-    // resumeAt is where this stream actually was when it froze — never
-    // _resumeSeek's original Continue-Watching target, which would rewind
-    // past it. Live has none.
-    _engine.open(url,
-        headers: _lastStreamHeaders,
-        startPosition: resumeAt,
-        format: _lastStreamFormat);
   }
 
   // One-shot: backfill the series name / synopsis / parent id when a launch
@@ -865,9 +943,41 @@ class _PlaybackViewState extends State<_PlaybackView> {
           parentId: _parentId,
           target: target,
           cancelled: () => !mounted);
-      if (eps != null) _applyResolvedEpisodes(eps, target);
+      if (eps != null) {
+        _applyResolvedEpisodes(eps, target);
+        // After the list: the current season is read off the episode this
+        // just landed on.
+        await _resolveSeasonsIfMissing();
+      }
     } catch (_) {
       // ignore — no prev/next this session
+    }
+  }
+
+  // One-shot: the season list a crossing needs when the launch didn't carry
+  // one (a Continue Watching resume knows only the episode and its parent —
+  // see continue_watching_launch.dart). Without it the rebuilt list is the
+  // only thing the player knows and the series stops dead at its last
+  // episode: no "Prossimo episodio", and a crossing that is requested anyway
+  // (auto-advance, the outro button) finds no adjacent season.
+  Future<void> _resolveSeasonsIfMissing() async {
+    if (widget.args.isLive || _allSeasonIds.isNotEmpty || _parentId.isEmpty) {
+      return;
+    }
+    try {
+      final res = await getIt<MediaRepository>()
+          .getDetails(widget.args.epPluginId, _parentId);
+      final seasons = seasonsOfDetails(res,
+          currentSeasonNumber:
+              numberForEpisode(_currentSeasonNumbers, _currentEpisodeIndex));
+      if (!mounted || seasons == null) return;
+      setState(() {
+        _allSeasonIds = seasons.ids;
+        _allSeasonLabels = seasons.labels;
+        _currentSeasonIndex = seasons.seasonIndex;
+      });
+    } catch (_) {
+      // ignore — no season crossing this session
     }
   }
 
@@ -921,6 +1031,10 @@ class _PlaybackViewState extends State<_PlaybackView> {
     _heartbeat.close(); // final save
     final viewModeToken = _viewModeToken;
     if (viewModeToken != null) contentViewModes.close(viewModeToken);
+    // Drop the prefetch still in flight: its getStreams → resolveStream →
+    // getDetails chain runs up to ~50s and would keep resolving for a player
+    // that is about to release this device's lease.
+    _prefetcher.clear();
     // Best-effort, never blocks teardown — catches any exit path that
     // doesn't go through _exitPlayer (e.g. a profile switch/logout popping
     // the whole nav stack while the player is open). Harmless to call twice
@@ -1035,12 +1149,29 @@ class _PlaybackViewState extends State<_PlaybackView> {
         episodeThumbs: _currentEpisodeThumbs,
         seasonNumbers: _currentSeasonNumbers,
         episodeNumbers: _currentEpisodeNumbers,
-        knownSeasonIds: widget.args.allSeasonIds,
+        knownSeasonIds: _allSeasonIds,
         sourceLabel: _currentSourceLabel,
         seriesPoster: widget.args.seriesPoster,
         seriesCoverUrl: widget.args.seriesCoverUrl,
         fallbackPoster: widget.args.poster,
       );
+
+  /// The episode line the TV overlay shows under the title: this episode's
+  /// own numbering, formatted like everywhere else in the app
+  /// (episode_poster.dart's episodeBadge). `_currentEpisodeIndex` is only a
+  /// position in the list — a series served in blocks of 100 has its 350th
+  /// episode at index 49, and a season can start at a special — so the
+  /// overlay must not label it as the episode number. Empty when the plugin
+  /// never tagged the episode: the overlay then falls back to the position.
+  String _overlayEpisodeLabel() {
+    final number =
+        numberForEpisode(_currentEpisodeNumbers, _currentEpisodeIndex);
+    if (number <= 0) return '';
+    return episodeBadge(
+        numberForEpisode(_currentSeasonNumbers, _currentEpisodeIndex), number,
+        numbering:
+            EpisodeNumberings.of(widget.args.epPluginId, widget.args.parentId));
+  }
 
   /// This episode's Continue Watching cover — its own thumbnail if we have
   /// one, the series poster otherwise, `widget.args.poster` (the entry
@@ -1072,6 +1203,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
 
   void _onPosition(Duration pos) {
     _lastProgressAt = DateTime.now();
+    _sawProgress = true;
     _liveFailover?.playing();
     // Real forward progress — whatever the stall watchdog was escalating
     // toward, drop it back to the first (gentlest) tier.
@@ -1371,8 +1503,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
 
   bool get _hasNextEpisode =>
       _currentEpisodeIndex < _currentEpisodeList.length - 1 ||
-      (_currentSeasonIndex < widget.args.allSeasonIds.length - 1 &&
-          widget.args.allSeasonIds.isNotEmpty);
+      (_currentSeasonIndex < _allSeasonIds.length - 1 &&
+          _allSeasonIds.isNotEmpty);
 
   // ── Remote control (remote_receiver.dart) ────────────────────────────
   late final _remote =
@@ -1382,14 +1514,14 @@ class _PlaybackViewState extends State<_PlaybackView> {
   bool get _remoteHasPrev =>
       !widget.args.isLive &&
       (_currentEpisodeIndex > 0 ||
-          (_currentSeasonIndex > 0 && widget.args.allSeasonIds.isNotEmpty));
+          (_currentSeasonIndex > 0 && _allSeasonIds.isNotEmpty));
 
   bool get _remoteHasNext =>
       !widget.args.isLive &&
       _currentEpisodeIndex >= 0 &&
       (_currentEpisodeIndex < _currentEpisodeList.length - 1 ||
-          (_currentSeasonIndex < widget.args.allSeasonIds.length - 1 &&
-              widget.args.allSeasonIds.isNotEmpty));
+          (_currentSeasonIndex < _allSeasonIds.length - 1 &&
+              _allSeasonIds.isNotEmpty));
 
   // The skip prompt as the screen shows it (see the Skip button in build).
   bool get _remoteSkipShown =>
@@ -1400,9 +1532,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
           _uiCubit.state.nextEpisodeSecs != null);
 
   bool get _remoteOutroToNext =>
-      _activeSkip?.type == SkipType.ed &&
-      _hasNextEpisode &&
-      !_resolvingEpisode;
+      _activeSkip?.type == SkipType.ed && _hasNextEpisode && !_resolvingEpisode;
 
   String get _remoteSkipLabel => !_remoteSkipShown
       ? ''
@@ -1423,7 +1553,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
 
   /// Tells the phone about a change it shows (not every position tick).
   void _remoteMaybeChanged() {
-    final sig = '$_remoteSkipLabel|${_engine.playing}|${_engine.buffering}|$_videoStarted|'
+    final sig =
+        '$_remoteSkipLabel|${_engine.playing}|${_engine.buffering}|$_videoStarted|'
         '$_currentEpisodeIndex|$_muted|${_engine.activeAudioTrack?.id}|'
         '${_engine.activeSubtitleTrack?.id}|$_playbackError';
     if (sig == _remoteSig) return;
@@ -1463,7 +1594,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
       live: widget.args.isLive,
       muted: _muted,
       audio: [
-        for (final t in _engine.audioTracks) RemoteTrack(id: t.id, label: t.label)
+        for (final t in _engine.audioTracks)
+          RemoteTrack(id: t.id, label: t.label)
       ],
       subtitles: [for (final t in subs) RemoteTrack(id: t.id, label: t.label)],
       audioId: _engine.activeAudioTrack?.id ?? '',
@@ -1548,7 +1680,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
       if (mounted) {
         setState(() {
           _resolvingEpisode = false;
-          _playbackError = 'Impossibile cambiare episodio: $e';
+          _playbackError = 'Impossibile cambiare episodio: ${grpcMessage(e)}';
         });
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _errorOverlayKey.currentState?.requestInitialFocus();
@@ -1566,15 +1698,27 @@ class _PlaybackViewState extends State<_PlaybackView> {
     final repo = getIt<MediaRepository>();
 
     if (newIndex < 0 || newIndex >= episodeList.length) {
+      final forward = newIndex >= 0;
       final step = await stepToAdjacentSeason(
         repo,
         pluginId: widget.args.epPluginId,
-        allSeasonIds: widget.args.allSeasonIds,
+        allSeasonIds: _allSeasonIds,
         seasonIndex: seasonIndex,
-        forward: newIndex >= 0,
+        forward: forward,
       );
       if (step == null) {
-        if (mounted) setState(() => _resolvingEpisode = false);
+        // Something asked to cross a season boundary and there is no season
+        // to cross to (the season list never got filled in, the adjacent
+        // season has no episodes). Returning quietly left the request
+        // vanishing with no message and no change, so say so.
+        if (mounted) {
+          setState(() {
+            _resolvingEpisode = false;
+            _playbackError = forward
+                ? 'Fine della serie: nessun episodio successivo'
+                : 'Nessun episodio precedente';
+          });
+        }
         return;
       }
       final season = step.episodes;
@@ -1633,6 +1777,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
         _year = (prefetched.year != null && prefetched.year! > 0)
             ? prefetched.year!
             : widget.args.year;
+        _currentDurationSeconds = prefetched.durationSeconds;
         _playbackReady = false;
         _resolvingEpisode = false;
         _autoAdvanced = false;
@@ -1704,6 +1849,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
         _year = (details != null && details.item.year > 0)
             ? details.item.year
             : widget.args.year;
+        _currentDurationSeconds =
+            (ep != null && ep.duration > 0) ? ep.duration * 60 : null;
         _playbackReady = false;
         _resolvingEpisode = false;
         _autoAdvanced = false;
@@ -1733,8 +1880,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
           'episodeNumbers': _currentEpisodeNumbers,
           'seasonNumbers': _currentSeasonNumbers,
           'episodeIndex': newIndex,
-          'allSeasonIds': widget.args.allSeasonIds,
-          'allSeasonLabels': widget.args.allSeasonLabels,
+          'allSeasonIds': _allSeasonIds,
+          'allSeasonLabels': _allSeasonLabels,
           'seasonIndex': _currentSeasonIndex,
           'sourceLabel': _currentSourceLabel,
           'showTitle': _showTitle,
@@ -1818,13 +1965,12 @@ class _PlaybackViewState extends State<_PlaybackView> {
       episodeNumber: s.episodeNumber,
       year: _year,
       rating: _rating,
-      durationSeconds: widget.args.durationSeconds > 0
-          ? widget.args.durationSeconds
+      durationSeconds: _knownDurationSeconds > 0
+          ? _knownDurationSeconds
           : _engine.duration.inSeconds,
       genres: _genres,
       plot: _plot,
       isLive: widget.args.isLive,
-
       numbering: EpisodeNumberings.of(s.pluginId, s.parentId),
     );
     final idx = _currentEpisodeIndex;
@@ -2351,6 +2497,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                     title: _currentTitle,
                                     episodeIndex: _currentEpisodeIndex,
                                     episodeCount: _currentEpisodeList.length,
+                                    episodeLabel: _overlayEpisodeLabel(),
                                     onBack: _exitPlayer,
                                     onOpenSettings: _openSettings,
                                     onOpenInfo: _openInfo,
@@ -2364,8 +2511,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                     onPrevEpisode: !_resolvingEpisode &&
                                             (_currentEpisodeIndex > 0 ||
                                                 (_currentSeasonIndex > 0 &&
-                                                    widget.args.allSeasonIds
-                                                        .isNotEmpty))
+                                                    _allSeasonIds.isNotEmpty))
                                         ? () => _goToEpisode(
                                             _currentEpisodeIndex - 1)
                                         : null,
@@ -2374,17 +2520,14 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                                     _currentEpisodeList.length -
                                                         1 ||
                                                 (_currentSeasonIndex <
-                                                        widget.args.allSeasonIds
-                                                                .length -
+                                                        _allSeasonIds.length -
                                                             1 &&
-                                                    widget.args.allSeasonIds
-                                                        .isNotEmpty))
+                                                    _allSeasonIds.isNotEmpty))
                                         ? () => _goToEpisode(
                                             _currentEpisodeIndex + 1)
                                         : null,
                                     skipIntervals: _skipIntervals,
-                                    knownDurationSeconds:
-                                        widget.args.durationSeconds,
+                                    knownDurationSeconds: _knownDurationSeconds,
                                     loading: loading,
                                     active: visible,
                                     statusMessage:

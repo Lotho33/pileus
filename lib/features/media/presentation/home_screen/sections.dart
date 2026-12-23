@@ -71,9 +71,9 @@ class _SectionHeader extends StatelessWidget {
           SizedBox(width: sh * (18.0 / 1080.0)),
           Flexible(
             child: AnimatedSwitcher(
-              duration: lowPowerUi
+              duration: motionDuration(lowPowerUi
                   ? Duration.zero
-                  : const Duration(milliseconds: 180),
+                  : const Duration(milliseconds: 180)),
               switchInCurve: AppScale.fadeCurve,
               switchOutCurve: AppScale.fadeCurve,
               // AnimatedSwitcher.defaultLayoutBuilder stacks old/new

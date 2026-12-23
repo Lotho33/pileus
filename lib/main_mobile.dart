@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'core/app_lifecycle.dart';
 import 'core/di/injection.dart';
+import 'core/motion.dart';
 import 'core/perf_profile.dart';
 import 'core/utils/error_hooks.dart';
 import 'core/pip.dart';
@@ -65,6 +66,9 @@ Future<void> runMobileApp() async {
   // both are TV-box concerns. Force the full-fidelity UI path.
   isAndroidTv = false;
   lowPowerUi = false;
+  // The phone build keeps the interface animations on by default
+  // (the TV-only "off" default doesn't apply); the stored choice still wins.
+  uiAnimations = settings.getUiAnimations();
   // No software-decoder / compat-rendering switches on the phone UI (TV-box
   // workarounds); the quality cap and the diagnostics stats do apply.
   applyAndroidVideoSettings(settings, tvSwitches: false);

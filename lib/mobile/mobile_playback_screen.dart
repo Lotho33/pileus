@@ -7,10 +7,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../core/motion.dart';
 import '../core/app_lifecycle.dart';
 import '../core/di/injection.dart';
 import '../core/grpc/clients/media_client.dart'
     show DetailsResponse, StreamSource;
+import '../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../core/perf_profile.dart';
 import '../core/theme/app_theme.dart';
 import '../features/media/bloc/plugin_bloc.dart';
@@ -441,6 +443,10 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     // the last heartbeat (e.g. the user backs out 8s after the last tick).
     _heartbeat.close();
     _progress.close(); // per-content "Formato", see content_view_mode.dart
+    // Drop the prefetch still in flight: its getStreams → resolveStream →
+    // getDetails chain runs up to ~50s and would keep resolving for a player
+    // that is about to release this device's lease.
+    _prefetcher.clear();
     // Best-effort, never blocks teardown — see ReleasePlaybackRequest's own
     // doc (contract "One device playing per profile"): frees this device's
     // hold on the lease at once instead of leaving it to lapse by itself
@@ -998,7 +1004,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       if (mounted) {
         setState(() {
           _resolvingEpisode = false;
-          _playbackError = 'Impossibile cambiare episodio: $e';
+          _playbackError = 'Impossibile cambiare episodio: ${grpcMessage(e)}';
         });
       }
     }
@@ -1018,7 +1024,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       if (mounted) {
         setState(() {
           _resolvingEpisode = false;
-          _playbackError = 'Impossibile cambiare episodio: $e';
+          _playbackError = 'Impossibile cambiare episodio: ${grpcMessage(e)}';
         });
       }
     }
@@ -1279,6 +1285,11 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       );
 
   void _armAutoHide() {
+    // The tracks sheet re-arms this from a `.whenComplete` once its Future
+    // settles (see _showTracksSheet): the player route can be torn down
+    // while the sheet is still open, and arming then would leave a Timer
+    // nothing ever cancels — dispose() already ran.
+    if (!mounted) return;
     _hideTimer?.cancel();
     _hideTimer = Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _controlsVisible = false);
@@ -1453,7 +1464,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                         // and _onEngine's _started gate for what "ready" waits on.
                         return Positioned.fill(
                           child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 400),
+                            duration: motionDuration(
+                                const Duration(milliseconds: 400)),
                             child: child,
                           ),
                         );

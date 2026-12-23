@@ -7,18 +7,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/motion.dart';
 import '../../../auth/bloc/auth_bloc.dart';
 import '../../season_label.dart';
 import '../../../auth/bloc/auth_event.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/grpc/auth_interceptor.dart';
-import '../../../../core/grpc/clients/media_client.dart';
+import '../../../../core/grpc/clients/media_client.dart'
+    hide ContinueWatchingItem;
 import '../../../../core/grpc/grpc_errors.dart';
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/image_sizing.dart';
 import '../../../../core/utils/perf_log.dart';
+import '../../data/continue_watching_item.dart';
 import '../../data/media_repository.dart';
+import '../../../player/resume_lookup.dart' show findResumeEntry;
 import '../../../player/source_continuity.dart' show pickSourceByLabel;
 import '../../../player/source_preference.dart' show preferredFirst;
 import '../../../player/stream_warmer.dart';

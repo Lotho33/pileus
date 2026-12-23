@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/perf_profile.dart' show tvUi;
 import '../../../core/grpc/clients/media_client.dart'
@@ -15,6 +16,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/utils/back_dispatch.dart';
 import '../../../shared/utils/tap_guard.dart' show GuardedBackButton;
 import '../../../shared/widgets/ambient_glow_background.dart';
+import '../../../shared/widgets/error_retry_view.dart';
 import '../../../shared/widgets/pileus_spinner.dart';
 import '../../../shared/widgets/settings/settings_header.dart';
 import '../../../shared/widgets/settings/settings_nav_row.dart';
@@ -80,6 +82,12 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
   String _note = '';
 
   bool _loading = true;
+  // True only once the catalog list actually arrived. Without it an empty
+  // [_rows] would mean "not loaded" as well as "this plugin has no
+  // carousels", and the page would tell the user the latter after a failed
+  // listAllPlugins(). Also guards the save: writing an empty
+  // PluginCatalogPrefs would delete the saved order/hidden ids.
+  bool _catalogsLoaded = false;
   // Was fetched in _load() and immediately discarded — this screen already
   // had reachable/statusLabel/statusDetail available and simply never
   // rendered them, unlike the home side-nav (plugin_nav.dart). See
@@ -214,12 +222,27 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
   }
 
   Future<void> _load() async {
+    // The visibility flag lives in the prefs, not in the plugin list: read it
+    // on its own, so a failed listAllPlugins() can't leave the `true` default
+    // on screen for a plugin that is hidden — its toggle would then save
+    // hidden:true, the opposite of what the user asked for.
+    PluginPrefs? prefs;
+    try {
+      prefs = await _repo.loadPluginPrefs();
+    } catch (_) {
+      prefs = null;
+    }
+    final hidden = prefs?.isPluginHidden(widget.pluginId) ?? false;
+    if (prefs != null && mounted) {
+      setState(() => _pluginVisible = !hidden);
+    }
+
     try {
       final all = await _repo.listAllPlugins();
       final info = all.where((p) => p.pluginId == widget.pluginId).firstOrNull;
       final catalogs = info?.catalogs.toList() ?? const <CatalogDef>[];
-      final prefs = await _repo.loadPluginPrefs();
-      final cp = prefs.catalogPrefs(widget.pluginId);
+      final cp =
+          prefs?.catalogPrefs(widget.pluginId) ?? const PluginCatalogPrefs();
 
       final byId = {for (final c in catalogs) c.id: c};
       final ordered = <CatalogDef>[];
@@ -235,7 +258,7 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
       if (!mounted) return;
       setState(() {
         _plugin = info;
-        _pluginVisible = !prefs.isPluginHidden(widget.pluginId);
+        _catalogsLoaded = true;
         _rows = [
           for (final c in ordered)
             _CatRow(
@@ -262,6 +285,27 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
     }
   }
 
+  void _reloadCatalogs() {
+    setState(() {
+      _loading = true;
+      _catalogsLoaded = false;
+    });
+    _load();
+  }
+
+  /// Stands in for the carousel list when [listAllPlugins] failed: an empty
+  /// list here means "not loaded", never "this plugin has none".
+  Widget _catalogsLoadFailed() => ErrorRetryView(
+        // This screen drives focus itself (the visibility toggle owns it
+        // while the list loads), so the retry button must not steal it.
+        autofocus: false,
+        title: 'Caroselli non caricati',
+        message: 'La lista dei caroselli di questo plugin non è arrivata '
+            '(il server non ha risposto): non significa che il plugin non ne '
+            'ha. Riprova prima di modificarla.',
+        onRetry: _reloadCatalogs,
+      );
+
   void _persist() {
     _homeRefreshPending = true;
     _persistDebounce?.cancel();
@@ -271,16 +315,18 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
   Future<void> _persistNow() async {
     var prefs = await _repo.loadPluginPrefs();
     prefs = prefs.withPluginHidden(widget.pluginId, !_pluginVisible);
-    prefs = prefs.withCatalogPrefs(
-      widget.pluginId,
-      PluginCatalogPrefs(
-        order: _rows.map((r) => r.id).toList(),
-        hidden: {
-          for (final r in _rows)
-            if (!r.visible) r.id,
-        },
-      ),
-    );
+    if (_catalogsLoaded) {
+      prefs = prefs.withCatalogPrefs(
+        widget.pluginId,
+        PluginCatalogPrefs(
+          order: _rows.map((r) => r.id).toList(),
+          hidden: {
+            for (final r in _rows)
+              if (!r.visible) r.id,
+          },
+        ),
+      );
+    }
     await _repo.savePluginPrefs(prefs);
   }
 
@@ -383,7 +429,7 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
       if (ctx != null) {
         Scrollable.ensureVisible(ctx,
             alignment: 0.3,
-            duration: const Duration(milliseconds: 180),
+            duration: motionDuration(const Duration(milliseconds: 180)),
             curve: Curves.easeOut);
       }
     });
@@ -475,6 +521,8 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
                 padding: EdgeInsets.all(24),
                 child: Center(child: CircularProgressIndicator()),
               )
+            else if (!_catalogsLoaded)
+              _catalogsLoadFailed()
             else if (_rows.isEmpty)
               caption('Questo plugin non ha caroselli.')
             else
@@ -640,6 +688,8 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
                       size: AppScale.spinnerL(context),
                       color: AppTheme.primary)),
             )
+          else if (!_catalogsLoaded)
+            _catalogsLoadFailed()
           else if (_rows.isEmpty)
             Padding(
               padding:

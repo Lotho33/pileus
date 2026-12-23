@@ -437,8 +437,10 @@ class _LiveSourcePanelState extends State<_LiveSourcePanel> {
 
   List<SourceRow> get _rows => sourceRows(
       widget.paths,
-      List.generate(widget.sources.length,
-          (i) => i < widget.labels.length ? widget.labels[i] : widget.sources[i]),
+      List.generate(
+          widget.sources.length,
+          (i) =>
+              i < widget.labels.length ? widget.labels[i] : widget.sources[i]),
       open: hasSourceGroups(widget.paths) ? _open : null);
 
   // A new node per visible row when their number changes. The old nodes are
@@ -542,8 +544,7 @@ class _LiveSourcePanelState extends State<_LiveSourcePanel> {
         setState(() => _focusedRow = i);
         if (!r.isGroup) widget.onFocusChanged(r.index!);
       },
-      onActivate: () =>
-          r.isGroup ? _toggle(r, i) : widget.onSelect(r.index!),
+      onActivate: () => r.isGroup ? _toggle(r, i) : widget.onSelect(r.index!),
       onUp: i > 0 ? () => _fns[i - 1].requestFocus() : null,
       onDown: i < n - 1 ? () => _fns[i + 1].requestFocus() : null,
       onEsc: widget.onClose,

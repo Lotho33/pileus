@@ -4,6 +4,7 @@ import 'dart:math' as math;
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/utils/safe_focus.dart';
@@ -27,6 +28,13 @@ class PlayerOverlay extends StatefulWidget {
   final String? title;
   final int episodeIndex;
   final int episodeCount;
+  // The episode's own numbering, already formatted the way every other
+  // surface shows it (episode_poster.dart's episodeBadge(): "Ep. 350",
+  // "S2 · E4"). Null/empty when the plugin never tagged it, and the line
+  // under the title falls back to the list position — which is only a
+  // position, not the number: a series served in blocks of 100 has its
+  // 350th episode at index 49, and a season can start at a special.
+  final String? episodeLabel;
   final VoidCallback onBack;
   final VoidCallback onOpenSettings;
   // The (i) button: the info panel (player_info_panel.dart). Null hides it.
@@ -80,6 +88,7 @@ class PlayerOverlay extends StatefulWidget {
     this.title,
     this.episodeIndex = -1,
     this.episodeCount = 0,
+    this.episodeLabel,
     this.onPrevEpisode,
     this.onNextEpisode,
     this.onActivity,

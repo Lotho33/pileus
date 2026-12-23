@@ -10,6 +10,7 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/grpc/clients/media_client.dart';
 import '../../../../core/theme/app_scale.dart';
@@ -120,10 +121,11 @@ class MediaDetailsPopupState extends State<MediaDetailsPopup> {
 
   void _scrollBy(double delta) {
     if (!_scrollCtrl.hasClients) return;
-    _scrollCtrl.animateTo(
+    motionScrollTo(
+      _scrollCtrl.position,
       (_scrollCtrl.offset + delta)
           .clamp(0.0, _scrollCtrl.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 180),
+      duration: motionDuration(const Duration(milliseconds: 180)),
       curve: Curves.easeOut,
     );
   }

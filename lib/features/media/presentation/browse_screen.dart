@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/clients/media_client.dart';
 import '../../../core/theme/app_scale.dart';

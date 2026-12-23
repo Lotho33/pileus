@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../core/motion.dart';
 import '../core/db/models/local_profile.dart';
 import '../core/di/injection.dart';
 import '../core/theme/app_theme.dart';
@@ -201,8 +202,8 @@ class _MobileProfilesScreenState extends State<MobileProfilesScreen> {
                         profile: p,
                         size: tile,
                         entering: _enteringId == p.profileId,
-                        dimmed: _enteringId != null &&
-                            _enteringId != p.profileId,
+                        dimmed:
+                            _enteringId != null && _enteringId != p.profileId,
                         onTap: _entering ? null : () => _select(p),
                       ),
                     _AddTile(size: tile, onTap: _entering ? null : _create),
@@ -250,7 +251,7 @@ class _ProfileTile extends StatelessWidget {
     final radius = BorderRadius.circular(size * 0.14);
     return AnimatedOpacity(
       opacity: dimmed ? 0.35 : 1,
-      duration: const Duration(milliseconds: 200),
+      duration: motionDuration(const Duration(milliseconds: 200)),
       child: PressScale(
         onTap: onTap,
         child: SizedBox(

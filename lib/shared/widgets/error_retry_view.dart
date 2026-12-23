@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/theme/app_scale.dart';
 import '../../core/theme/app_theme.dart';
 import 'tv_focusable.dart';
@@ -31,6 +32,15 @@ class ErrorRetryView extends StatefulWidget {
   /// manages focus itself.
   final bool autofocus;
 
+  /// Caller-owned node for the retry button, for a screen that manages its
+  /// own focus and has to hand it *down* into this view on request —
+  /// search_screen's on-screen keyboard claims every arrow key, so a
+  /// screen that keeps focus on the keyboard (and therefore passes
+  /// autofocus: false) has no other way to let a D-pad Down reach the
+  /// button. The caller owns and disposes it; null (the default) keeps the
+  /// button's node managed here, as before.
+  final FocusNode? retryFocusNode;
+
   const ErrorRetryView({
     super.key,
     this.title = 'Qualcosa è andato storto',
@@ -42,6 +52,7 @@ class ErrorRetryView extends StatefulWidget {
     this.onSecondary,
     this.secondaryLabel,
     this.autofocus = true,
+    this.retryFocusNode,
   });
 
   @override
@@ -49,8 +60,13 @@ class ErrorRetryView extends StatefulWidget {
 }
 
 class _ErrorRetryViewState extends State<ErrorRetryView> {
-  final _retryFn = FocusNode();
-  final _secondaryFn = FocusNode();
+  final FocusNode _secondaryFn = FocusNode();
+  FocusNode? _ownRetryFn;
+
+  /// The retry button's node: the caller's when it supplied one (see
+  /// [ErrorRetryView.retryFocusNode]), otherwise ours.
+  FocusNode get _retryFn =>
+      widget.retryFocusNode ?? (_ownRetryFn ??= FocusNode());
 
   @override
   void initState() {
@@ -79,7 +95,8 @@ class _ErrorRetryViewState extends State<ErrorRetryView> {
 
   @override
   void dispose() {
-    _retryFn.dispose();
+    // Only what we created — a caller-supplied node is theirs to dispose.
+    _ownRetryFn?.dispose();
     _secondaryFn.dispose();
     super.dispose();
   }

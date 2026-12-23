@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/grpc/clients/media_client.dart' show PluginInfo;
 import '../../../../core/di/injection.dart';
 import '../../../../core/grpc/host_resolver.dart' show myceliumHttpBase;
@@ -438,7 +439,7 @@ class _PluginNavItemState extends State<_PluginNavItem> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (context.mounted) {
             Scrollable.ensureVisible(context,
-                duration: const Duration(milliseconds: 200));
+                duration: motionDuration(const Duration(milliseconds: 200)));
           }
         });
       },

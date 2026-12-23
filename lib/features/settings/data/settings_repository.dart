@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/db/models/device_session.dart';
 import '../../../core/grpc/auth_interceptor.dart';
+import '../../../core/perf_profile.dart';
 import '../../media/data/plugin_prefs.dart';
 import 'profile_prefs.dart';
 
@@ -47,6 +48,7 @@ class SettingsRepository {
   static const _kLiveBufferSec = 'settings.liveBufferSec';
   static const _kLowPowerMode = 'settings.lowPowerMode';
   static const _kLowPowerAutoMigrated = 'settings.lowPowerAutoMigrated';
+  static const _kUiAnimations = 'settings.uiAnimations';
   static const _kDiagnostics = 'settings.diagnostics';
   static const _kSoftwareVideoDecoder = 'settings.softwareVideoDecoder';
   static const _kLinuxHardwareVideo = 'settings.linuxHardwareVideo';
@@ -142,6 +144,14 @@ class SettingsRepository {
   // detection; when true, that stored choice is authoritative.
   bool isLowPowerModeSet() => _prefs.containsKey(_kLowPowerMode);
 
+  // "Animazioni (BETA)" — with it off every interface transition, fade,
+  // scale and scroll runs in zero time (see core/motion.dart). Device-level,
+  // not per-profile: it's about what this box can draw smoothly. Off by
+  // default on a TV build — the TV animations aren't finished yet — and on
+  // everywhere else, where `tvUi` is false.
+  bool getUiAnimations() => _prefs.getBool(_kUiAnimations) ?? !tvUi;
+  Future<void> setUiAnimations(bool v) => _prefs.setBool(_kUiAnimations, v);
+
   // Android player escape hatches for boxes whose video hardware misbehaves
   // (Tanix W2: picture freezes while audio goes on). Device-level, off by
   // default, applied to the next player created — see
@@ -231,7 +241,12 @@ class SettingsRepository {
 
   void _push(String pid, String json) {
     _pushProfilePrefs(pid, json).then((_) {
-      _prefs.remove(_dirtyKey(pid));
+      // Only drop the flag if this json is still what's stored locally: a
+      // newer edit landing while the push was in flight set dirty again, and
+      // clearing it here would let the older server copy win on the next sync.
+      if ((_prefs.getString(_blobKey(pid)) ?? '') == json) {
+        _prefs.remove(_dirtyKey(pid));
+      }
     }).catchError((_) {
       // Kept dirty; retried on the next settings change or profile sync.
     });

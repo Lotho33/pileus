@@ -261,13 +261,25 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
     final scrollIdx = _first;
     final translateX = scrollIdx * (_cardW + _cardGap);
 
+    // Windowed rendering, same as card_carousel_block_view.dart: build only
+    // the cards that fit the width plus a small buffer on each side. The row
+    // is capped at the repository's 20 items and only ~5-7 of them fit here,
+    // so the rest were pure cost — 20 posters fetched and a whole Row rebuilt
+    // on every D-pad step. Single-step navigation always targets an index
+    // inside this window, so no frame-delay workaround is needed.
+    const kBuf = 3;
+    final winStart = (scrollIdx - kBuf).clamp(0, widget.items.length);
+    final winEnd =
+        (scrollIdx + _visibleCards + kBuf).clamp(0, widget.items.length);
+    final winOffX = winStart * (_cardW + _cardGap);
+
     final row = Padding(
-      padding: EdgeInsets.only(left: _hPad),
+      padding: EdgeInsets.only(left: _hPad + winOffX),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (int i = 0; i < widget.items.length; i++) ...[
-            if (i > 0) SizedBox(width: _cardGap),
+          for (var i = winStart; i < winEnd; i++) ...[
+            if (i > winStart) SizedBox(width: _cardGap),
             _ContinueWatchingCard(
               item: widget.items[i],
               focusNode: _fns[i],
@@ -313,7 +325,7 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
                   padding: EdgeInsets.symmetric(vertical: _scaleOvf),
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(end: translateX),
-                    duration: const Duration(milliseconds: 260),
+                    duration: motionDuration(const Duration(milliseconds: 260)),
                     curve: Curves.easeOutCubic,
                     builder: (_, tx, __) => Transform.translate(
                       offset: Offset(-tx, 0),

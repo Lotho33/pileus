@@ -228,13 +228,19 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
       // Pages can shift under a live catalog: an item already shown must
       // not come back as a second card.
       final existingIds = {for (final i in current.items) i.id};
+      final newItems = result.catalog.items
+          .where((i) => !existingIds.contains(i.id))
+          .toList();
+      // A page that adds nothing new ends the row, even when the plugin
+      // insists there is more: a plugin that doesn't paginate (a plain-array
+      // answer, for which the server reports has_more on every page) would
+      // otherwise be asked for page 3, 4, … on every rebuild of the trailing
+      // card, with the loading card never going away.
       emit(current.copyWith(
-        items: [
-          ...current.items,
-          ...result.catalog.items.where((i) => !existingIds.contains(i.id)),
-        ],
-        hasMore: result.catalog.hasMore,
-        currentPage: current.currentPage + 1,
+        items: [...current.items, ...newItems],
+        hasMore: newItems.isEmpty ? false : result.catalog.hasMore,
+        currentPage:
+            newItems.isEmpty ? current.currentPage : current.currentPage + 1,
         isLoadingMore: false,
         loadMoreFailed: false,
       ));
@@ -297,8 +303,11 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
     // response operating on the `current` snapshot taken here.
     final myGeneration = _searchGeneration;
     final current = state;
+    // A loaded state carrying a catalogId is a catalog row — paged by
+    // LoadMoreCatalogEvent, not here. An empty searchQuery is NOT such a
+    // marker: the search screen opens with a default (popularity) search.
     if (current is! DiscoveryLoaded ||
-        (current.searchQuery.isEmpty && current.activeFilters.isEmpty) ||
+        current.catalogId.isNotEmpty ||
         !current.hasMore ||
         current.isLoadingMore) {
       return;
@@ -317,10 +326,13 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
       final existingIds = {for (final i in current.items) i.id};
       final newItems =
           response.items.where((i) => !existingIds.contains(i.id)).toList();
+      // Same rule as _onLoadMore: a page that adds nothing new ends the row,
+      // even when the plugin insists there is more (a plain-array get_search
+      // answer reports has_more on every page).
       emit(current.copyWith(
         items: [...current.items, ...newItems],
-        hasMore: response.hasMore,
-        searchPage: nextPage,
+        hasMore: newItems.isEmpty ? false : response.hasMore,
+        searchPage: newItems.isEmpty ? current.searchPage : nextPage,
         isLoadingMore: false,
         loadMoreFailed: false,
       ));

@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../../core/motion.dart';
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../tv_focusable.dart';
@@ -57,7 +58,7 @@ class SettingsNavRow extends StatelessWidget {
         Scrollable.ensureVisible(
           context,
           alignment: 0.5,
-          duration: const Duration(milliseconds: 200),
+          duration: motionDuration(const Duration(milliseconds: 200)),
           curve: Curves.easeInOut,
         );
       },

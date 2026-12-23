@@ -56,6 +56,17 @@ class _MyListScreenState extends State<MyListScreen> with MyListPluginFilter {
     });
   }
 
+  // Activating a chip moves the shared node onto it, which unregisters the
+  // node that was focused: Flutter then puts the focus back on the chip
+  // focused before it, not on the one just chosen. Take it to the chosen
+  // chip once the row has been rebuilt around the shared node.
+  void _pickPlugin(String plugin) {
+    setFilterPlugin(plugin);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _chipsFn.requestFocus();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
@@ -120,7 +131,7 @@ class _MyListScreenState extends State<MyListScreen> with MyListPluginFilter {
                           plugin: filterPlugin,
                           choices: choices,
                           name: pluginDir.name,
-                          onPlugin: setFilterPlugin,
+                          onPlugin: _pickPlugin,
                           selectedFocusNode: _chipsFn,
                           onUp: _backFn.requestFocus,
                           onDown:

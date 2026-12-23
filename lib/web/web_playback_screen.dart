@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:web/web.dart' as web;
 
+import '../core/motion.dart';
 import '../core/app_lifecycle.dart';
 import '../core/di/injection.dart';
 import '../core/utils/metrics.dart';
@@ -199,6 +200,28 @@ const _hlsTraceEvents = [
   'hlsFragLoaded',
 ];
 
+/// hls.js's own taxonomy is English, and its `details`/`type` were shown to
+/// the user verbatim — an Italian UI reading "Riproduzione interrotta
+/// (manifestLoadError)." says nothing actionable. The handful of codes that
+/// can reach the fatal-error overlay get an Italian wording; anything else
+/// falls back to a generic message, since the raw code is already in the
+/// `_dlog` line at the error listener for whoever debugs it.
+String _hlsFatalMessage(_HlsErrorData data) {
+  switch (data.details ?? data.type ?? '') {
+    case 'manifestLoadError':
+      return 'il manifesto del video non è raggiungibile';
+    case 'manifestParseError':
+    case 'manifestKeyError':
+      return 'il manifesto del video non è valido';
+    case 'networkError':
+      return 'la connessione al server è caduta';
+    case 'mediaError':
+      return 'il video non viene riprodotto';
+    default:
+      return 'errore di riproduzione';
+  }
+}
+
 /// Web player — a plain HTML5 `<video>` behind an [HtmlElementView].
 ///
 /// SPIKE-LEVEL. Known limits (see docs/WEB.md):
@@ -271,10 +294,19 @@ class _View extends StatefulWidget {
 }
 
 class _ViewState extends State<_View> {
-  // Set once by _onVideoElementCreated, before anything else in this State
-  // can possibly run (see that method's doc comment) — `late` throws loudly
-  // rather than misbehaving silently if that guarantee is ever wrong.
+  // Set once by _onVideoElementCreated — `late` throws loudly rather than
+  // misbehaving silently. It is NOT set before every callback of this State:
+  // on the direct-URL path (a finished download, download_playback.dart) the
+  // bloc answers UseDirectUrlEvent with PlaybackReady without any I/O, so
+  // _onReady lands on the BlocListener within a few microtasks, while the
+  // <video> platform view still needs a SystemChannels.platform_views round
+  // trip. _videoReady gates every dereference that can run first, and the
+  // source PlaybackReady resolved meanwhile waits in _pendingSourceUrl for
+  // _onVideoElementCreated to attach it.
   late web.HTMLVideoElement _video;
+  bool _videoReady = false;
+  String? _pendingSourceUrl;
+  Duration? _pendingSourcePosition;
 
   _Hls? _hls;
   late final _heartbeat = ProgressHeartbeat(
@@ -530,12 +562,14 @@ class _ViewState extends State<_View> {
   /// Nothing in this State can run before this — the bloc event that
   /// eventually produces PlaybackReady is dispatched by `WebPlaybackScreen`'s
   /// own `BlocProvider.create`, which needs this widget's subtree (this
-  /// `HtmlElementView`, in particular) to finish its first build first, and
-  /// its actual network round-trip takes far longer than that regardless —
-  /// so `_video` is always set before `_onReady`/anything downstream of it
-  /// can reference it.
+  /// `HtmlElementView`, in particular) to finish its first build first. That
+  /// is enough for every event that resolves a stream over the network, but
+  /// not for the direct-URL one: PlaybackReady with no I/O reaches _onReady
+  /// before this fires, so _onReady parks the source in _pendingSourceUrl
+  /// (see _videoReady) and it is attached here instead.
   void _onVideoElementCreated(Object element) {
     _video = element as web.HTMLVideoElement;
+    _videoReady = true;
     _video
       ..autoplay = true
       ..controls = true
@@ -664,6 +698,15 @@ class _ViewState extends State<_View> {
         _video.play().toDart.catchError((_) => null);
       }).toJS,
     );
+    // A PlaybackReady that arrived while this element did not exist yet (the
+    // direct-URL path) waited here; attach what it resolved now. autoplay is
+    // already on, so no play() is needed the way _onReady does it.
+    final pendingUrl = _pendingSourceUrl;
+    if (pendingUrl != null) {
+      _pendingSourceUrl = null;
+      _attachSource(pendingUrl, startPosition: _pendingSourcePosition);
+      _pendingSourcePosition = null;
+    }
   }
 
   void _syncLive() {
@@ -723,6 +766,10 @@ class _ViewState extends State<_View> {
     _liveWatchdog?.disarm();
     _upstream?.stop();
     _heartbeat.close(); // final save
+    // Drop the prefetch still in flight: its getStreams → resolveStream →
+    // getDetails chain runs up to ~50s and would keep resolving for a player
+    // that is about to release this device's lease.
+    _prefetcher.clear();
     // Best-effort, never blocks teardown — see ReleasePlaybackRequest's own
     // doc (contract "One device playing per profile"): frees this device's
     // hold on the lease at once instead of leaving it to lapse by itself
@@ -731,10 +778,15 @@ class _ViewState extends State<_View> {
     getIt<MediaRepository>().releasePlayback();
     _hls?.destroy();
     _hls = null;
-    _video
-      ..pause()
-      ..removeAttribute('src')
-      ..load();
+    // Leaving before the platform view was created (direct-URL path, or a
+    // fast back-navigation): there is no element to unload, and reading
+    // `late _video` here would throw and abort the rest of the teardown.
+    if (_videoReady) {
+      _video
+        ..pause()
+        ..removeAttribute('src')
+        ..load();
+    }
     super.dispose();
   }
 
@@ -775,6 +827,13 @@ class _ViewState extends State<_View> {
     if (src.label == _curSourceLabel) return;
     final t = _video.currentTime;
     final at = t.isFinite && t > 0 ? t.toInt() : 0;
+    // Same hand-off as _openEpisode: until the new version reports ready,
+    // suppress the position ticks and the heartbeat save, and stop the
+    // outgoing <video> — otherwise a 'timeupdate' from the stream being left
+    // fires against a _curStreamId that has already flipped (see
+    // _transitioningEpisode's doc). [_onReady] clears the flag.
+    _transitioningEpisode = true;
+    _video.pause();
     _curSourceLabel = src.label;
     _curStreamId = src.id;
     SourceMemory.remember(
@@ -809,14 +868,21 @@ class _ViewState extends State<_View> {
       _skipDismissed = false;
     });
     _armResumeCoverSafetyTimer();
-    _attachSource(s.resolvedUrl,
-        startPosition: _resumeSeek.pendingStartPosition);
+    if (_videoReady) {
+      _attachSource(s.resolvedUrl,
+          startPosition: _resumeSeek.pendingStartPosition);
+    } else {
+      // The <video> does not exist yet — see _videoReady.
+      _pendingSourceUrl = s.resolvedUrl;
+      _pendingSourcePosition = _resumeSeek.pendingStartPosition;
+    }
     if (!widget.args.isLive) _markOpened();
     // The resume-seek retry loop (_onTimeUpdate) handles the launch-time
     // resume position itself — _resumeSeek is only ever constructed with a
     // non-zero targetSec for the very first episode opened (see initState/
-    // _openEpisode), so a later episode/season naturally starts at 0.
-    _video.play().toDart.catchError((_) => null);
+    // _openEpisode), so a later episode/season naturally starts at 0. Skipped
+    // when the element is not there yet: autoplay covers that case.
+    if (_videoReady) _video.play().toDart.catchError((_) => null);
   }
 
   void _retryFatal() {
@@ -1408,6 +1474,14 @@ class _ViewState extends State<_View> {
                   'details=${data.details} fatal=${data.fatal ?? false}'
                   '${resp == null ? '' : ' httpStatus=${resp.code} body=${resp.text}'}'
                   ' url=$url');
+              // An error from an instance an earlier _attachSource already
+              // replaced (episode switch, live failover, a language switch
+              // onto another source) belongs to a stream that is no longer
+              // playing — the same identical() guard _refreshTracks and the
+              // upstream monitor's callback use. Without it a fatal error
+              // arriving late from the old instance would drop its error page
+              // over the playback that is running now.
+              if (!identical(h, _hls)) return;
               // Same "only after the stream had already opened" reasoning as
               // the <video> 'error' listener above — a fatal error hls.js
               // itself gave up recovering from, at a point where the user
@@ -1427,8 +1501,13 @@ class _ViewState extends State<_View> {
                   _onPlaybackTakenOver('');
                   return;
                 }
-                setState(() => _fatalError = 'Riproduzione interrotta '
-                    '(${data.details ?? data.type ?? 'errore hls.js'}).');
+                // A node hls.js gave up on is the live failover's job, not
+                // the error page's — same move as the native <video> 'error'
+                // listener above. Nothing left to fail over to (single node,
+                // or every node already tried) falls through to the overlay.
+                if (_tryLiveFailover()) return;
+                setState(() => _fatalError =
+                    'Riproduzione interrotta (${_hlsFatalMessage(data)}).');
               }
             }).toJS);
         // How many renditions hls.js actually extracted from the master —
@@ -1497,8 +1576,10 @@ class _ViewState extends State<_View> {
     // save until _onReady clears this. The one call that must go through
     // regardless (the final save for the outgoing episode, fired from
     // _openEpisode) runs before this flag is set, so it's unaffected.
-    // Live and an already-closed row are the tracker's own no-ops.
-    if (_transitioningEpisode) return;
+    // Live and an already-closed row are the tracker's own no-ops. No
+    // <video> yet (PlaybackReady before the platform view, or leaving right
+    // away): there is no position to save.
+    if (_transitioningEpisode || !_videoReady) return;
     final pos = _video.currentTime;
     final dur = _video.duration;
     if (pos.isNaN) return;
@@ -1713,7 +1794,7 @@ class _ViewState extends State<_View> {
             IgnorePointer(
               child: AnimatedOpacity(
                 opacity: _videoStarted ? 0.0 : 1.0,
-                duration: const Duration(milliseconds: 400),
+                duration: motionDuration(const Duration(milliseconds: 400)),
                 child: _loadingBackdrop(),
               ),
             ),

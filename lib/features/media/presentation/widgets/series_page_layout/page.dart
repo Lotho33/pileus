@@ -29,6 +29,12 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
   List<EpisodeInfo> _episodes = [];
   List<EpisodeInfo> _prevEpisodes = [];
   bool _loadingEpisodes = false;
+  // True when the selected season's browse failed. _episodes is emptied on
+  // that failure too — keeping the previous season's list under the new
+  // season's label is what made a failed switch show the wrong episodes,
+  // and made every tile hand the popup the new seasonIndex with the old
+  // season's ids — so the empty state has to say which of the two happened.
+  bool _loadError = false;
   int _loadingToken = 0;
 
   // Dynamic — recomputed every build from the actual available height (see
@@ -101,6 +107,7 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
     setState(() {
       _selectedIdx = idx;
       _loadingEpisodes = true;
+      _loadError = false;
       _prevEpisodes = _episodes;
     });
     try {
@@ -132,8 +139,10 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
     } catch (_) {
       if (mounted && token == _loadingToken) {
         setState(() {
+          _episodes = [];
           _prevEpisodes = [];
           _loadingEpisodes = false;
+          _loadError = true;
         });
       }
     }
@@ -568,7 +577,8 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                 child: Align(
                                   alignment: Alignment.topCenter,
                                   child: AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 250),
+                                    duration: motionDuration(
+                                        const Duration(milliseconds: 250)),
                                     switchInCurve: AppScale.fadeCurve,
                                     switchOutCurve: AppScale.fadeCurve,
                                     child: _SeasonPosterPanel(
@@ -858,10 +868,10 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                                         Scrollable.ensureVisible(
                                                             ctx,
                                                             alignment: 0.0,
-                                                            duration:
+                                                            duration: motionDuration(
                                                                 const Duration(
                                                                     milliseconds:
-                                                                        200),
+                                                                        200)),
                                                             curve: Curves
                                                                 .easeInOut);
                                                       }
@@ -934,17 +944,61 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                     SliverToBoxAdapter(
                                       child: AnimatedOpacity(
                                         opacity: _loadingEpisodes ? 0.45 : 1.0,
-                                        duration:
-                                            const Duration(milliseconds: 200),
+                                        duration: motionDuration(
+                                            const Duration(milliseconds: 200)),
                                         child: displayEpisodes.isEmpty
                                             ? Align(
                                                 alignment: Alignment.topLeft,
-                                                child: Text(
-                                                    'Nessun episodio disponibile.',
-                                                    style: TextStyle(
-                                                        color: AppTheme.textLow,
-                                                        fontSize: sh *
-                                                            (16.0 / 1080.0))),
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                        _loadError
+                                                            ? 'Stagione non riuscita.'
+                                                            : 'Nessun episodio disponibile.',
+                                                        style: TextStyle(
+                                                            color: AppTheme
+                                                                .textLow,
+                                                            fontSize: sh *
+                                                                (16.0 /
+                                                                    1080.0))),
+                                                    // A failed season load
+                                                    // emptied the list, so
+                                                    // without this there is
+                                                    // no way back but leaving
+                                                    // the page: the retry is
+                                                    // also the only focused
+                                                    // widget left (the tiles'
+                                                    // own nodes are gone).
+                                                    if (_loadError) ...[
+                                                      const SizedBox(height: 8),
+                                                      TvFocusable(
+                                                        autofocus: true,
+                                                        onActivate: () =>
+                                                            _loadSeason(
+                                                                _selectedIdx),
+                                                        builder: (context,
+                                                                focused) =>
+                                                            Text(
+                                                          'Riprova',
+                                                          style: TextStyle(
+                                                              color: focused
+                                                                  ? AppTheme
+                                                                      .primary
+                                                                  : AppTheme
+                                                                      .textMid,
+                                                              fontSize: sh *
+                                                                  (17.0 /
+                                                                      1080.0),
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
                                               )
                                             : Builder(builder: (context) {
                                                 // Whether a related/similar panel can be opened at the bottom.

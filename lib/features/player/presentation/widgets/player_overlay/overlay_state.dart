@@ -113,6 +113,16 @@ class PlayerOverlayState extends State<PlayerOverlay> {
   /// Skip-intro button (Up off that button).
   void focusSeekBar() => _seekBarFn.requestFocus();
 
+  /// The line under the title. [PlayerOverlay.episodeLabel] carries the
+  /// episode's own numbering when the screen knows it; without it the best
+  /// left is the position in the list, which is not the number (see the
+  /// field's doc).
+  String get _episodeLine {
+    final label = widget.episodeLabel;
+    if (label != null && label.isNotEmpty) return label;
+    return 'Episodio ${widget.episodeIndex + 1} di ${widget.episodeCount}';
+  }
+
   // Under the play/pause button while loading: the mpv cache-fill % once the
   // stream is resolved and buffering toward the first frame, otherwise the
   // plugin/backend's current resolve step + an icon for its outcome
@@ -257,7 +267,7 @@ class PlayerOverlayState extends State<PlayerOverlay> {
                   Padding(
                     padding: EdgeInsets.only(top: 6 * u),
                     child: Text(
-                      'Episodio ${widget.episodeIndex + 1} di ${widget.episodeCount}',
+                      _episodeLine,
                       style:
                           TextStyle(color: AppTheme.textMid, fontSize: 24 * u),
                     ),

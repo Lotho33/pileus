@@ -1,9 +1,11 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/grpc/auth_interceptor.dart';
-import '../../../../core/grpc/clients/auth_client.dart' show SetProfilePinResponse;
+import '../../../../core/grpc/clients/auth_client.dart'
+    show SetProfilePinResponse;
 import '../../../../core/grpc/grpc_errors.dart';
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -174,8 +176,8 @@ class _ProfileUnlockDialogState extends State<_ProfileUnlockDialog> {
                 // left/right itself, so Down is free to hand off here.
                 TvFocusable(
                   canRequestFocus: false,
-                  onDown: () => _keyboardKey.currentState?.firstFocusNode
-                      .requestFocus(),
+                  onDown: () =>
+                      _keyboardKey.currentState?.firstFocusNode.requestFocus(),
                   builder: (context, _) => OnScreenTextDisplay(
                     controller: _pinController,
                     focusNode: _fieldFn,
@@ -471,6 +473,7 @@ class _PinSetupDialogState extends State<_PinSetupDialog> {
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
     setState(() {
       _submitting = true;
       _error = null;
@@ -517,8 +520,8 @@ class _PinSetupDialogState extends State<_PinSetupDialog> {
               children: [
                 TvFocusable(
                   canRequestFocus: false,
-                  onDown: () => _keyboardKey.currentState?.firstFocusNode
-                      .requestFocus(),
+                  onDown: () =>
+                      _keyboardKey.currentState?.firstFocusNode.requestFocus(),
                   builder: (context, _) => OnScreenTextDisplay(
                     controller: _pinController,
                     focusNode: _fieldFn,

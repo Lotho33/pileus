@@ -478,7 +478,7 @@ class _RelatedCard extends StatelessWidget {
           Scrollable.ensureVisible(
             context,
             alignment: 0.1,
-            duration: const Duration(milliseconds: 200),
+            duration: motionDuration(const Duration(milliseconds: 200)),
             curve: Curves.easeOut,
           );
         });

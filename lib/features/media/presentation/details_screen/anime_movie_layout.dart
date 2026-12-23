@@ -52,7 +52,7 @@ class _AnimeMovieLayout extends StatelessWidget {
                 DetailsReveal.ready(ctx);
                 return Image(image: image, fit: BoxFit.cover);
               },
-              fadeInDuration: const Duration(milliseconds: 300),
+              fadeInDuration: motionDuration(const Duration(milliseconds: 300)),
               errorWidget: (ctx, __, ___) {
                 DetailsReveal.ready(ctx);
                 return const SizedBox.shrink();
@@ -280,8 +280,9 @@ class _AnimeMovieLayout extends StatelessWidget {
                                             fit: BoxFit.cover,
                                             memCacheWidth:
                                                 cacheWidthFor(context, posterW),
-                                            fadeInDuration: const Duration(
-                                                milliseconds: 200),
+                                            fadeInDuration: motionDuration(
+                                                const Duration(
+                                                    milliseconds: 200)),
                                             placeholder: (_, __) =>
                                                 const PosterSkeleton(),
                                             errorWidget: (_, __, ___) =>

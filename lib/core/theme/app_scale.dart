@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../perf_profile.dart';
+import '../motion.dart';
 
 /// The app's actual responsive scale — every ratio here already existed,
 /// duplicated, across home_screen.dart (_PluginNavItem/_NavAction),
@@ -93,7 +94,8 @@ abstract final class AppScale {
   /// none with Hardware modesto, the essential mode for weak hardware —
   /// it switches at once (as pileus-vega's motionOn). Not for the row
   /// glide, which stays.
-  static Duration motion(Duration d) => lowPowerUi ? Duration.zero : d;
+  static Duration motion(Duration d) =>
+      lowPowerUi ? Duration.zero : motionDuration(d);
 
   /// A dialog's way in and out (showDialog's animationStyle): none with
   /// Hardware modesto, the default fade otherwise.

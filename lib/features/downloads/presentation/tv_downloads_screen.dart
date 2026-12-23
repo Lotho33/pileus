@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/clients/media_client.dart' show DownloadInfo;
+import '../../../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/utils/back_dispatch.dart';
@@ -78,6 +79,18 @@ class _ViewState extends State<_View> {
     });
   }
 
+  /// The poll can drop the series that is open — its last episode deleted
+  /// here or on another device — and [_open] is only cleared by the user.
+  /// Left as it is, the header keeps naming a series that is no longer on
+  /// screen (next to "Nessun download") and the next Back press is spent
+  /// re-closing a group that does not exist instead of leaving the page.
+  void _dropGoneGroup(DownloadsListState state) {
+    final open = _open;
+    if (open == null || state is! DownloadsListLoaded) return;
+    if (groupDownloads(state.downloads).any((g) => g.key == open.key)) return;
+    setState(() => _open = null);
+  }
+
   FocusNode _nodeFor(String key) => _nodes.putIfAbsent(key, () => FocusNode());
 
   @override
@@ -113,7 +126,8 @@ class _ViewState extends State<_View> {
                       .requestFocus(),
                 ),
                 Expanded(
-                  child: BlocBuilder<DownloadsListCubit, DownloadsListState>(
+                  child: BlocConsumer<DownloadsListCubit, DownloadsListState>(
+                    listener: (_, state) => _dropGoneGroup(state),
                     builder: (context, state) => switch (state) {
                       DownloadsListLoading() =>
                         const Center(child: PileusSpinner(size: 48)),
@@ -307,17 +321,33 @@ class _DownloadRow extends StatelessWidget {
         onCancel: cancellable
             ? () {
                 Navigator.of(dialogCtx).pop();
-                cubit.cancelDownload(info.downloadId);
+                _run(context, () => cubit.cancelDownload(info.downloadId),
+                    'Impossibile annullare il download');
               }
             : null,
         onDelete: !cancellable
             ? () {
                 Navigator.of(dialogCtx).pop();
-                cubit.deleteDownload(info.downloadId);
+                _run(context, () => cubit.deleteDownload(info.downloadId),
+                    'Impossibile eliminare il download');
               }
             : null,
       ),
     );
+  }
+
+  /// Same failure surfacing as the mobile page's `_run`
+  /// (downloads_page.dart): these two used to be fire-and-forget, so a
+  /// refused cancel/delete was dropped with no trace at all.
+  Future<void> _run(BuildContext context, Future<void> Function() action,
+      String failure) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await action();
+    } catch (e) {
+      messenger
+          .showSnackBar(SnackBar(content: Text('$failure: ${grpcMessage(e)}')));
+    }
   }
 
   // Resume point + progressive-format hint: see downloadPlaybackExtra.

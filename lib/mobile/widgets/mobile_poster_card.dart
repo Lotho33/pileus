@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/image_sizing.dart';
@@ -69,7 +70,8 @@ class MobilePosterCard extends StatelessWidget {
                                 posterSrc(item.posterUrl, imgW, proxy: true),
                             memCacheWidth: imgW,
                             fit: BoxFit.cover,
-                            fadeInDuration: const Duration(milliseconds: 180),
+                            fadeInDuration: motionDuration(
+                                const Duration(milliseconds: 180)),
                             placeholder: (_, __) =>
                                 const ColoredBox(color: AppTheme.surface2),
                             errorWidget: (_, __, ___) =>

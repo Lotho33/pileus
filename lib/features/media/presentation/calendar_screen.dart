@@ -100,6 +100,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Future<void> _load() async {
+    // The chip can be pressed again while an answer is still open (the TV's
+    // key repeat): only the last request started may write its answer, or a
+    // slow superseded one would leave the old list under the new filter.
+    final token = ++_loadToken;
     setState(() {
       _loading = true;
       _error = null;
@@ -107,7 +111,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     try {
       final r = await _repo.getCalendar(
           days: kCalendarDays, followedOnly: _followedOnly);
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _data = r;
         _loading = false;
@@ -118,13 +122,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
       if (_followedOnly && !_everyPluginAsked) {
         _everyPluginAsked = true;
         _repo.getCalendar(days: kCalendarDays).then((all) {
+          // Not tied to the token: the plugins that answer don't depend on
+          // the filter, and this is asked only once.
           if (mounted) {
             setState(() => _seen.addAll(all.entries.map((e) => e.pluginId)));
           }
         }).catchError((_) {});
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _error = e;
         _loading = false;
@@ -133,6 +139,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   bool _everyPluginAsked = false;
+  int _loadToken = 0;
 
   void _toggleMine() {
     _followedOnly = !_followedOnly;
@@ -256,14 +263,25 @@ class _CalendarScreenState extends State<CalendarScreen> {
     Widget body;
     if (_loading && _data == null) {
       body = const Center(child: CircularProgressIndicator());
-    } else if (_error != null && _data == null) {
-      final old = _error is GrpcError &&
-          (_error as GrpcError).code == StatusCode.unimplemented;
+    } else if (_error != null) {
+      // Also after a failed reload with a list already on screen: keeping
+      // only the old list would show it under the new filter with no
+      // message and no "Riprova".
+      final code = _error is GrpcError ? (_error as GrpcError).code : null;
+      final old = code == StatusCode.unimplemented;
+      // DEADLINE_EXCEEDED is the client's own timeout and UNAVAILABLE a
+      // connection that went away: neither message was written by the server
+      // for display (see grpcMessage), so grpc-dart's English "Deadline
+      // exceeded" would land here verbatim, saying nothing about the server.
+      final slow =
+          code == StatusCode.deadlineExceeded || code == StatusCode.unavailable;
       body = _Message(
         u: u,
         text: old
             ? 'Questo server non ha ancora il calendario delle uscite.'
-            : grpcMessage(_error!),
+            : slow
+                ? 'Il server non ha risposto in tempo.'
+                : grpcMessage(_error!),
         action: old ? null : 'Riprova',
         onAction: old ? null : _load,
       );
@@ -505,7 +523,14 @@ class _Row extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8 * u),
                           image: DecorationImage(
-                            image: image,
+                            // imageBuilder receives the provider unwrapped:
+                            // memCacheWidth applied only to the widget
+                            // octo_image built and then threw away.
+                            // Re-wrapping shares that ResizeImageKey, so the
+                            // thumb is decoded once at cacheWidth instead of
+                            // a second time at its native resolution.
+                            image: ResizeImage.resizeIfNeeded(
+                                cacheWidthFor(context, thumbW), null, image),
                             fit: BoxFit.cover,
                             colorFilter: dim
                                 ? const ColorFilter.mode(

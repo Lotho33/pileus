@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/theme/app_theme.dart';
 
 /// A titled horizontal carousel for the desktop home. Hover reveals paging
@@ -71,8 +72,8 @@ class _MediaRowState extends State<MediaRow> {
     final delta = (step <= 0 ? vp : step).toDouble();
     final target =
         (_c.offset + dir * delta).clamp(0.0, _c.position.maxScrollExtent);
-    _c.animateTo(target,
-        duration: const Duration(milliseconds: 280),
+    motionScrollTo(_c.position, target,
+        duration: motionDuration(const Duration(milliseconds: 280)),
         curve: Curves.easeOutCubic);
   }
 
@@ -160,7 +161,7 @@ class _Chevron extends StatelessWidget {
       bottom: 0,
       child: AnimatedOpacity(
         opacity: visible ? 1 : 0,
-        duration: const Duration(milliseconds: 120),
+        duration: motionDuration(const Duration(milliseconds: 120)),
         child: IgnorePointer(
           ignoring: !visible,
           child: MouseRegion(

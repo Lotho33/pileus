@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../../../core/motion.dart';
 import '../../../../core/grpc/clients/media_client.dart' show MyListItem;
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -92,13 +93,10 @@ class TvMyListChip extends StatelessWidget {
           focusNode: focusNode,
           onLeft: onLeft,
           onRight: onRight,
-          onActivate: () => toggleMyListWithFeedback(
-              ScaffoldMessenger.of(context), item),
-          builder: (context, focused) => detailsSecondaryChip(
-              context,
-              focused,
-              saved ? Icons.check_rounded : Icons.add_rounded,
-              'La mia lista'),
+          onActivate: () =>
+              toggleMyListWithFeedback(ScaffoldMessenger.of(context), item),
+          builder: (context, focused) => detailsSecondaryChip(context, focused,
+              saved ? Icons.check_rounded : Icons.add_rounded, 'La mia lista'),
         );
       },
     );
