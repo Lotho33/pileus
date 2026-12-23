@@ -15,6 +15,7 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/image_sizing.dart';
 import '../features/auth/bloc/auth_bloc.dart';
 import '../features/auth/bloc/auth_event.dart';
+import '../features/auth/friendly_error.dart';
 import '../features/media/active_plugin_controller.dart';
 import '../features/media/bloc/continue_watching_bloc.dart';
 import '../features/media/bloc/continue_watching_event.dart';
@@ -639,7 +640,20 @@ class _CatalogRow extends StatelessWidget {
             },
           );
         } else if (s is DiscoveryError) {
-          return const SizedBox.shrink();
+          // A failed load used to render nothing at all: the row vanished
+          // with no message and no way back. Nothing else brings it back
+          // either — LiveRowsRefresher and the logo retry only send
+          // RefreshCatalogEvent, which _onRefreshCatalog drops unless the
+          // state is already DiscoveryLoaded — so only the user's own
+          // pull-to-refresh ever recovered it.
+          body = _RowErrorBody(
+            message: friendlyOperationErrorMessage(s.errorCode),
+            onRetry: () => bloc.add(LoadCatalogEvent(
+              pluginId: pluginId,
+              catalogId: def.id,
+              cacheTtlSeconds: def.cacheTtlSeconds,
+            )),
+          );
         } else {
           body = ListView.separated(
             scrollDirection: Axis.horizontal,
@@ -677,6 +691,39 @@ class _CatalogRow extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Body of a catalog row whose load failed: what went wrong plus the only
+/// action that recovers it (a fresh LoadCatalogEvent — a RefreshCatalogEvent
+/// would be dropped, see _CatalogRow's DiscoveryError branch).
+class _RowErrorBody extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _RowErrorBody({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline_rounded,
+              color: AppTheme.textLow, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppTheme.textMid, fontSize: 13),
+            ),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('Riprova')),
+        ],
+      ),
     );
   }
 }
