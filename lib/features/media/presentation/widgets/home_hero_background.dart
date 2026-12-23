@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/grpc/clients/media_client.dart';
 import '../../../../core/perf_profile.dart';
+import '../../../../core/theme/app_scale.dart';
 import '../../../../core/utils/image_sizing.dart';
 import '../../../../shared/sdui/sport_theme.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
@@ -112,9 +113,14 @@ class _HomeHeroBackgroundState extends State<HomeHeroBackground> {
             imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
             imageUrl: backdropSrc(url, srcW, proxy: true),
             fit: BoxFit.cover,
-            alignment: const Alignment(0, -0.25),
+            // Confined (hardware modesto) the box is ~2.4:1, wider than a
+            // 16:9 backdrop: what doesn't fit goes off the bottom only, so
+            // heads and titles at the top of the picture stay whole.
+            alignment: widget.confined
+                ? Alignment.topCenter
+                : const Alignment(0, -0.25),
             memCacheWidth: srcW,
-            fadeInDuration: const Duration(milliseconds: 200),
+            fadeInDuration: AppScale.motion(const Duration(milliseconds: 200)),
             errorWidget: (_, __, ___) => const SizedBox.shrink(),
           ),
         ),

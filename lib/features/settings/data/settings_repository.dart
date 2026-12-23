@@ -46,6 +46,7 @@ class SettingsRepository {
   static const _kVodBufferSec = 'settings.vodBufferSec';
   static const _kLiveBufferSec = 'settings.liveBufferSec';
   static const _kLowPowerMode = 'settings.lowPowerMode';
+  static const _kLowPowerAutoMigrated = 'settings.lowPowerAutoMigrated';
   static const _kDiagnostics = 'settings.diagnostics';
   static const _kSoftwareVideoDecoder = 'settings.softwareVideoDecoder';
   static const _kLinuxHardwareVideo = 'settings.linuxHardwareVideo';
@@ -128,6 +129,13 @@ class SettingsRepository {
   // own toggle always wins.
   bool getLowPowerMode() => _prefs.getBool(_kLowPowerMode) ?? false;
   Future<void> setLowPowerMode(bool v) => _prefs.setBool(_kLowPowerMode, v);
+  // Back to "Automatico": main() decides from the device every launch.
+  Future<void> clearLowPowerMode() => _prefs.remove(_kLowPowerMode);
+  // One-time move of the pre-2.0 auto-written value to Automatico (main.dart).
+  bool isLowPowerAutoMigrated() =>
+      _prefs.getBool(_kLowPowerAutoMigrated) ?? false;
+  Future<void> setLowPowerAutoMigrated() =>
+      _prefs.setBool(_kLowPowerAutoMigrated, true);
 
   // Whether the low-power flag has ever been written (by the user or by the
   // auto-detect). When false, main.dart is free to set it from hardware

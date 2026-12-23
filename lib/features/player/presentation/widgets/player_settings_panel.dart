@@ -274,7 +274,8 @@ class PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                 const Divider(color: _dividerColor, height: 1),
                 Expanded(
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 160),
+                    duration:
+                        AppScale.motion(const Duration(milliseconds: 160)),
                     switchInCurve: AppScale.fadeCurve,
                     switchOutCurve: AppScale.fadeCurve,
                     child: _view == _PanelView.master
@@ -578,7 +579,7 @@ class _CloseButton extends StatelessWidget {
       onActivate: onTap,
       onDown: onDown,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: AppScale.motion(const Duration(milliseconds: 120)),
         padding: EdgeInsets.all(AppScale.space(context, 6)),
         decoration: BoxDecoration(
           color: focused
@@ -903,7 +904,8 @@ class _VolumeRow extends StatelessWidget {
                       ),
                     ),
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 100),
+                      duration:
+                          AppScale.motion(const Duration(milliseconds: 100)),
                       height: 4,
                       width: cc.maxWidth * frac,
                       decoration: BoxDecoration(

@@ -451,7 +451,7 @@ class _PluginNavItemState extends State<_PluginNavItem> {
       builder: (context, focused) {
         final active = widget.isSelected || focused;
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: AppScale.motion(const Duration(milliseconds: 180)),
           margin: EdgeInsets.symmetric(
               horizontal: sh * (16.0 / 1080.0), vertical: sh * (4.0 / 1080.0)),
           padding: EdgeInsets.symmetric(
@@ -634,7 +634,7 @@ class _NavActionState extends State<_NavAction> {
       onRight: widget.onNavigateRight,
       onEsc: widget.onEsc,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: AppScale.motion(const Duration(milliseconds: 180)),
         margin: EdgeInsets.symmetric(
             horizontal: sh * (16.0 / 1080.0), vertical: sh * (4.0 / 1080.0)),
         padding: EdgeInsets.symmetric(

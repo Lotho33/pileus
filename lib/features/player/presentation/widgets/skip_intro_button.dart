@@ -58,7 +58,7 @@ class SkipIntroButtonState extends State<SkipIntroButton> {
           onUp: widget.onExitUp,
           onRight: () => _dismissFn.requestFocus(),
           builder: (context, focused) => AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
+            duration: AppScale.motion(const Duration(milliseconds: 120)),
             padding: EdgeInsets.symmetric(
                 horizontal: AppScale.space(context, 24),
                 vertical: AppScale.space(context, 14)),
@@ -95,7 +95,7 @@ class SkipIntroButtonState extends State<SkipIntroButton> {
           onUp: widget.onExitUp,
           onLeft: () => _skipFn.requestFocus(),
           builder: (context, focused) => AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
+            duration: AppScale.motion(const Duration(milliseconds: 120)),
             padding: EdgeInsets.all(AppScale.space(context, 10)),
             decoration: BoxDecoration(
               color: Colors.black.withValues(alpha: 0.6),

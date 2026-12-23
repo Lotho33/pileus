@@ -293,7 +293,7 @@ class _DownloadRow extends StatelessWidget {
         info.status == 'scheduled' ||
         info.status == 'running' ||
         info.status == 'paused';
-    showDialog<void>(
+    showDialog<void>(animationStyle: AppScale.dialogAnimation,
       context: context,
       barrierColor: Colors.black54,
       builder: (dialogCtx) => _ActionDialog(

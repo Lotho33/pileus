@@ -29,6 +29,7 @@ Future<String?> showAvatarPicker(
   double? tileSize,
 }) {
   return showDialog<String>(
+    animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (_) => _AvatarPickerDialog(

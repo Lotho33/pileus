@@ -180,7 +180,7 @@ class _LiveCardViewState extends State<_LiveCardView> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedScale(
-          scale: _focused ? 1.05 : 1.0,
+          scale: _focused ? AppScale.zoom(1.05) : 1.0,
           duration: AppScale.focusDuration,
           curve: AppScale.focusCurve,
           child: SizedBox(
@@ -229,18 +229,20 @@ class _LiveCardViewState extends State<_LiveCardView> {
                     ),
                   ),
                 ),
-                // Sport accent strip at bottom
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
+                // Sport accent strip at bottom, clipped to the card's own
+                // rounded shape: clipping just the 3 px strip shrinks its
+                // corner radius to fit, so its ends stuck out past the
+                // card's rounded corners.
+                Positioned.fill(
                   child: ClipRRect(
-                    borderRadius: const BorderRadius.only(
-                      bottomLeft: Radius.circular(12),
-                      bottomRight: Radius.circular(12),
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: SizedBox(
+                          height: 3,
+                          width: double.infinity,
+                          child: ColoredBox(color: accent)),
                     ),
-                    child:
-                        SizedBox(height: 3, child: ColoredBox(color: accent)),
                   ),
                 ),
                 // Sport icon chip — top left

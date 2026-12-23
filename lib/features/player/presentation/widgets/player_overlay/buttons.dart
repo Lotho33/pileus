@@ -54,7 +54,7 @@ class _ShakaButton extends StatelessWidget {
       builder: (context, focused) {
         final fg = focused ? AppTheme.bg : AppTheme.textHigh;
         return AnimatedScale(
-          scale: focused ? 1.08 : 1.0,
+          scale: focused ? AppScale.zoom(1.08) : 1.0,
           duration: AppScale.focusDuration,
           curve: AppScale.focusCurve,
           child: AnimatedOpacity(

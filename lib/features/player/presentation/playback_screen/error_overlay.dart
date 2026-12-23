@@ -270,7 +270,7 @@ class _ErrorButton extends StatelessWidget {
       onLeft: onLeft,
       onRight: onRight,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: AppScale.motion(const Duration(milliseconds: 120)),
         padding: EdgeInsets.symmetric(
             horizontal: AppScale.space(context, 24),
             vertical: AppScale.space(context, 14)),

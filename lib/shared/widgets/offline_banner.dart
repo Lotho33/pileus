@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import '../../core/theme/app_scale.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/di/injection.dart';
@@ -23,7 +24,7 @@ class OfflineBanner extends StatelessWidget {
           bloc: getIt<PluginBloc>(),
           buildWhen: (a, b) => _offline(a) != _offline(b),
           builder: (context, state) => AnimatedSwitcher(
-            duration: const Duration(milliseconds: 250),
+            duration: AppScale.motion(const Duration(milliseconds: 250)),
             child: _offline(state)
                 ? Semantics(
                     liveRegion: true,

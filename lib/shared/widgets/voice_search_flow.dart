@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import '../../core/theme/app_scale.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/voice_search.dart';
@@ -17,6 +18,7 @@ Future<String?> voiceSearch(BuildContext context) async {
   final heard = VoiceSearch.listen();
   var open = true;
   final dialog = showDialog<void>(
+    animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (_) => const _Listening(),

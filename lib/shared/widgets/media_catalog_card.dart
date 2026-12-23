@@ -95,7 +95,7 @@ class MediaCatalogCard extends StatelessWidget {
       // Scale the whole column (poster + title) on focus: scaling only the
       // poster made it grow over the title sitting right below it.
       builder: (context, focused) => AnimatedScale(
-        scale: focused ? 1.08 : 1.0,
+        scale: focused ? AppScale.zoom(1.08) : 1.0,
         duration: AppScale.focusDuration,
         curve: AppScale.focusCurve,
         child: Column(
@@ -134,7 +134,8 @@ class MediaCatalogCard extends StatelessWidget {
                                 posterUrl, cacheWidthFor(context, width)),
                             fit: BoxFit.cover,
                             memCacheWidth: cacheWidthFor(context, width),
-                            fadeInDuration: const Duration(milliseconds: 200),
+                            fadeInDuration: AppScale.motion(
+                                const Duration(milliseconds: 200)),
                             placeholder: (_, __) =>
                                 const ColoredBox(color: Color(0xFF1A1A2A)),
                             errorWidget: (_, __, ___) =>

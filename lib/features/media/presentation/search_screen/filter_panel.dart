@@ -186,7 +186,8 @@ class _FilterPanelState extends State<_FilterPanel> {
                     onActivate: widget.onClose,
                     onDown: () => _moveVertical(-1, 0, 1),
                     builder: (context, focused) => AnimatedContainer(
-                      duration: const Duration(milliseconds: 120),
+                      duration:
+                          AppScale.motion(const Duration(milliseconds: 120)),
                       padding: EdgeInsets.all(AppScale.space(context, 8)),
                       decoration: BoxDecoration(
                         color: focused
@@ -250,7 +251,8 @@ class _FilterPanelState extends State<_FilterPanel> {
                   onActivate: _resetAll,
                   onUp: () => _moveVertical(_rowNodes.length, 0, -1),
                   builder: (context, focused) => AnimatedContainer(
-                    duration: const Duration(milliseconds: 120),
+                    duration:
+                        AppScale.motion(const Duration(milliseconds: 120)),
                     // 1 off for the focused 2-wide edge: same size either way.
                     padding: EdgeInsets.symmetric(
                         vertical:
@@ -626,7 +628,7 @@ class _FilterChipBtnState extends State<_FilterChipBtn> {
           });
         },
         builder: (context, focused) => AnimatedContainer(
-          duration: const Duration(milliseconds: 130),
+          duration: AppScale.motion(const Duration(milliseconds: 130)),
           // 1 off for the focused 2-wide edge: the chips in the Wrap
           // don't shift when focus moves.
           padding: EdgeInsets.symmetric(

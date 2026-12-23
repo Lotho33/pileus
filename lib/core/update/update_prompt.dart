@@ -37,6 +37,7 @@ Future<void> maybePromptForUpdate(BuildContext context,
   if (!context.mounted) return;
 
   await showDialog<void>(
+    animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (dialogCtx) => TvFocusable(

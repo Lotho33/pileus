@@ -265,7 +265,7 @@ class _PosterCardViewState extends State<_PosterCardView> {
         onTap: widget.onTap,
         onLongPress: widget.onLongPress,
         child: AnimatedScale(
-          scale: _focused ? 1.07 : 1.0,
+          scale: _focused ? AppScale.zoom(1.07) : 1.0,
           duration: AppScale.focusDuration,
           curve: AppScale.focusCurve,
           child: AnimatedContainer(
@@ -300,7 +300,8 @@ class _PosterCardViewState extends State<_PosterCardView> {
                               proxy: true),
                           fit: BoxFit.cover,
                           memCacheWidth: cacheWidthFor(context, widget.width),
-                          fadeInDuration: const Duration(milliseconds: 200),
+                          fadeInDuration: AppScale.motion(
+                              const Duration(milliseconds: 200)),
                           placeholder: (_, __) =>
                               const ColoredBox(color: AppTheme.surface2),
                           errorWidget: (_, __, ___) =>

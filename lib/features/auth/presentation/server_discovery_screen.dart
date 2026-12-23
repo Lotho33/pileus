@@ -625,7 +625,7 @@ class _GradientButton extends StatelessWidget {
         });
       },
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: AppScale.motion(const Duration(milliseconds: 150)),
         height: AppScale.space(context, 56),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),

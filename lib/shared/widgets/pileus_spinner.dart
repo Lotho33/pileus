@@ -206,7 +206,7 @@ class _PileusLoadingSwitcherState extends State<PileusLoadingSwitcher> {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
+      duration: AppScale.motion(const Duration(milliseconds: 220)),
       switchInCurve: AppScale.fadeCurve,
       switchOutCurve: AppScale.fadeCurve,
       child: _effectiveLoading

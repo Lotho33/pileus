@@ -209,7 +209,7 @@ class _ErrorActionButton extends StatelessWidget {
       onLeft: onLeft,
       onRight: onRight,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
+        duration: AppScale.motion(const Duration(milliseconds: 140)),
         padding: EdgeInsets.symmetric(
           horizontal: AppScale.space(context, 24),
           vertical: AppScale.space(context, 12),
@@ -227,7 +227,7 @@ class _ErrorActionButton extends StatelessWidget {
                 : AppTheme.textHigh.withValues(alpha: 0.28),
             width: 1.5,
           ),
-          boxShadow: focused
+          boxShadow: focused && AppScale.effects
               ? [
                   BoxShadow(
                     color: AppTheme.primary.withValues(alpha: 0.4),

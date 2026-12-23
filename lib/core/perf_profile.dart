@@ -17,6 +17,11 @@ library;
 
 bool lowPowerUi = false;
 
+/// What "Automatico" means on this device: the hardware check main() makes
+/// at startup (a weak Android TV box, or any TV browser). lowPowerUi is
+/// this unless the user picked Sì/No in Preferenze.
+bool lowPowerAuto = false;
+
 /// The TV interface is running (Android TV flavor, or the TV web build for
 /// Tizen/webOS) — whatever the box. Set once in main.dart / main_web_tv.dart.
 /// The lean defaults every TV gets, capable or not (see image_sizing.dart's

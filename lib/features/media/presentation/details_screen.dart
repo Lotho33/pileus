@@ -22,7 +22,6 @@ import '../../../shared/sdui/sport_theme.dart'
         livePlotWithoutStatus;
 import '../../../shared/widgets/error_retry_view.dart';
 import '../../../shared/widgets/pileus_spinner.dart';
-import '../../../shared/widgets/skeleton.dart';
 import '../../../shared/widgets/tv_focusable.dart';
 import '../bloc/details_bloc.dart';
 import '../bloc/details_event.dart';
@@ -45,6 +44,7 @@ import '../my_list.dart';
 import 'widgets/details_actions.dart';
 import 'widgets/details_info_dialog.dart';
 import 'widgets/details_common.dart';
+import 'widgets/details_reveal.dart';
 import 'widgets/series_page_layout.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
@@ -126,9 +126,11 @@ class _DetailsView extends StatelessWidget {
       // media_type, unknown until GetDetails answers), so the "continuity"
       // just meant an extra, mismatched-looking backdrop flashing in and
       // back out for however long the request takes.
-      return const KeyedSubtree(
-        key: ValueKey('loading'),
-        child: DetailsSkeleton(),
+      // The spinner on the page's background, as under DetailsReveal's
+      // cover: nothing half-built, and no seam when the page takes over.
+      return KeyedSubtree(
+        key: const ValueKey('loading'),
+        child: DetailsReveal.loading(context),
       );
     }
     if (state is DetailsError) {
@@ -203,8 +205,9 @@ class _DetailsContent extends StatelessWidget {
 
     // Anime film (format=MOVIE/SPECIAL): no episode list
     if (_isAnime(item) && !item.isDir) {
-      return _AnimeMovieLayout(
-          pluginId: pluginId, item: item, series: series, movie: movie);
+      return DetailsReveal(
+          child: _AnimeMovieLayout(
+              pluginId: pluginId, item: item, series: series, movie: movie));
     }
 
     final seasons = series?.seasons ?? <SeasonInfo>[];
@@ -229,20 +232,28 @@ class _DetailsContent extends StatelessWidget {
 
     // Anime serie: two-column with inline episode list
     if (_isAnime(item)) {
-      return AnimeLayout(
-          pluginId: pluginId, item: item, seasons: seasons, series: series);
+      return DetailsReveal(
+          child: AnimeLayout(
+              pluginId: pluginId,
+              item: item,
+              seasons: seasons,
+              series: series));
     }
 
     // TV series: two-column with inline episode list
     if (item.isDir) {
-      return SeriesLayout(
-          pluginId: pluginId, item: item, seasons: seasons, series: series);
+      return DetailsReveal(
+          child: SeriesLayout(
+              pluginId: pluginId,
+              item: item,
+              seasons: seasons,
+              series: series));
     }
 
     // Plain movie
-    return _MovieLayout(pluginId: pluginId, item: item, movie: movie);
+    return DetailsReveal(
+        child: _MovieLayout(pluginId: pluginId, item: item, movie: movie));
   }
 }
 
 // ── Shared helpers ────────────────────────────────────────────────────────────
-

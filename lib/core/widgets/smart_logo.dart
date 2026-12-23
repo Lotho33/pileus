@@ -114,6 +114,11 @@ bool _measured(LogoMeta? m) =>
 /// readability". With no [meta] (the server measures a new logo in the
 /// background) the legacy `dark` flag of the URL decides; it says the logo
 /// is dark, so it only matters on a dark background.
+///
+/// On a dark background every other logo gets a soft dark shadow: behind a
+/// hero logo is a fanart, not the theme, and a white or coloured logo
+/// vanished over a bright sky or a lit face. A dark logo keeps its light
+/// halo. (Same rule in pileus-vega's core/logo.ts.)
 LogoHalo logoHaloFor(
   String encodedUrl,
   LogoMeta? meta, {
@@ -122,9 +127,9 @@ LogoHalo logoHaloFor(
   final onLight = backgroundLuminance > 0.5;
   if (!_measured(meta)) {
     return (
-      kind: !onLight && logoDark(encodedUrl)
-          ? LogoHaloKind.light
-          : LogoHaloKind.none,
+      kind: onLight
+          ? LogoHaloKind.none
+          : (logoDark(encodedUrl) ? LogoHaloKind.light : LogoHaloKind.dark),
       strong: false,
     );
   }
@@ -133,7 +138,7 @@ LogoHalo logoHaloFor(
       ? (m.lumMid > 0.6 || m.lightShare >= 0.35
           ? LogoHaloKind.dark
           : LogoHaloKind.none)
-      : (m.halo == 'light' ? LogoHaloKind.light : LogoHaloKind.none);
+      : (m.halo == 'light' ? LogoHaloKind.light : LogoHaloKind.dark);
   return (kind: kind, strong: m.coverage < 0.2);
 }
 
@@ -241,10 +246,10 @@ class SmartLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final halo = logoHaloFor(url, meta,
-        backgroundLuminance: backgroundLuminance);
-    final size = logoDisplaySize(url, meta,
-        maxWidth: maxWidth, maxHeight: maxHeight);
+    final halo =
+        logoHaloFor(url, meta, backgroundLuminance: backgroundLuminance);
+    final size =
+        logoDisplaySize(url, meta, maxWidth: maxWidth, maxHeight: maxHeight);
     return Align(
       alignment: alignment,
       widthFactor: 1,

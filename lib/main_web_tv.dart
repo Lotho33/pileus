@@ -74,9 +74,9 @@ Future<void> runWebTvApp() async {
   // device_profile.dart makes for a known-weak Amlogic box; the Preferenze
   // toggle still lets a capable TV's owner turn it back off, same as any
   // other platform.
-  lowPowerUi = settings.isLowPowerModeSet()
-      ? settings.getLowPowerMode()
-      : true;
+  lowPowerAuto = true;
+  lowPowerUi =
+      settings.isLowPowerModeSet() ? settings.getLowPowerMode() : lowPowerAuto;
   tvUi = true;
   if (lowPowerUi) {
     PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;

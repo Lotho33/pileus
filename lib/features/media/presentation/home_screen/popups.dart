@@ -100,6 +100,7 @@ class _CardContextMenuState extends State<_CardContextMenu> {
     final router = GoRouter.of(context);
     Navigator.of(context).pop();
     showDialog<void>(
+      animationStyle: AppScale.dialogAnimation,
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.70),
       builder: (dialogCtx) => MediaDetailsPopup(

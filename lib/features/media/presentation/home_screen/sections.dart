@@ -176,7 +176,7 @@ class _RowPositionIndicator extends StatelessWidget {
             ),
           ),
           AnimatedPositioned(
-            duration: const Duration(milliseconds: 420),
+            duration: AppScale.motion(const Duration(milliseconds: 420)),
             curve: Curves.easeInOut,
             top: progress * trackSpan,
             left: 0,
@@ -253,6 +253,7 @@ class _CatalogSection extends StatelessWidget {
       return;
     }
     showDialog<void>(
+      animationStyle: AppScale.dialogAnimation,
       context: ctx,
       barrierColor: Colors.black54,
       builder: (_) => _CardContextMenu(

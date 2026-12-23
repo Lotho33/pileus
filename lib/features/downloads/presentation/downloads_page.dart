@@ -5,6 +5,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_scale.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -802,7 +803,7 @@ class _DownloadRow extends StatelessWidget {
     final cubit = context.read<DownloadsListCubit>();
     final device = DeviceDownloads.instance;
     final hasLocal = device.localPathFor(info.downloadId) != null;
-    final choice = await showDialog<String>(
+    final choice = await showDialog<String>(animationStyle: AppScale.dialogAnimation,
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surface,
@@ -838,7 +839,7 @@ class _DownloadRow extends StatelessWidget {
   Future<void> _confirmRemoveLocal(
       BuildContext context, DownloadInfo info) async {
     if (!TapGuard.acquire()) return;
-    final yes = await showDialog<bool>(
+    final yes = await showDialog<bool>(animationStyle: AppScale.dialogAnimation,
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surface,

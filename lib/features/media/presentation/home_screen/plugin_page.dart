@@ -246,13 +246,15 @@ class _PluginNotReadyPageState extends State<_PluginNotReadyPage>
                   decoration: BoxDecoration(
                     color: AppTheme.primary,
                     borderRadius: BorderRadius.circular(8),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppTheme.primary.withValues(alpha: 0.4),
-                        blurRadius: 16,
-                        spreadRadius: 1,
-                      )
-                    ],
+                    boxShadow: !AppScale.effects
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: AppTheme.primary.withValues(alpha: 0.4),
+                              blurRadius: 16,
+                              spreadRadius: 1,
+                            )
+                          ],
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

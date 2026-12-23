@@ -548,7 +548,7 @@ class _LiveSourcePanelState extends State<_LiveSourcePanel> {
       onDown: i < n - 1 ? () => _fns[i + 1].requestFocus() : null,
       onEsc: widget.onClose,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 100),
+        duration: AppScale.motion(const Duration(milliseconds: 100)),
         margin: EdgeInsets.only(
             bottom: AppScale.space(context, 6),
             left: AppScale.space(context, 14) * r.depth),

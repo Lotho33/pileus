@@ -547,8 +547,8 @@ class _EpisodeBodyState extends State<_EpisodeBody> {
                                             fit: BoxFit.cover,
                                             memCacheWidth:
                                                 cacheWidthFor(context, 460),
-                                            fadeInDuration: const Duration(
-                                                milliseconds: 200),
+                                            fadeInDuration: AppScale.motion(const Duration(
+                                                milliseconds: 200)),
                                             placeholder: (_, __) =>
                                                 const ColoredBox(
                                                     color: Color(0xFF0D0D1A)),
@@ -815,7 +815,7 @@ class _EpPlayButton extends StatelessWidget {
       onLeft: onLeft,
       onRight: onRight,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
+        duration: AppScale.motion(const Duration(milliseconds: 140)),
         padding: EdgeInsets.symmetric(horizontal: 28 * s, vertical: 18 * s),
         decoration: BoxDecoration(
           color: focused
@@ -832,7 +832,7 @@ class _EpPlayButton extends StatelessWidget {
                     : const Color(0x61FFFFFF),
             width: 1.5,
           ),
-          boxShadow: focused
+          boxShadow: focused && AppScale.effects
               ? [
                   BoxShadow(
                       color: const Color(0xFF7C6AF7).withValues(alpha: 0.45),
@@ -976,7 +976,7 @@ class _EpBackButton extends StatelessWidget {
       onActivate: onTap,
       onDown: onDown,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: AppScale.motion(const Duration(milliseconds: 120)),
         padding: EdgeInsets.symmetric(horizontal: 14 * s, vertical: 10 * s),
         decoration: BoxDecoration(
           color: focused ? const Color(0x26FFFFFF) : Colors.transparent,

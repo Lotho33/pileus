@@ -110,9 +110,12 @@ class _PreferencesBodyState extends State<_PreferencesBody> {
           horizontal: AppScale.screenHPad(context),
           vertical: AppScale.space(context, 12)),
       children: [
+        // Same sections, order and wording as pileus-vega's PreferencesPage.
+        const SettingsSectionHeader('Lingua'),
+        _PreferredLanguagePrefRow(focusNode: _firstFn),
+        SizedBox(height: AppScale.space(context, 12)),
         const SettingsSectionHeader('Sottotitoli'),
         SettingsStepperRow(
-          focusNode: _firstFn,
           label: 'Dimensione',
           value: '${data.subtitleFontSize.round()}',
           fraction: (data.subtitleFontSize - 16) / (64 - 16),
@@ -124,12 +127,13 @@ class _PreferencesBodyState extends State<_PreferencesBody> {
         _SubtitleColorRow(
             color: data.subtitleColor, onChanged: cubit.updateSubtitleColor),
         SettingsToggleRow(
-          label: 'Sfondo dietro il testo',
+          label: 'Sfondo sottotitoli',
           value: data.subtitleBgEnabled,
           onChanged: cubit.updateSubtitleBgEnabled,
         ),
         SettingsStepperRow(
-          label: 'Distanza dal fondo',
+          label: 'Posizione verticale',
+          caption: 'Distanza dal bordo inferiore',
           value: '${data.subtitleBottomPadding.round()}',
           fraction: data.subtitleBottomPadding / 300,
           onLeft: () => cubit.updateSubtitleBottomPadding(
@@ -139,12 +143,10 @@ class _PreferencesBodyState extends State<_PreferencesBody> {
         ),
         SizedBox(height: AppScale.space(context, 12)),
         const SettingsSectionHeader('Player'),
-        const _PreferredLanguagePrefRow(),
+        if (!kIsWeb && Platform.isAndroid) const _MaxVideoHeightPrefRow(),
         const _ReservePrefRow(live: false),
         const _ReservePrefRow(live: true),
-        const _LowPowerPrefRow(),
         if (!kIsWeb && Platform.isAndroid) ...[
-          const _MaxVideoHeightPrefRow(),
           const _AndroidVideoPrefRow(
             label: 'Decodifica video software',
             caption: 'Usa il decoder software al posto di quello del box '
@@ -163,11 +165,10 @@ class _PreferencesBodyState extends State<_PreferencesBody> {
             softwareDecoder: false,
           ),
         ],
-        if (!kIsWeb && Platform.isAndroid) ...[
-          SizedBox(height: AppScale.space(context, 12)),
-          const SettingsSectionHeader('Schermo TV'),
-          const _OverscanPrefRow(),
-        ],
+        SizedBox(height: AppScale.space(context, 12)),
+        const SettingsSectionHeader('Interfaccia'),
+        const _LowPowerPrefRow(),
+        if (!kIsWeb && Platform.isAndroid) const _OverscanPrefRow(),
         SizedBox(height: AppScale.space(context, 12)),
         // The perf log goes to adb logcat — nothing to read it with on a TV
         // browser.
@@ -209,7 +210,7 @@ class _OverscanPrefRowState extends State<_OverscanPrefRow> {
   @override
   Widget build(BuildContext context) {
     return SettingsStepperRow(
-      label: 'Margine schermo (overscan)',
+      label: 'Margine schermo',
       value: '${_pct.toStringAsFixed(1)}%',
       fraction: _pct / SettingsRepository.overscanPercentMax,
       onLeft: () => _nudge(-1),
@@ -342,7 +343,7 @@ class _AndroidVideoPrefRowState extends State<_AndroidVideoPrefRow> {
   }
 }
 
-/// "Modalità hardware modesto" — see SettingsRepository.getLowPowerMode.
+/// "Hardware modesto" — see SettingsRepository.getLowPowerMode.
 /// Self-contained like _ReservePrefRow: the player re-reads it on the next
 /// playback, nothing else observes it.
 /// "Lingua preferita" — which language version a Play picks (dubbed
@@ -350,7 +351,8 @@ class _AndroidVideoPrefRowState extends State<_AndroidVideoPrefRow> {
 /// profile: see SettingsRepository.getPreferredLanguage and
 /// source_preference.dart.
 class _PreferredLanguagePrefRow extends StatefulWidget {
-  const _PreferredLanguagePrefRow();
+  final FocusNode? focusNode;
+  const _PreferredLanguagePrefRow({this.focusNode});
 
   @override
   State<_PreferredLanguagePrefRow> createState() =>
@@ -365,6 +367,7 @@ class _PreferredLanguagePrefRowState extends State<_PreferredLanguagePrefRow> {
   @override
   Widget build(BuildContext context) {
     return SettingsToggleRow(
+      focusNode: widget.focusNode,
       label: 'Preferisci la versione originale sottotitolata',
       caption: 'Spenta: italiano. Al Play parte questa versione quando c\'è; '
           'si può sempre scegliere l\'altra dalla scheda del titolo.',
@@ -387,23 +390,42 @@ class _LowPowerPrefRow extends StatefulWidget {
 
 class _LowPowerPrefRowState extends State<_LowPowerPrefRow> {
   final _repo = getIt<SettingsRepository>();
-  late bool _on = _repo.getLowPowerMode();
+  // null = Automatico (follows lowPowerAuto, the device check in main()).
+  late bool? _forced =
+      _repo.isLowPowerModeSet() ? _repo.getLowPowerMode() : null;
+
+  static const _cycle = <bool?>[null, true, false];
+
+  String get _label => _forced == null
+      ? 'Automatico (${lowPowerAuto ? 'attivo' : 'non attivo'})'
+      : (_forced! ? 'Sì' : 'No');
+
+  void _step(int dir) {
+    final n = _cycle.length;
+    final next = _cycle[(_cycle.indexOf(_forced) + dir + n) % n];
+    setState(() => _forced = next);
+    if (next == null) {
+      _repo.clearLowPowerMode();
+    } else {
+      _repo.setLowPowerMode(next);
+    }
+    // UI-side effects (no blur shaders, no route-scale) take effect on the
+    // next screen build. A full effect still wants a restart (image-cache
+    // ceiling is set once in main()).
+    lowPowerUi = next ?? lowPowerAuto;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SettingsToggleRow(
-      label: 'Modalità hardware modesto',
-      caption: 'Riduce blur ed effetti dell\'interfaccia su box lenti a '
-          'scapito di un filo di resa visiva.',
-      value: _on,
-      onChanged: (v) {
-        setState(() => _on = v);
-        _repo.setLowPowerMode(v);
-        // UI-side effects (no blur shaders, no route-scale) take effect
-        // on the next screen build. A full effect still wants a restart
-        // (image-cache ceiling is set once in main()).
-        lowPowerUi = v;
-      },
+    return SettingsStepperRow(
+      label: 'Hardware modesto',
+      value: _label,
+      onLeft: () => _step(-1),
+      onRight: () => _step(1),
+      onActivate: () => _step(1),
+      caption: 'Meno effetti grafici (aloni, ingrandimenti, dissolvenze) e '
+          'immagini più leggere. Automatico lo attiva sui box più lenti. '
+          'Vale per questo dispositivo.',
     );
   }
 }
@@ -484,7 +506,7 @@ class _SubtitleColorRowState extends State<_SubtitleColorRow> {
       onFocusChange: (f) => setState(() => _focused = f),
       child: SettingsCard(
         focused: _focused,
-        label: 'Colore',
+        label: 'Colore testo',
         trailing: SubtitleColorSwatches(
           colors: SubtitleStyleSection.colors,
           selectedColor: widget.color,

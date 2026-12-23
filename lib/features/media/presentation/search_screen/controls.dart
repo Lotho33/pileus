@@ -73,7 +73,7 @@ class _IconBtnState extends State<_IconBtn> {
       onRight: widget.onRight,
       onDown: widget.onDown,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: AppScale.motion(const Duration(milliseconds: 120)),
         padding: EdgeInsets.all(widget.size * 0.50),
         decoration: BoxDecoration(
           color: focused
@@ -143,7 +143,7 @@ class _FilterBtnState extends State<_FilterBtn> {
       onLeft: widget.onNavigateLeft,
       onDown: widget.onNavigateDown,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: AppScale.motion(const Duration(milliseconds: 120)),
         // 1 off for the focused 2-wide edge: same size either way.
         padding: EdgeInsets.symmetric(
             horizontal: widget.barH * 0.30 - (focused ? 1 : 0),

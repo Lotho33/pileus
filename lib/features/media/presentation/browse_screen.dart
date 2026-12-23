@@ -195,7 +195,7 @@ class _BackButton extends StatelessWidget {
       onActivate: onTap,
       onEsc: onTap,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: AppScale.motion(const Duration(milliseconds: 120)),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: focused
@@ -315,7 +315,7 @@ class _EpisodeTile extends StatelessWidget {
       autofocus: autofocus,
       onActivate: navigate,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
+        duration: AppScale.motion(const Duration(milliseconds: 140)),
         margin: EdgeInsets.only(bottom: tileH * 0.07),
         padding: EdgeInsets.symmetric(
             horizontal: tileH * 0.26, vertical: tileH * 0.22),

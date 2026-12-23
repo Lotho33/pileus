@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_scale.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/settings/dialog_action_button.dart';
@@ -10,6 +11,7 @@ import '../server_diagnostics.dart';
 /// answers now (server_diagnostics.dart). [tv]: D-pad buttons and Back.
 Future<void> showServerInfoDialog(BuildContext context, {bool tv = false}) {
   return showDialog<void>(
+    animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (dialogCtx) => _ServerInfoDialog(tv: tv),

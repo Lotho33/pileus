@@ -392,7 +392,7 @@ class _CwMenuButtonState extends State<CwMenuButton> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: AppScale.motion(const Duration(milliseconds: 160)),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             color: _focused

@@ -32,6 +32,8 @@ class _ContinueWatchingStrip extends StatefulWidget {
 
 class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
   int _focusedIndex = 0;
+  // First card in view (see edgeScrollFirst).
+  int _first = 0;
   late List<FocusNode> _fns;
 
   double _cardW = 0;
@@ -180,6 +182,7 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
   // card or opens the side nav on the first one; a held Left (routed to
   // _navigateLeftRepeat by the card via HeldKeyGate) only ever steps.
   void _navigateLeft(int i) {
+    if (!RowHoldPacer.mayStep) return;
     if (i > 0) {
       _fns[i - 1].requestFocus();
     } else {
@@ -188,6 +191,7 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
   }
 
   void _navigateLeftRepeat(int i) {
+    if (!RowHoldPacer.mayStep) return;
     if (i > 0) _fns[i - 1].requestFocus();
   }
 
@@ -230,6 +234,7 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
     final lookupId = item.parentID.isNotEmpty ? item.parentID : item.playableID;
     final router = GoRouter.of(ctx);
     showDialog<void>(
+      animationStyle: AppScale.dialogAnimation,
       context: ctx,
       barrierColor: Colors.black.withValues(alpha: 0.70),
       builder: (dialogCtx) => MediaDetailsPopup(
@@ -248,8 +253,12 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
 
   @override
   Widget build(BuildContext context) {
-    final scrollIdx = _focusedIndex.clamp(
-        0, (widget.items.length - _visibleCards).clamp(0, 9999));
+    _first = edgeScrollFirst(
+        first: _first,
+        focused: _focusedIndex,
+        visible: _visibleCards,
+        count: widget.items.length);
+    final scrollIdx = _first;
     final translateX = scrollIdx * (_cardW + _cardGap);
 
     final row = Padding(
@@ -270,8 +279,11 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
               onDelete: () => _onDelete(context, widget.items[i]),
               onLeft: () => _navigateLeft(i),
               onLeftRepeat: () => _navigateLeftRepeat(i),
-              onRight:
-                  i < _fns.length - 1 ? () => _fns[i + 1].requestFocus() : null,
+              onRight: i < _fns.length - 1
+                  ? () {
+                      if (RowHoldPacer.mayStep) _fns[i + 1].requestFocus();
+                    }
+                  : null,
               onUp: widget.onNavigateUp,
               onDown: widget.onNavigateDown,
               onHoldChanged: widget.onNavigateHoldChanged,
@@ -286,34 +298,36 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
       ),
     );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: _cardH + _scaleOvf * 2,
-          child: ClipRect(
-            child: OverflowBox(
-              maxWidth: double.infinity,
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: _scaleOvf),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: translateX),
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutCubic,
-                  builder: (_, tx, __) => Transform.translate(
-                    offset: Offset(-tx, 0),
-                    child: row,
+    return RowHoldPaced(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            height: _cardH + _scaleOvf * 2,
+            child: ClipRect(
+              child: OverflowBox(
+                maxWidth: double.infinity,
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: _scaleOvf),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: translateX),
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    builder: (_, tx, __) => Transform.translate(
+                      offset: Offset(-tx, 0),
+                      child: row,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-        SizedBox(height: MediaQuery.sizeOf(context).height * (20.0 / 1080.0)),
-        SizedBox(height: MediaQuery.sizeOf(context).height * (24.0 / 1080.0)),
-      ],
+          SizedBox(height: MediaQuery.sizeOf(context).height * (20.0 / 1080.0)),
+          SizedBox(height: MediaQuery.sizeOf(context).height * (24.0 / 1080.0)),
+        ],
+      ),
     );
   }
 }
@@ -421,6 +435,7 @@ class _ContinueWatchingCardState extends State<_ContinueWatchingCard> {
 
   void _showContextMenu(BuildContext ctx) {
     showDialog<void>(
+      animationStyle: AppScale.dialogAnimation,
       context: ctx,
       barrierColor: Colors.black54,
       builder: (dialogCtx) => _CwContextMenu(
@@ -596,7 +611,8 @@ class _ContinueWatchingCardState extends State<_ContinueWatchingCard> {
                               proxy: true),
                           fit: BoxFit.cover,
                           memCacheWidth: cacheWidthFor(context, widget.width),
-                          fadeInDuration: const Duration(milliseconds: 200),
+                          fadeInDuration: AppScale.motion(
+                              const Duration(milliseconds: 200)),
                           errorWidget: (_, __, ___) =>
                               const ColoredBox(color: Color(0xFF1A1A2A)),
                         )
@@ -730,26 +746,27 @@ class _ContinueWatchingCardState extends State<_ContinueWatchingCard> {
               // "Nuovo episodio": the bottom holds title and progress.
               ...cardBadgeOverlay(widget.item.badge,
                   top: true, fontSize: AppScale.caption(context)),
-              // Progress bar — on top of gradient, well visible
+              // Progress bar — on top of gradient, well visible. Clipped
+              // to the whole card's rounded shape: clipping just the 5 px
+              // bar shrinks its corner radius to fit, so its ends stuck
+              // out past the card's rounded corners.
               if (widget.item.progressFraction > 0)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
+                Positioned.fill(
                   child: IgnorePointer(
                     child: ClipRRect(
-                      borderRadius: const BorderRadius.only(
-                        bottomLeft: Radius.circular(10),
-                        bottomRight: Radius.circular(10),
-                      ),
-                      child: SizedBox(
-                        height: 5,
-                        child: LinearProgressIndicator(
-                          value: widget.item.progressFraction,
-                          backgroundColor:
-                              AppTheme.textHigh.withValues(alpha: 0.22),
-                          valueColor:
-                              const AlwaysStoppedAnimation(AppTheme.primary),
+                      borderRadius: const BorderRadius.all(Radius.circular(10)),
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: SizedBox(
+                          height: 5,
+                          width: double.infinity,
+                          child: LinearProgressIndicator(
+                            value: widget.item.progressFraction,
+                            backgroundColor:
+                                AppTheme.textHigh.withValues(alpha: 0.22),
+                            valueColor:
+                                const AlwaysStoppedAnimation(AppTheme.primary),
+                          ),
                         ),
                       ),
                     ),

@@ -323,8 +323,7 @@ class _EpisodePopupState extends State<_EpisodePopup> {
                                                 : BoxFit.contain,
                                             memCacheWidth: cacheWidthFor(
                                                 context, maxDialogW),
-                                            fadeInDuration: const Duration(
-                                                milliseconds: 200),
+                                            fadeInDuration: AppScale.motion(const Duration(milliseconds: 200)),
                                             placeholder: (_, __) =>
                                                 const ColoredBox(
                                                     color: Color(0xFF111120)),

@@ -146,6 +146,7 @@ class _EpisodeTileRowState extends State<_EpisodeTileRow> {
         perf('episode_tile_row: openPopup '
             '${widget.pluginId}/${widget.item.id}');
         showDialog(
+          animationStyle: AppScale.dialogAnimation,
           context: context,
           barrierColor: Colors.black.withValues(alpha: 0.75),
           builder: (_) => _EpisodePopup(
@@ -241,7 +242,7 @@ class _EpisodeTileRowState extends State<_EpisodeTileRow> {
         child: GestureDetector(
           onTap: openPopup,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
+            duration: AppScale.motion(const Duration(milliseconds: 140)),
             margin: EdgeInsets.symmetric(vertical: vMargin),
             padding: EdgeInsets.symmetric(horizontal: 20, vertical: vPad),
             decoration: BoxDecoration(

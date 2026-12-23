@@ -142,10 +142,20 @@ void main() async {
   final profile = await readDeviceProfile();
   perf('main: device profile $profile');
   isAndroidTv = profile.isTv;
-  if (!settings.isLowPowerModeSet() && profile.isWeak) {
-    await settings.setLowPowerMode(true);
+  // "Hardware modesto" is Automatico unless picked by hand. Up to 1.9.9 the
+  // automatic choice was stored as a forced "on" at a weak box's first
+  // launch: a stored value equal to today's check is that, not a choice, so
+  // it goes back to Automatico, once.
+  lowPowerAuto = profile.isWeak;
+  if (!settings.isLowPowerAutoMigrated()) {
+    if (settings.isLowPowerModeSet() &&
+        settings.getLowPowerMode() == lowPowerAuto) {
+      await settings.clearLowPowerMode();
+    }
+    await settings.setLowPowerAutoMigrated();
   }
-  lowPowerUi = settings.getLowPowerMode();
+  lowPowerUi =
+      settings.isLowPowerModeSet() ? settings.getLowPowerMode() : lowPowerAuto;
   tvUi = true;
   applyAndroidVideoSettings(settings, tvSwitches: true);
   // The TV UI also runs on a desktop (Linux/Windows) through mpv.

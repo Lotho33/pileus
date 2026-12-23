@@ -218,7 +218,7 @@ class _SeriesRelatedCarouselState extends State<_SeriesRelatedCarousel> {
                 final cardW = posterH / 1.5; // poster is exactly _w * 1.5
                 final cardGap = (cardW * 0.10).clamp(8.0, 20.0);
                 return AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
+                  duration: AppScale.motion(const Duration(milliseconds: 200)),
                   switchInCurve: AppScale.fadeCurve,
                   switchOutCurve: AppScale.fadeCurve,
                   // ListView (non-builder) → all items eagerly built → all
@@ -256,6 +256,7 @@ class _SeriesRelatedCarouselState extends State<_SeriesRelatedCarousel> {
                                   final target =
                                       '/details/${widget.pluginId}/${Uri.encodeComponent(id)}';
                                   showDialog<void>(
+                                    animationStyle: AppScale.dialogAnimation,
                                     context: context,
                                     barrierColor: Colors.black54,
                                     // The home's "Dettagli" popup, so both
@@ -495,7 +496,7 @@ class _RelatedCard extends StatelessWidget {
             Stack(
               children: [
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 140),
+                  duration: AppScale.motion(const Duration(milliseconds: 140)),
                   width: _w,
                   height: _w * 1.5,
                   decoration: BoxDecoration(
@@ -504,7 +505,7 @@ class _RelatedCard extends StatelessWidget {
                       color: focused ? AppTheme.primary : Colors.transparent,
                       width: 2.5,
                     ),
-                    boxShadow: focused
+                    boxShadow: focused && AppScale.effects
                         ? [
                             BoxShadow(
                                 color: AppTheme.primary.withValues(alpha: 0.45),
@@ -526,7 +527,8 @@ class _RelatedCard extends StatelessWidget {
                                 posterSrc(poster, cacheWidthFor(context, _w)),
                             fit: BoxFit.cover,
                             memCacheWidth: cacheWidthFor(context, _w),
-                            fadeInDuration: const Duration(milliseconds: 200),
+                            fadeInDuration: AppScale.motion(
+                                const Duration(milliseconds: 200)),
                             placeholder: (_, __) => const PosterSkeleton(),
                             errorWidget: (_, __, ___) =>
                                 PlaceholderPoster(title: title),

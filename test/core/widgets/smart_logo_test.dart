@@ -62,10 +62,12 @@ void main() {
     expect(find.byType(RepaintBoundary), findsWidgets);
   });
 
-  testWidgets('no halo asked for: just the logo', (tester) async {
+  testWidgets('dark background, no light halo asked for: a dark shadow',
+      (tester) async {
     final tints = await pump(tester, meta: _meta());
-    expect(tints, [null]);
-    expect(find.byType(ImageFiltered), findsNothing);
+    expect(tints, hasLength(2));
+    expect(tints.first!.toARGB32() & 0xFFFFFF, 0);
+    expect(find.byType(ImageFiltered), findsOneWidget);
   });
 
   testWidgets('light background: dark halo only for a light logo',
@@ -91,11 +93,13 @@ void main() {
     tints = await pump(tester, url: dark, meta: LogoMeta()); // unset proto
     expect(tints, hasLength(2));
 
+    // Not dark (or unknown): the dark shadow every other logo gets.
     tints = await pump(tester, url: 'https://x/logo.png|800|200|0');
-    expect(tints, [null]);
+    expect(tints, hasLength(2));
+    expect(tints.first!.toARGB32() & 0xFFFFFF, 0);
 
     tints = await pump(tester, url: 'https://x/logo.png');
-    expect(tints, [null]);
+    expect(tints, hasLength(2));
   });
 
   testWidgets('low power: outline of shifted copies, no blur', (tester) async {
@@ -110,13 +114,15 @@ void main() {
   });
 
   test('thin strokes make the halo stronger', () {
-    expect(logoHaloFor('u', _meta(halo: 'light', coverage: 0.1)).strong, isTrue);
+    expect(
+        logoHaloFor('u', _meta(halo: 'light', coverage: 0.1)).strong, isTrue);
     expect(logoHaloFor('u', _meta(halo: 'light')).strong, isFalse);
   });
 
   test('size: measured ratio, then the legacy one, then 3:1', () {
     const box = (maxWidth: 300.0, maxHeight: 100.0);
-    final measured = logoDisplaySize('u|800|800|0', _meta(width: 600, height: 150),
+    final measured = logoDisplaySize(
+        'u|800|800|0', _meta(width: 600, height: 150),
         maxWidth: box.maxWidth, maxHeight: box.maxHeight);
     expect((measured.w, measured.h), (300.0, 75.0));
     final legacy = logoDisplaySize('u|800|400|0', null,

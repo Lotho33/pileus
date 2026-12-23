@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/perf_profile.dart';
+import '../../core/theme/app_scale.dart';
 import '../../core/utils/image_sizing.dart';
 
 /// What the player shows while a stream is being prepared, instead of a
@@ -61,7 +62,8 @@ class PlayerLoadingBackdrop extends StatelessWidget {
               imageUrl: backdropSrc(imageUrl, backdropCacheWidth(context)),
               memCacheWidth: backdropCacheWidth(context),
               fit: BoxFit.cover,
-              fadeInDuration: const Duration(milliseconds: 250),
+              fadeInDuration:
+                  AppScale.motion(const Duration(milliseconds: 250)),
               // Weak boxes: same picture, no extra compositing work beyond
               // the dimming below.
               color: Colors.black.withValues(alpha: lowPowerUi ? 0.62 : 0.55),

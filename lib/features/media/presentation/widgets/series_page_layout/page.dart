@@ -299,6 +299,7 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
         ? sd!.fanartUrl
         : (item.extra['fanart_url'] ?? '');
     final bgUrl = fanartUrl.isNotEmpty ? fanartUrl : item.posterUrl;
+    if (bgUrl.isEmpty) DetailsReveal.ready(context);
     // Series' own horizontal cover (a plugin-provided field) — tried
     // before the vertical poster when an episode has no thumbnail of its
     // own. See episode_poster.dart's posterForEpisode().
@@ -380,7 +381,15 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                 fit: BoxFit.cover,
                 memCacheWidth: backdropCacheWidth(context),
                 fadeInDuration: Duration.zero,
-                errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                // DetailsReveal keeps its cover until the picture is in.
+                imageBuilder: (ctx, image) {
+                  DetailsReveal.ready(ctx);
+                  return Image(image: image, fit: BoxFit.cover);
+                },
+                errorWidget: (ctx, __, ___) {
+                  DetailsReveal.ready(ctx);
+                  return const SizedBox.shrink();
+                },
               ),
             ),
           const Positioned.fill(

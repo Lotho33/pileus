@@ -384,7 +384,7 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
     // Built once here and reused by both branches of the BackdropFilter
     // toggle further down, so that split doesn't duplicate this subtree.
     final searchContent = AnimatedSize(
-      duration: const Duration(milliseconds: 260),
+      duration: AppScale.motion(const Duration(milliseconds: 260)),
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
       // The results carousel already reserves its own focus-scale overflow
@@ -775,7 +775,7 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
       child: BlocProvider.value(
         value: _bloc,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 320),
+          duration: AppScale.motion(const Duration(milliseconds: 320)),
           curve: Curves.easeOutCubic,
           width: _expanded ? expandedW : collapsedW,
           // Clip only the open panel: collapsed, this box is just the bar,

@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import '../../core/theme/app_scale.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/di/injection.dart';
@@ -49,7 +50,7 @@ Future<bool> showNativePinUnlockDialog(
   required String profileId,
   required String profileName,
 }) async {
-  final result = await showDialog<bool>(
+  final result = await showDialog<bool>(animationStyle: AppScale.dialogAnimation,
     context: context,
     builder: (_) => _NativePinUnlockDialog(
       profileId: profileId,
@@ -166,7 +167,7 @@ Future<SetProfilePinResponse?> showNativePinSetupDialog(
   required String profileId,
   required bool hasExistingPin,
 }) {
-  return showDialog<SetProfilePinResponse>(
+  return showDialog<SetProfilePinResponse>(animationStyle: AppScale.dialogAnimation,
     context: context,
     builder: (_) => _NativePinSetupDialog(
         profileId: profileId, hasExistingPin: hasExistingPin),
@@ -177,7 +178,7 @@ Future<SetProfilePinResponse?> showNativePinSetupDialog(
 /// true once the server confirms the profile is no longer protected.
 Future<bool> showNativePinRemoveDialog(BuildContext context,
     {required String profileId}) async {
-  final response = await showDialog<SetProfilePinResponse>(
+  final response = await showDialog<SetProfilePinResponse>(animationStyle: AppScale.dialogAnimation,
     context: context,
     builder: (_) => _NativePinSetupDialog(
         profileId: profileId, hasExistingPin: true, removeMode: true),

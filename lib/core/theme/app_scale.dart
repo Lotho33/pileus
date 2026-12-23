@@ -1,6 +1,8 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../perf_profile.dart';
+
 /// The app's actual responsive scale — every ratio here already existed,
 /// duplicated, across home_screen.dart (_PluginNavItem/_NavAction),
 /// browse_screen.dart (_BackButton/title) and the Settings module before
@@ -71,10 +73,32 @@ abstract final class AppScale {
   // range to use depends on how much a scaled-up element risks overlapping
   // its neighbors. Full-width rows (Settings) sit close together — a card
   // in a carousel has room to spare.
-  static const double focusScaleRow = 1.02;
-  static const double focusScaleCard = 1.07;
-  static const double focusScaleIcon =
-      1.06; // small standalone icon buttons (back button, etc)
+  //
+  // Hardware modesto: no focus zoom at all, not even an instant one (as in
+  // pileus-vega) — the border alone marks the focus.
+  static double get focusScaleRow => zoom(1.02);
+  static double get focusScaleCard => zoom(1.07);
+  // small standalone icon buttons (back button, etc)
+  static double get focusScaleIcon => zoom(1.06);
+
+  /// Glows and other decorative effects around a focused control (a
+  /// blurred shadow): off with Hardware modesto, where the border alone
+  /// marks the focus.
+  static bool get effects => !lowPowerUi;
+
+  /// A focus zoom of [scale], or none with Hardware modesto.
+  static double zoom(double scale) => lowPowerUi ? 1.0 : scale;
+
+  /// The length of a small effect (a focus change, a fade, a crossfade):
+  /// none with Hardware modesto, the essential mode for weak hardware —
+  /// it switches at once (as pileus-vega's motionOn). Not for the row
+  /// glide, which stays.
+  static Duration motion(Duration d) => lowPowerUi ? Duration.zero : d;
+
+  /// A dialog's way in and out (showDialog's animationStyle): none with
+  /// Hardware modesto, the default fade otherwise.
+  static AnimationStyle? get dialogAnimation =>
+      lowPowerUi ? AnimationStyle.noAnimation : null;
 
   // Every call site pairs an `AnimatedScale` (the scale-up) with an
   // `AnimatedContainer` (border/color) to animate the same focus change —
@@ -85,7 +109,8 @@ abstract final class AppScale {
   // visibly stepping out of sync (2026-09 audit). 150ms/easeOutCubic was
   // already the most common value across call sites; this is just the one
   // place that value now lives, instead of each site re-guessing it.
-  static const Duration focusDuration = Duration(milliseconds: 150);
+  static Duration get focusDuration =>
+      motion(const Duration(milliseconds: 150));
   static const Curve focusCurve = Curves.easeOutCubic;
 
   // `AnimatedSwitcher.switchInCurve`/`switchOutCurve` both default to

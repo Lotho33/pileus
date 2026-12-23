@@ -222,7 +222,7 @@ class _ColorSwatch extends StatelessWidget {
       builder: (context, focused) => Tooltip(
         message: label,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
+          duration: AppScale.motion(const Duration(milliseconds: 120)),
           width: size,
           height: size,
           decoration: BoxDecoration(
@@ -314,7 +314,7 @@ class _SliderRow extends StatelessWidget {
                   ),
                 ),
                 AnimatedContainer(
-                  duration: const Duration(milliseconds: 100),
+                  duration: AppScale.motion(const Duration(milliseconds: 100)),
                   height: 4,
                   width: cc.maxWidth * frac,
                   decoration: BoxDecoration(

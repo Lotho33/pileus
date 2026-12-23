@@ -9,7 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/perf_profile.dart' show tvUi;
 import '../../../core/grpc/clients/media_client.dart'
-    show CatalogDef, PluginInfo;
+    show CatalogDef, PluginInfo, PluginSettingField;
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/utils/back_dispatch.dart';
@@ -17,7 +17,9 @@ import '../../../shared/utils/tap_guard.dart' show GuardedBackButton;
 import '../../../shared/widgets/ambient_glow_background.dart';
 import '../../../shared/widgets/pileus_spinner.dart';
 import '../../../shared/widgets/settings/settings_header.dart';
+import '../../../shared/widgets/settings/settings_nav_row.dart';
 import '../../../shared/widgets/settings/settings_section_header.dart';
+import '../../../shared/widgets/settings/settings_text_dialog.dart';
 import '../../../shared/widgets/settings/settings_toggle_row.dart';
 import '../../../shared/widgets/tv_focusable.dart';
 import 'widgets/plugin_nav.dart' show PluginStatusIndicator;
@@ -26,12 +28,12 @@ import '../bloc/plugin_event.dart';
 import '../data/media_repository.dart';
 import '../data/plugin_prefs.dart';
 
-/// Per-plugin, per-profile home-layout settings: show/hide the whole plugin
-/// and reorder / hide its catalogs (carousels). Styled like the rest of the
-/// Settings module (SettingsHeader + AmbientGlowBackground + AppTheme).
-///
-/// Heartbeat and server-driven plugin configuration are intentionally NOT
-/// here yet — that path still needs backend work.
+/// Per-plugin, per-profile settings, the same page as pileus-vega's
+/// PluginPage: show/hide the whole plugin, reorder / hide its catalogs
+/// (carousels), the plugin's own per-profile configuration fields
+/// (GetPluginSettings / SavePluginSetting) and "Aggiorna ora"
+/// (TriggerRefresh). Styled like the rest of the Settings module
+/// (SettingsHeader + AmbientGlowBackground + AppTheme).
 class PluginSettingsScreen extends StatelessWidget {
   final String pluginId;
   final String pluginName;
@@ -70,6 +72,12 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
   final _backFn = FocusNode();
   final _visibilityFn = FocusNode();
   final _catListFn = FocusNode();
+  final _refreshFn = FocusNode();
+  final List<FocusNode> _fieldFns = [];
+
+  // The plugin's own per-profile configuration (null while loading).
+  List<PluginSettingField>? _fields;
+  String _note = '';
 
   bool _loading = true;
   // Was fetched in _load() and immediately discarded — this screen already
@@ -99,6 +107,89 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
       if (mounted) _visibilityFn.requestFocus();
     });
     _load();
+    _loadFields();
+  }
+
+  // Empty profile id = the profile in the JWT (the active one).
+  Future<void> _loadFields() async {
+    List<PluginSettingField> fields;
+    try {
+      fields = await _repo.getPluginSettings(widget.pluginId, '');
+    } catch (_) {
+      fields = const [];
+    }
+    if (!mounted) return;
+    setState(() {
+      _fields = fields;
+      while (_fieldFns.length < fields.length) {
+        _fieldFns.add(FocusNode());
+      }
+    });
+  }
+
+  static String _fieldValue(PluginSettingField f) {
+    if (f.type == 'password') return f.isSet ? '••••••' : 'Non impostato';
+    if (f.type == 'bool') return f.currentValue == 'true' ? 'Sì' : 'No';
+    return f.currentValue.isNotEmpty ? f.currentValue : 'Non impostato';
+  }
+
+  Future<void> _saveField(PluginSettingField f, String value) async {
+    setState(() => _note = '');
+    try {
+      await _repo.savePluginSetting(widget.pluginId, '', f.id, value);
+      await _loadFields();
+    } catch (e) {
+      if (mounted) setState(() => _note = 'Salvataggio non riuscito.');
+    }
+  }
+
+  Future<void> _editField(PluginSettingField f) async {
+    if (f.type == 'bool') {
+      await _saveField(f, f.currentValue == 'true' ? 'false' : 'true');
+      return;
+    }
+    final secret = f.type == 'password';
+    final v = await showSettingsTextInputDialog(
+      context,
+      title: f.label.isNotEmpty ? f.label : f.id,
+      initialValue: secret ? '' : f.currentValue,
+      message: secret && f.isSet
+          ? 'Lascia vuoto per cancellare il valore salvato.'
+          : null,
+      obscureText: secret,
+      allowEmpty: true,
+    );
+    if (v == null || !mounted) return;
+    await _saveField(f, v);
+  }
+
+  Future<void> _refreshNow() async {
+    setState(() => _note = '');
+    String note;
+    try {
+      final r = await _repo.triggerRefresh(widget.pluginId);
+      note = r.message.isNotEmpty
+          ? r.message
+          : (r.ok ? 'Aggiornamento avviato.' : 'Aggiornamento già in corso.');
+    } catch (_) {
+      note = 'Impossibile raggiungere il server.';
+    }
+    if (mounted) setState(() => _note = note);
+  }
+
+  /// First row below the carousels: the first field, else "Aggiorna ora".
+  void _focusBelowCatalogs() {
+    final n = _fields?.length ?? 0;
+    (n > 0 ? _fieldFns[0] : _refreshFn).requestFocus();
+  }
+
+  /// Last row above the configuration section.
+  void _focusAboveConfig() {
+    if (_pluginVisible && _rows.isNotEmpty) {
+      _catListFn.requestFocus();
+    } else {
+      _visibilityFn.requestFocus();
+    }
   }
 
   @override
@@ -115,6 +206,10 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
     _backFn.dispose();
     _visibilityFn.dispose();
     _catListFn.dispose();
+    _refreshFn.dispose();
+    for (final f in _fieldFns) {
+      f.dispose();
+    }
     super.dispose();
   }
 
@@ -216,7 +311,10 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
       _visibilityFn.requestFocus();
       return;
     }
-    if (target >= _rows.length) return;
+    if (target >= _rows.length) {
+      _focusBelowCatalogs();
+      return;
+    }
     setState(() => _focusIdx = target);
   }
 
@@ -357,7 +455,7 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
                 child: PluginStatusIndicator(plugin: _plugin!),
               ),
             ),
-          header('Visibilità'),
+          header('Home'),
           SwitchListTile(
             title: const Text('Mostra nella home',
                 style: TextStyle(color: AppTheme.textHigh)),
@@ -369,7 +467,7 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
             caption('Il plugin è nascosto: non comparirà nel menù né nella '
                 'home finché non lo riattivi qui.'),
           if (_pluginVisible) ...[
-            header('Caroselli'),
+            header('Sezioni in home'),
             caption('Trascina dalla maniglia per riordinare, tocca l\'occhio '
                 'per mostrare o nascondere.'),
             if (_loading)
@@ -421,6 +519,35 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
                 },
               ),
           ],
+          header('Configurazione'),
+          if (_fields == null)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (_fields!.isEmpty)
+            caption('Questo plugin non ha impostazioni per il profilo.')
+          else
+            for (final f in _fields!)
+              ListTile(
+                title: Text(
+                    '${f.label.isNotEmpty ? f.label : f.id}'
+                    '${f.required ? ' *' : ''}',
+                    style: const TextStyle(color: AppTheme.textHigh)),
+                subtitle: Text(_fieldValue(f),
+                    style: const TextStyle(color: AppTheme.textLow)),
+                onTap: () => _editField(f),
+              ),
+          header('Dati'),
+          ListTile(
+            leading: const Icon(Icons.refresh_rounded, color: AppTheme.textMid),
+            title: const Text('Aggiorna ora',
+                style: TextStyle(color: AppTheme.textHigh)),
+            subtitle: const Text('Avvia subito la sincronizzazione del plugin',
+                style: TextStyle(color: AppTheme.textLow)),
+            onTap: _refreshNow,
+          ),
+          if (_note.isNotEmpty) caption(_note),
         ],
       ),
     );
@@ -450,7 +577,7 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
               child: PluginStatusIndicator(plugin: _plugin!),
             ),
           ),
-        const SettingsSectionHeader('Visibilità'),
+        const SettingsSectionHeader('Home'),
         SettingsToggleRow(
           label: 'Mostra nella home',
           value: _pluginVisible,
@@ -458,7 +585,11 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
           onChanged: _setPluginVisible,
           onFocusUp: () => _backFn.requestFocus(),
           onFocusDown: () {
-            if (_pluginVisible && _rows.isNotEmpty) _catListFn.requestFocus();
+            if (_pluginVisible && _rows.isNotEmpty) {
+              _catListFn.requestFocus();
+            } else {
+              _focusBelowCatalogs();
+            }
           },
         ),
         if (!_pluginVisible)
@@ -480,7 +611,7 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
             ),
           ),
         if (_pluginVisible) ...[
-          const SettingsSectionHeader('Caroselli'),
+          const SettingsSectionHeader('Sezioni in home'),
           Padding(
             padding: EdgeInsets.fromLTRB(
               AppScale.space(context, 8),
@@ -546,8 +677,77 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
               ),
             ),
         ],
+        ..._configSection(context),
       ],
     );
+  }
+
+  List<Widget> _configSection(BuildContext context) {
+    final fields = _fields;
+    final hint = TextStyle(
+      color: AppTheme.textLow,
+      fontSize: AppScale.caption(context),
+      height: 1.4,
+    );
+    final pad = EdgeInsets.symmetric(horizontal: AppScale.space(context, 8));
+    return [
+      const SettingsSectionHeader('Configurazione'),
+      if (fields == null)
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: AppScale.space(context, 16)),
+          child: Center(
+              child: PileusSpinner(
+                  size: AppScale.spinnerL(context), color: AppTheme.primary)),
+        )
+      else if (fields.isEmpty)
+        Padding(
+          padding: pad,
+          child: Text('Questo plugin non ha impostazioni per il profilo.',
+              style: hint),
+        )
+      else
+        for (var i = 0; i < fields.length; i++)
+          SettingsNavRow(
+            icon: fields[i].type == 'password'
+                ? Icons.key_rounded
+                : fields[i].type == 'bool'
+                    ? Icons.toggle_on_rounded
+                    : Icons.edit_rounded,
+            label:
+                '${fields[i].label.isNotEmpty ? fields[i].label : fields[i].id}'
+                '${fields[i].required ? ' *' : ''}',
+            subtitle: _fieldValue(fields[i]),
+            focusNode: _fieldFns[i],
+            onFocusUp: () =>
+                i == 0 ? _focusAboveConfig() : _fieldFns[i - 1].requestFocus(),
+            onFocusDown: () =>
+                (i == fields.length - 1 ? _refreshFn : _fieldFns[i + 1])
+                    .requestFocus(),
+            onTap: () => _editField(fields[i]),
+          ),
+      const SettingsSectionHeader('Dati'),
+      SettingsNavRow(
+        icon: Icons.refresh_rounded,
+        label: 'Aggiorna ora',
+        subtitle: 'Avvia subito la sincronizzazione del plugin',
+        focusNode: _refreshFn,
+        onFocusUp: () {
+          final n = _fields?.length ?? 0;
+          if (n > 0) {
+            _fieldFns[n - 1].requestFocus();
+          } else {
+            _focusAboveConfig();
+          }
+        },
+        onTap: _refreshNow,
+      ),
+      if (_note.isNotEmpty)
+        Padding(
+          padding: EdgeInsets.fromLTRB(AppScale.space(context, 8),
+              AppScale.space(context, 6), AppScale.space(context, 8), 0),
+          child: Text(_note, style: hint),
+        ),
+    ];
   }
 }
 

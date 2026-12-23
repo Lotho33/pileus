@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
 import 'details_actions.dart' show detailsSecondaryChip;
@@ -82,7 +83,7 @@ class TvInfoChip extends StatelessWidget {
       focusNode: focusNode,
       onLeft: onLeft,
       onRight: onRight,
-      onActivate: () => showDialog<void>(
+      onActivate: () => showDialog<void>(animationStyle: AppScale.dialogAnimation,
         context: context,
         barrierColor: const Color(0x99000000),
         builder: (_) =>
@@ -231,7 +232,7 @@ class _DetailsInfoDialogState extends State<DetailsInfoDialog> {
                       autofocus: true,
                       onActivate: () => Navigator.of(context).pop(),
                       builder: (context, focused) => AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
+                        duration: AppScale.motion(const Duration(milliseconds: 150)),
                         padding: EdgeInsets.symmetric(
                             horizontal: 26 * u, vertical: 14 * u),
                         decoration: BoxDecoration(

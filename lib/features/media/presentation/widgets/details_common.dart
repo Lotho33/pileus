@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_scale.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/perf_profile.dart';
@@ -39,7 +40,7 @@ class _DetailsBackButtonState extends State<DetailsBackButton> {
     return TvFocusable(
       onActivate: widget.onTap,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: AppScale.motion(const Duration(milliseconds: 120)),
         padding: EdgeInsets.symmetric(
             horizontal: sh * (18.0 / 1080.0), vertical: sh * (12.0 / 1080.0)),
         decoration: BoxDecoration(
@@ -140,7 +141,7 @@ class _PopupPlayButtonState extends State<PopupPlayButton> {
       onLeft: widget.onLeft,
       onRight: widget.onRight,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: AppScale.motion(const Duration(milliseconds: 150)),
         // The focus edge is 0.5 thicker: taken off the padding, so the
         // button keeps its size and the ones beside it don't move.
         padding: EdgeInsets.symmetric(
@@ -163,7 +164,7 @@ class _PopupPlayButtonState extends State<PopupPlayButton> {
                     : Colors.white24,
             width: focused ? 2 : 1.5,
           ),
-          boxShadow: focused
+          boxShadow: focused && AppScale.effects
               ? [
                   BoxShadow(
                     color: AppTheme.primary.withValues(alpha: 0.4),
@@ -227,7 +228,7 @@ class PopupCloseButton extends StatelessWidget {
       onEsc: onClose,
       onDown: onDown,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: AppScale.motion(const Duration(milliseconds: 120)),
         width: d,
         height: d,
         alignment: Alignment.center,
@@ -473,7 +474,7 @@ class _FocusableScrollTargetState extends State<FocusableScrollTarget> {
         return KeyEventResult.ignored;
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: AppScale.motion(const Duration(milliseconds: 120)),
         // AnimatedContainer asserts margin.isNonNegative — a negative
         // margin here (to keep the box's outer edge flush with the
         // surrounding text column while the padding below made room for

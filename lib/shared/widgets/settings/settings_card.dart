@@ -171,7 +171,7 @@ class SettingsValueBar extends StatelessWidget {
             ),
           ),
           AnimatedContainer(
-            duration: const Duration(milliseconds: 100),
+            duration: AppScale.motion(const Duration(milliseconds: 100)),
             height: 4,
             width: cc.maxWidth * f,
             decoration: BoxDecoration(

@@ -142,7 +142,8 @@ class _MobilePreferencesScreenState extends State<MobilePreferencesScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             child: Row(
               children: [
-                const Text('Colore', style: TextStyle(color: AppTheme.textMid)),
+                const Text('Colore testo',
+                    style: TextStyle(color: AppTheme.textMid)),
                 const SizedBox(width: 16),
                 for (final c in _swatches)
                   Padding(
@@ -177,11 +178,11 @@ class _MobilePreferencesScreenState extends State<MobilePreferencesScreen> {
               _subBg = v;
               _s.setSubtitleBgEnabled(v);
             }),
-            title: const Text('Sfondo dietro il testo',
+            title: const Text('Sfondo sottotitoli',
                 style: TextStyle(color: AppTheme.textHigh)),
           ),
           _sliderTile(
-            'Distanza dal fondo',
+            'Posizione verticale',
             _subPad.round().toString(),
             _subPad,
             0,

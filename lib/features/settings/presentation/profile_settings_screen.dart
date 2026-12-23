@@ -309,6 +309,7 @@ Future<void> _removePin(BuildContext context, ProfileManagementCubit cubit,
 Future<void> _confirmForgetDevice(
     BuildContext context, ProfileManagementCubit cubit) async {
   await showDialog<void>(
+    animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (dialogCtx) => TvFocusable(
@@ -358,6 +359,7 @@ Future<void> _showAvatarPickerDialog(BuildContext context,
 Future<void> _showDefaultBlockedDialog(
     BuildContext context, String otherName) async {
   await showDialog<void>(
+    animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (dialogCtx) => TvFocusable(
@@ -390,6 +392,7 @@ Future<void> _showDefaultBlockedDialog(
 Future<void> _showSetDefaultDialog(
     BuildContext context, ProfileManagementCubit cubit) async {
   await showDialog<void>(
+    animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (dialogCtx) => TvFocusable(
@@ -441,6 +444,7 @@ Future<void> _showSetDefaultDialog(
 Future<void> _showLogoutDialog(BuildContext context) async {
   final authBloc = context.read<AuthBloc>();
   await showDialog<void>(
+    animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (dialogCtx) => TvFocusable(
@@ -479,6 +483,7 @@ Future<void> _showDeleteDialog(
 ) async {
   String? error;
   await showDialog<void>(
+    animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (dialogCtx) => StatefulBuilder(

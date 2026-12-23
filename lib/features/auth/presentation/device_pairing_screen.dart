@@ -312,7 +312,7 @@ class _SubmitButton extends StatelessWidget {
       onUp: onNavigateUp,
       onDown: onNavigateDown,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: AppScale.motion(const Duration(milliseconds: 150)),
         height: AppScale.space(context, 56),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
@@ -321,7 +321,7 @@ class _SubmitButton extends StatelessWidget {
                 ? [const Color(0xFF9D8FFF), const Color(0xFF7C6AF7)]
                 : [const Color(0xFF7C6AF7), const Color(0xFF5A4FD4)],
           ),
-          boxShadow: focused
+          boxShadow: focused && AppScale.effects
               ? AppScale.focusGlow(const Color(0xFF7C6AF7),
                   alpha: 0x55 / 255, blur: 20)
               : [],

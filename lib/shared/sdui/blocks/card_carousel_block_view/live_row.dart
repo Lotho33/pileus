@@ -27,6 +27,8 @@ class _LiveRowView extends StatefulWidget {
 
 class _LiveRowViewState extends State<_LiveRowView> {
   int _focusedIndex = 0;
+  // First card in view (see edgeScrollFirst).
+  int _first = 0;
   // Lazy — see _FixedCarouselViewState._fns for why. Live rows poll on a
   // short TTL, so the old "dispose all, recreate all" on every size change
   // meant regenerating every node on every poll tick, not just an edit.
@@ -142,6 +144,7 @@ class _LiveRowViewState extends State<_LiveRowView> {
   // if already on the first one. The card only routes a *fresh* press here
   // (repeats go to _navigateLeftRepeat), so no timer / heuristic is needed.
   void _navigateLeft(int i) {
+    if (!RowHoldPacer.mayStep) return;
     if (i > 0) {
       _fnAt(i - 1).requestFocus();
     } else {
@@ -152,10 +155,12 @@ class _LiveRowViewState extends State<_LiveRowView> {
   // From a held Left (repeat): step to the previous card and stop dead at
   // the first one — a hold never opens the side nav.
   void _navigateLeftRepeat(int i) {
+    if (!RowHoldPacer.mayStep) return;
     if (i > 0) _fnAt(i - 1).requestFocus();
   }
 
   void _navigateRight(int i) {
+    if (!RowHoldPacer.mayStep) return;
     if (i < widget.block.items.length - 1) {
       _fnAt(i + 1).requestFocus();
     } else {
@@ -167,8 +172,12 @@ class _LiveRowViewState extends State<_LiveRowView> {
   Widget build(BuildContext context) {
     _computeDims();
     final items = widget.block.items;
-    final scrollIdx =
-        _focusedIndex.clamp(0, (items.length - _visibleCards).clamp(0, 9999));
+    _first = edgeScrollFirst(
+        first: _first,
+        focused: _focusedIndex,
+        visible: _visibleCards,
+        count: items.length);
+    final scrollIdx = _first;
     final translateX = scrollIdx * (_cardW + _cardGap);
 
     const kBuf = 3;
@@ -213,21 +222,23 @@ class _LiveRowViewState extends State<_LiveRowView> {
       ),
     );
 
-    return SizedBox(
-      height: _cardH + _scaleOvf * 2,
-      child: ClipRect(
-        child: OverflowBox(
-          maxWidth: double.infinity,
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: _scaleOvf),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: translateX),
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              builder: (_, tx, __) => Transform.translate(
-                offset: Offset(-tx, 0),
-                child: row,
+    return RowHoldPaced(
+      child: SizedBox(
+        height: _cardH + _scaleOvf * 2,
+        child: ClipRect(
+          child: OverflowBox(
+            maxWidth: double.infinity,
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: _scaleOvf),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: translateX),
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                builder: (_, tx, __) => Transform.translate(
+                  offset: Offset(-tx, 0),
+                  child: row,
+                ),
               ),
             ),
           ),

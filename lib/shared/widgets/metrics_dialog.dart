@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import '../../core/theme/app_scale.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -13,6 +14,7 @@ import 'tv_focusable.dart';
 /// stays on the buttons, so on a TV that's the only way to see it all),
 /// Back closes.
 Future<void> showMetricsDialog(BuildContext context) => showDialog<void>(
+      animationStyle: AppScale.dialogAnimation,
       context: context,
       barrierColor: Colors.black54,
       builder: (dialogCtx) => TvFocusable(

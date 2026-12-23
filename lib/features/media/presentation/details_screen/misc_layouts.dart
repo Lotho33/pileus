@@ -50,7 +50,8 @@ class _MusicLayout extends StatelessWidget {
                       height: 280,
                       fit: BoxFit.cover,
                       memCacheWidth: cacheWidthFor(context, 280),
-                      fadeInDuration: const Duration(milliseconds: 200),
+                      fadeInDuration:
+                          AppScale.motion(const Duration(milliseconds: 200)),
                       placeholder: (_, __) => const SizedBox(
                           width: 280,
                           height: 280,
@@ -127,7 +128,8 @@ class _VodClipLayout extends StatelessWidget {
                         width: double.infinity,
                         fit: BoxFit.cover,
                         memCacheWidth: backdropCacheWidth(context),
-                        fadeInDuration: const Duration(milliseconds: 200),
+                        fadeInDuration:
+                            AppScale.motion(const Duration(milliseconds: 200)),
                         errorWidget: (_, __, ___) =>
                             Container(color: Colors.grey[900]))
                     : Container(color: Colors.grey[900]),

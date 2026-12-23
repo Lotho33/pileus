@@ -30,6 +30,7 @@ class _AnimeMovieLayout extends StatelessWidget {
     final plot = sd?.plot ?? md?.plot ?? '';
     final genres = sd?.genres ?? md?.genres ?? <String>[];
     final bgUrl = fanartUrl.isNotEmpty ? fanartUrl : item.posterUrl;
+    if (bgUrl.isEmpty) DetailsReveal.ready(context);
 
     final hasRelated = (item.extra['related'] ?? '').isNotEmpty ||
         (item.extra['similar'] ?? '').isNotEmpty;
@@ -46,8 +47,16 @@ class _AnimeMovieLayout extends StatelessWidget {
               imageUrl: backdropSrc(bgUrl, backdropCacheWidth(context)),
               fit: BoxFit.cover,
               memCacheWidth: backdropCacheWidth(context),
+              // DetailsReveal keeps its cover until the picture is in.
+              imageBuilder: (ctx, image) {
+                DetailsReveal.ready(ctx);
+                return Image(image: image, fit: BoxFit.cover);
+              },
               fadeInDuration: const Duration(milliseconds: 300),
-              errorWidget: (_, __, ___) => const SizedBox.shrink(),
+              errorWidget: (ctx, __, ___) {
+                DetailsReveal.ready(ctx);
+                return const SizedBox.shrink();
+              },
             ),
           ),
         const Positioned.fill(

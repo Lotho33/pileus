@@ -587,6 +587,7 @@ class _AddProfileCard extends StatelessWidget {
 
   Future<void> _showDialog(BuildContext context) async {
     final name = await showDialog<String>(
+      animationStyle: AppScale.dialogAnimation,
       context: context,
       builder: (ctx) => const _AddProfileDialog(),
     );

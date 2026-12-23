@@ -202,6 +202,7 @@ class _SettingsPluginsBodyState extends State<_SettingsPluginsBody> {
                                       .requestFocus()),
                           onTap: state.plugins.length > 1
                               ? () => showDialog<void>(
+                                    animationStyle: AppScale.dialogAnimation,
                                     context: context,
                                     builder: (_) => BlocProvider.value(
                                       value: pluginBloc,

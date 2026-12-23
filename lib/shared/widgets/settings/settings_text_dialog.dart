@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_scale.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../on_screen_keyboard.dart';
@@ -27,16 +28,25 @@ Future<String?> showSettingsTextInputDialog(
   required String title,
   String initialValue = '',
   String? hintText,
+  String? message,
+  bool obscureText = false,
+  bool allowEmpty = false,
 }) async {
   final result = await showDialog<String>(
+    animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (dialogCtx) => _SettingsTextInput(
       title: title,
       initialValue: initialValue,
       hintText: hintText,
+      message: message,
+      obscureText: obscureText,
+      allowEmpty: allowEmpty,
     ),
   );
+  // allowEmpty: '' is an answer (clear the value), only null is a cancel.
+  if (allowEmpty) return result;
   return (result != null && result.isNotEmpty) ? result : null;
 }
 
@@ -44,10 +54,16 @@ class _SettingsTextInput extends StatefulWidget {
   final String title;
   final String initialValue;
   final String? hintText;
+  final String? message;
+  final bool obscureText;
+  final bool allowEmpty;
   const _SettingsTextInput({
     required this.title,
     required this.initialValue,
     this.hintText,
+    this.message,
+    this.obscureText = false,
+    this.allowEmpty = false,
   });
 
   @override
@@ -96,7 +112,7 @@ class _SettingsTextInputState extends State<_SettingsTextInput> {
 
   void _save() {
     final v = _controller.text.trim();
-    if (v.isEmpty) {
+    if (v.isEmpty && !widget.allowEmpty) {
       setState(() => _error = 'Inserisci un testo.');
       return;
     }
@@ -114,6 +130,13 @@ class _SettingsTextInputState extends State<_SettingsTextInput> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (widget.message != null) ...[
+              Text(
+                widget.message!,
+                style: const TextStyle(color: AppTheme.textMid, fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+            ],
             // Ancestor-only catcher — EditableText only binds left/right
             // (caret) itself, so arrowDown is free to bubble up here and
             // hand off to the on-screen keyboard below.
@@ -125,6 +148,7 @@ class _SettingsTextInputState extends State<_SettingsTextInput> {
                 controller: _controller,
                 focusNode: _fieldFn,
                 hintText: widget.hintText,
+                obscureText: widget.obscureText,
                 hintStyle: const TextStyle(color: AppTheme.textLow),
                 style: const TextStyle(color: Colors.white),
                 fillColor: AppTheme.bg,

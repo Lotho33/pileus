@@ -27,7 +27,7 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 
 void showLiveEventPopup(
     BuildContext context, String pluginId, CatalogItem item) {
-  showDialog<void>(
+  showDialog<void>(animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.80),
     builder: (_) => _LiveEventPopup(pluginId: pluginId, item: item),
@@ -481,7 +481,7 @@ class _CloseButton extends StatelessWidget {
       focusNode: focusNode,
       onActivate: onClose,
       builder: (context, focused) => AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: AppScale.motion(const Duration(milliseconds: 120)),
         width: 34,
         height: 34,
         decoration: BoxDecoration(
@@ -672,7 +672,7 @@ class _SourceRowsState extends State<_SourceRows> {
                   ? () => _rowFn(i + 1).requestFocus()
                   : null,
               builder: (context, _) => AnimatedContainer(
-                duration: const Duration(milliseconds: 110),
+                duration: AppScale.motion(const Duration(milliseconds: 110)),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 decoration: BoxDecoration(

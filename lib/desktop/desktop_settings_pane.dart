@@ -340,7 +340,8 @@ class _SubtitleSectionState extends State<_SubtitleSection> {
         const SizedBox(height: 12),
         Row(
           children: [
-            const Text('Colore', style: TextStyle(color: AppTheme.textMid)),
+            const Text('Colore testo',
+                style: TextStyle(color: AppTheme.textMid)),
             const SizedBox(width: 18),
             for (final c in _swatches)
               Padding(
@@ -376,11 +377,11 @@ class _SubtitleSectionState extends State<_SubtitleSection> {
             _bg = v;
             _s.setSubtitleBgEnabled(v);
           }),
-          title: const Text('Sfondo dietro il testo',
+          title: const Text('Sfondo sottotitoli',
               style: TextStyle(color: AppTheme.textHigh)),
         ),
         _SliderRow(
-          label: 'Distanza dal fondo',
+          label: 'Posizione verticale',
           value: _pad.round().toString(),
           v: _pad,
           min: 0,

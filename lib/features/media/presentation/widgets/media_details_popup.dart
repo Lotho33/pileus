@@ -632,7 +632,7 @@ class _TvBarButtonState extends State<_TvBarButton> {
       child: GestureDetector(
         onTap: widget.onPress,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: AppScale.motion(const Duration(milliseconds: 160)),
           color: _focused
               ? AppTheme.primary.withValues(alpha: 0.15)
               : Colors.transparent,

@@ -5,6 +5,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/grpc/auth_interceptor.dart';
 import '../../../../core/grpc/clients/auth_client.dart' show SetProfilePinResponse;
 import '../../../../core/grpc/grpc_errors.dart';
+import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/on_screen_keyboard.dart';
 import '../../../../shared/widgets/on_screen_text_display.dart';
@@ -27,7 +28,7 @@ Future<bool> showProfileUnlockDialog(
   required String profileId,
   required String profileName,
 }) async {
-  final result = await showDialog<bool>(
+  final result = await showDialog<bool>(animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (dialogCtx) => _ProfileUnlockDialog(
@@ -290,7 +291,7 @@ class _RememberDeviceToggle extends StatelessWidget {
           child: Row(
             children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
+                duration: AppScale.motion(const Duration(milliseconds: 150)),
                 width: 22,
                 height: 22,
                 decoration: BoxDecoration(
@@ -337,7 +338,7 @@ Future<SetProfilePinResponse?> showPinSetupDialog(
   required String profileId,
   required bool hasExistingPin,
 }) {
-  return showDialog<SetProfilePinResponse>(
+  return showDialog<SetProfilePinResponse>(animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (_) => _PinSetupDialog(
@@ -352,7 +353,7 @@ Future<SetProfilePinResponse?> showPinSetupDialog(
 /// is no longer protected.
 Future<bool> showPinRemoveDialog(BuildContext context,
     {required String profileId}) async {
-  final response = await showDialog<SetProfilePinResponse>(
+  final response = await showDialog<SetProfilePinResponse>(animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (_) => _PinSetupDialog(

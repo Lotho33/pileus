@@ -2261,7 +2261,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                   IgnorePointer(
                     child: AnimatedOpacity(
                       opacity: _videoStarted ? 0.0 : 1.0,
-                      duration: const Duration(milliseconds: 400),
+                      duration: AppScale.motion(const Duration(milliseconds: 400)),
                       child: widget.args.isAudio
                           ? Container(color: Colors.black)
                           : PlayerLoadingBackdrop(
@@ -2405,7 +2405,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                 ignoring: !visible,
                                 child: AnimatedOpacity(
                                   opacity: visible ? 1.0 : 0.0,
-                                  duration: const Duration(milliseconds: 300),
+                                  duration: AppScale.motion(const Duration(milliseconds: 300)),
                                   child: overlay,
                                 ),
                               ),

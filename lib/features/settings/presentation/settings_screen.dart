@@ -76,7 +76,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   SettingsNavRow(
                     icon: Icons.person_rounded,
                     label: 'Profilo',
-                    subtitle: 'Nome, avatar',
+                    subtitle: 'Nome, avatar, PIN',
                     focusNode: _profileFn,
                     autofocus: true,
                     onFocusUp: () => _backFn.requestFocus(),
@@ -87,7 +87,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   SettingsNavRow(
                     icon: Icons.lan_rounded,
                     label: 'Server',
-                    subtitle: 'Indirizzo, porte, versione e stato del server',
+                    subtitle: 'Indirizzo, versione e stato del server',
                     focusNode: _serverInfoFn,
                     onFocusUp: () => _profileFn.requestFocus(),
                     onFocusDown: () => _serverFn.requestFocus(),
@@ -107,7 +107,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   SettingsNavRow(
                     icon: Icons.tune_rounded,
                     label: 'Preferenze',
-                    subtitle: 'Sottotitoli, lingua, riserva, hardware modesto',
+                    subtitle: 'Lingua, sottotitoli, player, hardware modesto',
                     focusNode: _prefsFn,
                     onFocusUp: () => _serverFn.requestFocus(),
                     onFocusDown: () => _pluginsFn.requestFocus(),
@@ -116,7 +116,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   SettingsNavRow(
                     icon: Icons.extension_rounded,
                     label: 'Plugin',
-                    subtitle: 'Configurazione per singolo plugin',
+                    subtitle:
+                        'Ordine, visibilità e configurazione per singolo plugin',
                     focusNode: _pluginsFn,
                     onFocusUp: () => _prefsFn.requestFocus(),
                     onFocusDown: () => _downloadsFn.requestFocus(),
@@ -162,6 +163,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 Future<void> _showChangeServerDialog(BuildContext context) async {
   final authBloc = context.read<AuthBloc>();
   await showDialog<void>(
+    animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (dialogCtx) => TvFocusable(
@@ -200,6 +202,7 @@ Future<void> _showChangeServerDialog(BuildContext context) async {
 // it closes the window — and the webOS/Tizen exit hook on TV web.
 Future<void> _showExitDialog(BuildContext context) async {
   await showDialog<void>(
+    animationStyle: AppScale.dialogAnimation,
     context: context,
     barrierColor: Colors.black54,
     builder: (dialogCtx) => TvFocusable(

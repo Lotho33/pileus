@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/grpc/clients/media_client.dart' show MyListItem;
+import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/utils/open_trailer.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
@@ -22,7 +23,7 @@ Widget detailsSecondaryChip(
   // every other focusable here, just scaled down, so it doesn't lose
   // visibility as a D-pad target.
   return AnimatedContainer(
-    duration: const Duration(milliseconds: 150),
+    duration: AppScale.motion(const Duration(milliseconds: 150)),
     // As tall as "Guarda" (_buildSingleButton: 18 padding, 20 type, 24
     // icon): at 14 the labels read smaller than the genre chips above them.
     padding: EdgeInsets.symmetric(
@@ -36,7 +37,7 @@ Widget detailsSecondaryChip(
         color: focused ? AppTheme.primary : AppTheme.textLow,
         width: 1,
       ),
-      boxShadow: focused
+      boxShadow: focused && AppScale.effects
           ? [
               BoxShadow(
                   color: AppTheme.primary.withValues(alpha: 0.4),

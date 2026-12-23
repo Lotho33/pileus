@@ -31,6 +31,7 @@ import '../../my_list.dart';
 import 'details_actions.dart';
 import 'details_info_dialog.dart';
 import 'details_common.dart';
+import 'details_reveal.dart';
 import 'media_details_popup.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;

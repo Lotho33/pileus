@@ -2,6 +2,7 @@ import 'dart:async';
 
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import '../../core/theme/app_scale.dart';
 
 import '../../core/di/injection.dart';
 import '../../core/grpc/clients/media_client.dart';
@@ -29,6 +30,7 @@ Future<void> showRemoteAccessRequest(
   if (from.isEmpty || !_open.add(from)) return;
   try {
     final allow = await showDialog<bool>(
+      animationStyle: AppScale.dialogAnimation,
       context: context,
       barrierDismissible: false,
       useRootNavigator: true,

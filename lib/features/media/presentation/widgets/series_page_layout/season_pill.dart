@@ -74,7 +74,7 @@ class _SeasonPillState extends State<_SeasonPill> {
         // label sat lower.
         final pillH = tp.height + vPad * 2;
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: AppScale.motion(const Duration(milliseconds: 150)),
           width: pillW,
           height: pillH,
           alignment: Alignment.center,

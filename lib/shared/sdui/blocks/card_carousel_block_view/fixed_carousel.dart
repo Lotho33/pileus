@@ -10,7 +10,9 @@ part of '../card_carousel_block_view.dart';
 //   cardW = (avail - hPad*2 - cardGap*(_kVisibleCards-1)) / _kVisibleCards
 //   cardH = cardW / (2/3)  [poster aspect]
 // All _kVisibleCards cards are always laid out in a Row; scrolling is done by
-// translating the Row left by (_focusedIndex - visible offset) * (cardW+spacing).
+// translating the Row left by (first card in view) * (cardW+spacing). Focus
+// moves across the cards on screen and the row only slides near an edge
+// (edgeScrollFirst — the same rule as pileus-vega's CarouselRow).
 // No ListView → no clipping, no scroll controller, perfect geometry at all times.
 
 /// Back on the home (home_view.dart): with focus on a carousel card past the
@@ -48,8 +50,17 @@ class _FixedCarouselView extends StatefulWidget {
   State<_FixedCarouselView> createState() => _FixedCarouselViewState();
 }
 
+const _kRevealCap = Duration(milliseconds: 1000);
+
 class _FixedCarouselViewState extends State<_FixedCarouselView> {
   int _focusedIndex = 0;
+  // A new row comes in whole, as in pileus-vega's CarouselRow: hidden until
+  // the covers in view are decoded, then shown at once (faded in, outside
+  // Hardware modesto) — not dark tiles filling in one by one. Never longer
+  // than _kRevealCap. Laid out and focusable while hidden.
+  bool _revealed = true;
+  // First card in view (see edgeScrollFirst).
+  int _first = 0;
   // Lazy, not List.generate(items.length) — items.length can be in the
   // hundreds (a full catalog row or search result set) while only ~13 cards
   // (visible + a small buffer) are ever actually rendered at once (see the
@@ -69,6 +80,13 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
   @override
   void initState() {
     super.initState();
+    // Every new row waits, rows going by under a held ↑/↓ too (unlike
+    // pileus-vega, which doesn't build them at all while skimming): shown
+    // as they came, their covers popped in here and there.
+    if (widget.block.items.isNotEmpty) {
+      _revealed = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _waitForCovers());
+    }
     // No addListener needed: Focus.onFocusChange in _PosterCardView already
     // calls onFocused for every focus change, including programmatic.
     //
@@ -165,6 +183,33 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
     });
   }
 
+  // The covers in view (and one past), at the size the cards ask for, so
+  // they're in the image cache when the row shows.
+  Future<void> _waitForCovers() async {
+    if (!mounted) return;
+    final cw = cacheWidthFor(context, _cardW);
+    final items = widget.block.items;
+    final n = (_visibleSlots + 1).clamp(0, items.length);
+    final loads = <Future<void>>[
+      for (var i = 0; i < n; i++)
+        if (items[i].imageUrl.isNotEmpty)
+          precacheImage(
+            ResizeImage.resizeIfNeeded(
+                cw,
+                null,
+                CachedNetworkImageProvider(
+                    posterSrc(items[i].imageUrl, cw, proxy: true),
+                    imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet)),
+            context,
+            onError: (_, __) {},
+          ),
+    ];
+    try {
+      await Future.wait(loads).timeout(_kRevealCap);
+    } catch (_) {}
+    if (mounted && !_revealed) setState(() => _revealed = true);
+  }
+
   int get _visibleCards =>
       widget.visibleCardsOverride ??
       (widget.block.featured && kFeaturedCarouselResizeEnabled
@@ -256,6 +301,7 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
   // if already on the first one. The card only routes a *fresh* press here
   // (repeats go to _navigateLeftRepeat), so no timer / heuristic is needed.
   void _navigateLeft(int i) {
+    if (!RowHoldPacer.mayStep) return;
     if (i > 0) {
       _fnAt(i - 1).requestFocus();
     } else {
@@ -266,10 +312,12 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
   // From a held Left (repeat): step to the previous card and stop dead at
   // the first one — a hold never opens the side nav.
   void _navigateLeftRepeat(int i) {
+    if (!RowHoldPacer.mayStep) return;
     if (i > 0) _fnAt(i - 1).requestFocus();
   }
 
   void _navigateRight(int i) {
+    if (!RowHoldPacer.mayStep) return;
     if (i < _slotCount - 1) {
       _fnAt(i + 1).requestFocus();
     } else {
@@ -292,8 +340,12 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
     _computeDims();
     final items = widget.block.items;
     final slots = _slotCount;
-    final scrollIdx =
-        _focusedIndex.clamp(0, (slots - _visibleSlots).clamp(0, 9999));
+    _first = edgeScrollFirst(
+        first: _first,
+        focused: _focusedIndex,
+        visible: _visibleSlots,
+        count: slots);
+    final scrollIdx = _first;
     final translateX = scrollIdx * (_slotW + _cardGap);
 
     // Windowed rendering: build only visible cards + a small buffer on each side.
@@ -360,21 +412,28 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
       ),
     );
 
-    return SizedBox(
-      height: _cardH + _scaleOvf * 2,
-      child: ClipRect(
-        child: OverflowBox(
-          maxWidth: double.infinity,
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: _scaleOvf),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: translateX),
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutCubic,
-              builder: (_, tx, __) => Transform.translate(
-                offset: Offset(-tx, 0),
-                child: row,
+    return RowHoldPaced(
+      child: SizedBox(
+        height: _cardH + _scaleOvf * 2,
+        child: AnimatedOpacity(
+          opacity: _revealed ? 1 : 0,
+          duration: AppScale.motion(const Duration(milliseconds: 220)),
+          curve: Curves.easeOutCubic,
+          child: ClipRect(
+            child: OverflowBox(
+              maxWidth: double.infinity,
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: _scaleOvf),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(end: translateX),
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, tx, __) => Transform.translate(
+                    offset: Offset(-tx, 0),
+                    child: row,
+                  ),
+                ),
               ),
             ),
           ),

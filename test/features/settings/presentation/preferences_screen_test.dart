@@ -30,7 +30,10 @@ void main() {
     await t.pumpWidget(const MaterialApp(home: PreferencesScreen()));
     await t.pumpAndSettle();
     expect(find.text('32'), findsOneWidget);
-    // The size row has focus once the settings are loaded.
+    // The language row (first, as on Vega) has focus once the settings are
+    // loaded; the size row is the next one down.
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pumpAndSettle();
     await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await t.pumpAndSettle();
     expect(find.text('34'), findsOneWidget);

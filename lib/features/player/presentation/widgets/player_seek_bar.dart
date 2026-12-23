@@ -375,7 +375,7 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
 
           return AnimatedOpacity(
             opacity: widget.disabled ? 0.45 : 1.0,
-            duration: const Duration(milliseconds: 150),
+            duration: AppScale.motion(const Duration(milliseconds: 150)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

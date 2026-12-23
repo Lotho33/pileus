@@ -472,7 +472,7 @@ class _WatchButtonState extends State<_WatchButton> {
   Widget _buildSingleButton(bool focused, String label, IconData icon) {
     final sh = MediaQuery.sizeOf(context).height;
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
+      duration: AppScale.motion(const Duration(milliseconds: 150)),
       padding: EdgeInsets.symmetric(
           horizontal: sh * (40.0 / 1080.0), vertical: sh * (18.0 / 1080.0)),
       decoration: BoxDecoration(
@@ -483,7 +483,7 @@ class _WatchButtonState extends State<_WatchButton> {
           color: focused ? AppTheme.primary : AppTheme.textLow,
           width: 1,
         ),
-        boxShadow: focused
+        boxShadow: focused && AppScale.effects
             ? [
                 BoxShadow(
                     color: AppTheme.primary.withValues(alpha: 0.45),
