@@ -362,7 +362,29 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
     try {
       final response = await _repo.browse(event.pluginId, event.parentId, '');
       if (myGeneration != _catalogGeneration) return;
-      emit(DiscoveryLoaded(response.items, hasMore: response.hasMore));
+      // Episodes-first, items-as-fallback — the same rule every other browse()
+      // consumer follows (episodesOf, SeriesPageLayout._loadSeason): the server
+      // answers a season-less anime folder with its content on the `episodes`
+      // channel and `items` empty, so reading only `items` made BrowseScreen say
+      // «Questa sezione è vuota.» on folders that had answered fine.
+      final items = response.episodes.isNotEmpty
+          ? [
+              for (final e in response.episodes)
+                CatalogItem(
+                  id: e.id,
+                  title: e.title,
+                  mediaType: 'episode',
+                  posterUrl: e.thumbnailUrl,
+                  seasonNumber: e.seasonNumber,
+                  episodeNumber: e.episodeNumber,
+                  rating: e.vote,
+                  // Carried through so an anime episode keeps the anilist/mal id
+                  // the tile routes '/episode/…' on, and its genres/plot.
+                  extra: e.extra.entries,
+                )
+            ]
+          : response.items;
+      emit(DiscoveryLoaded(items, hasMore: response.hasMore));
     } catch (e) {
       if (myGeneration != _catalogGeneration) return;
       if (isUnauthenticated(e)) {
