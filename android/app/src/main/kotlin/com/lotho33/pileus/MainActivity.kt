@@ -131,7 +131,18 @@ class MainActivity : FlutterActivity() {
             }
         } catch (_: Throwable) {
         }
-        return mapOf("hdr" to hdr, "hevc" to hevc, "maxHeight" to maxHeight)
+        // Audio codecs with a decoder (a media server converts the others).
+        val audio = mutableListOf("aac")
+        try {
+            val types = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                .filter { !it.isEncoder }.flatMap { it.supportedTypes.toList() }
+                .map { it.lowercase() }.toSet()
+            if ("audio/ac3" in types) audio += "ac3"
+            if ("audio/eac3" in types) audio += "eac3"
+            if ("audio/mpeg" in types) audio += "mp3"
+        } catch (_: Throwable) {
+        }
+        return mapOf("hdr" to hdr, "hevc" to hevc, "maxHeight" to maxHeight, "audio" to audio)
     }
 
     private fun deviceProfile(): Map<String, Any?> {
