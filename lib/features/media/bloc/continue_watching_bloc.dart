@@ -10,6 +10,11 @@ class ContinueWatchingBloc
     extends Bloc<ContinueWatchingEvent, ContinueWatchingState> {
   final MediaRepository _repo;
 
+  // Removals whose delete is still in flight. The home reloads seconds after
+  // the player closes, and that answer can predate the delete: without this
+  // set the reload would put back the card the user just removed.
+  final Set<String> _removing = {};
+
   ContinueWatchingBloc(this._repo) : super(const ContinueWatchingInitial()) {
     on<LoadContinueWatchingEvent>(_onLoad);
     on<RemoveContinueWatchingEvent>(_onRemove);
@@ -33,7 +38,7 @@ class ContinueWatchingBloc
     final hadNothing = state is ContinueWatchingInitial;
     if (hadNothing) {
       final cached = _repo.cachedContinueWatching();
-      if (cached != null) emit(ContinueWatchingLoaded(cached));
+      if (cached != null) emit(ContinueWatchingLoaded(_hideRemoving(cached)));
     }
     try {
       final items = await _repo.fetchContinueWatching();
@@ -41,9 +46,9 @@ class ContinueWatchingBloc
       // since laid over it (a download on a train), not a frozen row.
       final offline = items == null ? _repo.cachedContinueWatching() : null;
       if (items != null) {
-        emit(ContinueWatchingLoaded(items));
+        emit(ContinueWatchingLoaded(_hideRemoving(items)));
       } else if (offline != null) {
-        emit(ContinueWatchingLoaded(offline));
+        emit(ContinueWatchingLoaded(_hideRemoving(offline)));
       } else if (state is ContinueWatchingInitial) {
         // Failed with nothing drawn yet — an empty row, as before. A row
         // already on screen (from disk or an earlier load) stays.
@@ -56,10 +61,25 @@ class ContinueWatchingBloc
     }
   }
 
+  // Same key MediaRepository uses for its own queued removals.
+  static String _cwKey(String providerID, String playableID) =>
+      '$providerID\u0000$playableID';
+
+  // A list a load drew may still hold a card whose delete is in flight.
+  List<ContinueWatchingItem> _hideRemoving(List<ContinueWatchingItem> items) {
+    if (_removing.isEmpty) return items;
+    return [
+      for (final i in items)
+        if (!_removing.contains(_cwKey(i.providerID, i.playableID))) i
+    ];
+  }
+
   Future<void> _onRemove(
     RemoveContinueWatchingEvent event,
     Emitter<ContinueWatchingState> emit,
   ) async {
+    final key = _cwKey(event.providerID, event.playableID);
+    _removing.add(key);
     // Optimistic update: remove immediately from the visible list.
     final before = state;
     ContinueWatchingItem? removedItem;
@@ -79,8 +99,15 @@ class ContinueWatchingBloc
       ];
       emit(ContinueWatchingLoaded(updated));
     }
-    final ok = await _repo.removeFromContinueWatching(
-        providerID: event.providerID, playableID: event.playableID);
+    final bool ok;
+    try {
+      ok = await _repo.removeFromContinueWatching(
+          providerID: event.providerID, playableID: event.playableID);
+    } finally {
+      // Gone from the server, or queued there: later loads follow the server
+      // again, so a title watched once more comes back in the row.
+      _removing.remove(key);
+    }
     // Refused (session over, profile locked) — put the item back where it
     // was (not at the end) rather than letting it silently disappear. A
     // server that just didn't answer is not a refusal: the repository
