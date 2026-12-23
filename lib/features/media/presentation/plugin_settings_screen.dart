@@ -77,7 +77,8 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
   // True only once the catalog list actually arrived. Without it an empty
   // [_rows] would mean "not loaded" as well as "this plugin has no
   // carousels", and the page would tell the user the latter after a failed
-  // listAllPlugins().
+  // listAllPlugins(). Also guards the save: writing an empty
+  // PluginCatalogPrefs would delete the saved order/hidden ids.
   bool _catalogsLoaded = false;
   // Was fetched in _load() and immediately discarded — this screen already
   // had reachable/statusLabel/statusDetail available and simply never
@@ -85,10 +86,6 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
   // PluginStatusIndicator in _content() below.
   PluginInfo? _plugin;
   bool _pluginVisible = true;
-  // Set only once _load() actually got the catalog list: _rows is empty both
-  // when the plugin has no carousels and when the fetch failed, and writing
-  // an empty PluginCatalogPrefs would delete the saved order/hidden ids.
-  bool _catalogsLoaded = false;
   List<_CatRow> _rows = [];
   final List<GlobalKey> _rowKeys = [];
   int _focusIdx = 0;
@@ -179,7 +176,6 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
           ..clear()
           ..addAll(List.generate(_rows.length, (_) => GlobalKey()));
         _loading = false;
-        _catalogsLoaded = true;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _visibilityFn.requestFocus();
