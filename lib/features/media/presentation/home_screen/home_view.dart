@@ -12,9 +12,9 @@ class _HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<_HomeView> {
   int _selectedPlugin = 0;
-  // Which plugin page is currently painted, and (briefly, during the 200ms
-  // crossfade) the one being faded out. Every other page is Offstage — see
-  // the plugin-pages Stack in build().
+  // Which plugin page is currently built, and (briefly, until the switch
+  // settles) the one it was replaced by. Every other page isn't in the tree
+  // at all — see the plugin-pages Stack in build().
   int _paintedPluginIdx = 0;
   int? _fadingOutPluginIdx;
   Timer? _fadeOutTimer;
@@ -351,13 +351,12 @@ class _HomeViewState extends State<_HomeView> {
                 WidgetsBinding.instance.addPostFrameCallback(
                     (_) => setState(() => _selectedPlugin = safeIdx));
               }
-              // Track the plugin page we're crossfading away from so it keeps
-              // painting for the 200ms transition; everything else that isn't
-              // the active page goes Offstage (below) — no layout/paint/
-              // compositing, and its off-screen poster images become
-              // evictable. On a RAM-starved Fire Stick (device logs show the
-              // OS SIGKILLing background apps during use) pinning every
-              // mounted plugin's ~15 decoded posters is a real cost.
+              // Track the plugin page we're leaving so its posters can be
+              // un-pinned shortly after the switch: the page itself stops
+              // being built (see the plugin-pages Stack below), but the image
+              // cache still holds what it decoded. On a RAM-starved Fire Stick
+              // (device logs show the OS SIGKILLing background apps during use)
+              // pinning every plugin's ~15 decoded posters is a real cost.
               if (safeIdx != _paintedPluginIdx) {
                 _fadingOutPluginIdx = _paintedPluginIdx;
                 _paintedPluginIdx = safeIdx;
@@ -365,8 +364,8 @@ class _HomeViewState extends State<_HomeView> {
                 _fadeOutTimer = Timer(const Duration(milliseconds: 16), () {
                   if (!mounted) return;
                   setState(() => _fadingOutPluginIdx = null);
-                  // The plugin we just left is Offstage now — un-pin its
-                  // posters so the LRU cache can drop them under pressure
+                  // The plugin we just left is out of the tree now — un-pin
+                  // its posters so the LRU cache can drop them under pressure
                   // (the plugin in front re-pins its own visible ~15 on the
                   // next frame).
                   if (lowPowerUi) {
@@ -386,13 +385,20 @@ class _HomeViewState extends State<_HomeView> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
+                        // Only the selected page — plus the one we just left,
+                        // for the 16ms it takes to drop it — is ever built.
+                        // An Offstage child stays built and mounted, so
+                        // looping over every plugin here built every plugin's
+                        // _PluginPageBody too, and its initState creates a
+                        // DiscoveryBloc per catalog and fires a GetCatalog for
+                        // each of them: 3 plugins × 3 rows = 9 RPCs before the
+                        // first frame, all competing with the single row the
+                        // user can see (and every hidden page kept its decoded
+                        // posters pinned — Offstage skips layout/paint, not
+                        // decode). The others are built the first time they're
+                        // selected.
                         for (var i = 0; i < state.plugins.length; i++)
-                          // Offstage every page that's neither the active one
-                          // nor the one currently fading out — skips its
-                          // layout/paint/compositing and lets its off-screen
-                          // posters be evicted under memory pressure.
-                          Offstage(
-                            offstage: i != safeIdx && i != _fadingOutPluginIdx,
+                          if (i == safeIdx || i == _fadingOutPluginIdx)
                             // AnimatedOpacity OUTSIDE TickerMode so the
                             // crossfade always runs — with it inside, the
                             // outgoing page's fade-out froze the instant it
@@ -402,7 +408,7 @@ class _HomeViewState extends State<_HomeView> {
                             // page's own animations (shimmer loops, settling
                             // AnimatedContainers, carousel tweens) once it's
                             // off screen.
-                            child: AnimatedOpacity(
+                            AnimatedOpacity(
                               opacity: i == safeIdx ? 1.0 : 0.0,
                               // Instant on every box: a crossfade composites
                               // two whole plugin pages (hero, gradients,
@@ -455,7 +461,6 @@ class _HomeViewState extends State<_HomeView> {
                                 ),
                               ),
                             ),
-                          ),
                       ],
                     ),
                   ),
