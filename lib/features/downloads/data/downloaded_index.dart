@@ -45,8 +45,9 @@ class DownloadedIndex extends ChangeNotifier {
     if (_profile == _pid && _server.contains(k)) {
       return true;
     }
-    return DeviceDownloads.instance.localCopies().any(
-        (r) => r.pluginId == pluginId && r.mediaId == mediaId);
+    return DeviceDownloads.instance
+        .localCopies()
+        .any((r) => r.pluginId == pluginId && r.mediaId == mediaId);
   }
 
   /// Fetches the list unless a fresh one (same profile) is already here.
@@ -60,12 +61,19 @@ class DownloadedIndex extends ChangeNotifier {
   }
 
   Future<void> _load(String? pid) async {
+    // What markRequested() adds while this list is in flight has to survive:
+    // the server computed its answer before the download was queued, so
+    // replacing _server outright would erase the "Scaricato" badge the user
+    // just triggered — and _at would then hide the loss for [_ttl].
+    final before = _server;
     try {
       final resp = await getIt<MediaRepository>().listDownloads();
-      _server = {
+      final listed = {
         for (final d in resp.downloads)
           if (_active.contains(d.status)) _key(d.pluginId, d.mediaId)
       };
+      listed.addAll(_server.difference(before));
+      _server = listed;
       _profile = pid;
       _at = DateTime.now();
       notifyListeners();
