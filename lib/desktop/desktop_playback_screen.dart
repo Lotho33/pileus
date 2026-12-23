@@ -134,6 +134,11 @@ class _ViewState extends State<_View> with WindowListener {
   bool _opened = false;
   bool _started = false; // first frame decoded — stop showing the spinner
   bool _fullscreen = false;
+  // True once a toggle made *here* asked the window for a state. dispose()
+  // only undoes that: the app launches fullscreen on its own (main.dart), and
+  // leaving the player must not un-fullscreen a window the user never asked
+  // this screen to change.
+  bool _fullscreenSetByPlayer = false;
   bool _lastPlaying = false;
   bool _wakelockOn = false; // toggled only on a play/pause transition
   bool _lastBuffering = false;
@@ -247,6 +252,26 @@ class _ViewState extends State<_View> with WindowListener {
     // (F11, the title-bar button, a compositor shortcut) — otherwise the
     // fullscreen toggle icon and the Esc handling below drift out of step.
     windowManager.addListener(this);
+    // ...and read the state the window is in *right now*: the app launches
+    // fullscreen (main.dart's waitUntilReadyToShow), and the listener above
+    // only hears *changes* — nothing ever announces the state the window was
+    // already in. Left at its false initial value the flag lies from the first
+    // frame: the toggle icon shows "enter fullscreen" on a fullscreen window,
+    // the first F asks for fullscreen on a window that is already in it (a
+    // no-op that reports no event back, so the flag becomes the only truth and
+    // the user has to press F twice to leave), the first Esc skips the
+    // fullscreen step of its chain, and dispose below would undo the app's own
+    // launch-time fullscreen. Post-frame because the channel answer is async
+    // and initState must not block the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final fs = await windowManager.isFullScreen();
+        if (mounted) setState(() => _fullscreen = fs);
+      } catch (_) {
+        // No window manager to ask (the plugin is desktop-only): keep the
+        // initial value rather than throwing out of a lifecycle callback.
+      }
+    });
     _settings = getIt<SettingsRepository>();
     final launchStream = widget.args.directStreamId;
     if (launchStream != null && launchStream.isNotEmpty) {
@@ -408,7 +433,8 @@ class _ViewState extends State<_View> with WindowListener {
     WakelockPlus.disable();
     _focus.dispose();
     _seekBarFocusNode.dispose();
-    if (_fullscreen) {
+    // Undo only a fullscreen this screen asked for — see _fullscreenSetByPlayer.
+    if (_fullscreenSetByPlayer && _fullscreen) {
       windowManager.setFullScreen(false).ignore();
     }
     try {
@@ -1052,9 +1078,14 @@ class _ViewState extends State<_View> with WindowListener {
       _engine.volume > 0 ? 0 : (_lastVolume <= 0 ? 100 : _lastVolume));
 
   Future<void> _toggleFullscreen() async {
-    _fullscreen = !_fullscreen;
-    await windowManager.setFullScreen(_fullscreen);
-    if (mounted) setState(() {});
+    // The new state comes from what is asked of the window, not from a flag
+    // flipped before the call: flipping first made the request itself look
+    // like the state change, even when the window was already in the state
+    // being asked for and reported nothing back.
+    final next = !_fullscreen;
+    _fullscreenSetByPlayer = true;
+    await windowManager.setFullScreen(next);
+    if (mounted) setState(() => _fullscreen = next);
     _wake();
   }
 
