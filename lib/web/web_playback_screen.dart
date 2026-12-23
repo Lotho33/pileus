@@ -1473,6 +1473,14 @@ class _ViewState extends State<_View> {
                   'details=${data.details} fatal=${data.fatal ?? false}'
                   '${resp == null ? '' : ' httpStatus=${resp.code} body=${resp.text}'}'
                   ' url=$url');
+              // An error from an instance an earlier _attachSource already
+              // replaced (episode switch, live failover, a language switch
+              // onto another source) belongs to a stream that is no longer
+              // playing — the same identical() guard _refreshTracks and the
+              // upstream monitor's callback use. Without it a fatal error
+              // arriving late from the old instance would drop its error page
+              // over the playback that is running now.
+              if (!identical(h, _hls)) return;
               // Same "only after the stream had already opened" reasoning as
               // the <video> 'error' listener above — a fatal error hls.js
               // itself gave up recovering from, at a point where the user
@@ -1492,6 +1500,11 @@ class _ViewState extends State<_View> {
                   _onPlaybackTakenOver('');
                   return;
                 }
+                // A node hls.js gave up on is the live failover's job, not
+                // the error page's — same move as the native <video> 'error'
+                // listener above. Nothing left to fail over to (single node,
+                // or every node already tried) falls through to the overlay.
+                if (_tryLiveFailover()) return;
                 setState(() => _fatalError =
                     'Riproduzione interrotta (${_hlsFatalMessage(data)}).');
               }
