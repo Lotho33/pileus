@@ -360,6 +360,7 @@ class MediaRepository {
   final Map<String, Future<SearchFiltersResponse>> _filtersInFlight = {};
 
   Future<SearchFiltersResponse> getSearchFilters(String pluginId) {
+    _checkSessionClient();
     final cached = _filtersCache[pluginId];
     if (cached != null &&
         DateTime.now().difference(cached.$2) < _filtersCacheTtl) {
@@ -459,6 +460,7 @@ class MediaRepository {
   // queue, and refreshes the cache for everyone else.
   Future<DetailsResponse> getDetails(String pluginId, String mediaId,
       {bool urgent = false, bool fresh = false}) async {
+    _checkSessionClient();
     final key = '$pluginId|$mediaId';
     final cached = _detailsCache[key];
     if (!fresh &&
@@ -580,6 +582,10 @@ class MediaRepository {
     _sessionClient = c;
     _streamsCache.clear();
     _browseCache.clear();
+    // Same reason for details and filters: they hold the old server's
+    // titles/plots and image URLs, and that server's plugin's filters.
+    _detailsCache.clear();
+    _filtersCache.clear();
     _warmUnsupported = false;
     _warmDisabledPlugins.clear();
   }
