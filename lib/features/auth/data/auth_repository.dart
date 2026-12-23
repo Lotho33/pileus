@@ -4,6 +4,7 @@ import 'package:grpc/grpc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/config/server_config.dart';
 import '../../../core/db/models/device_session.dart';
 import '../../../core/db/models/local_profile.dart';
 import '../../../core/di/injection.dart' show getIt;
@@ -464,9 +465,11 @@ class AuthRepository {
   }
 
   /// Saves the gRPC host + TLS fingerprint + gRPC port learned during server
-  /// discovery, preserving any existing session row (deviceId/JWT/auth
-  /// state) instead of overwriting it — mirrors the previous Isar
-  /// find-or-create pattern used by ServerDiscoveryScreen._saveHost.
+  /// discovery, preserving any existing session row instead of overwriting it
+  /// — mirrors the previous Isar find-or-create pattern used by
+  /// ServerDiscoveryScreen._saveHost. What the row keeps is only what belongs
+  /// to *this installation* (deviceId): pointing it at a different server
+  /// drops that server's pairing — see the check below.
   ///
   /// [grpcPort] is whatever the caller parsed out of /pileus/info's
   /// `grpc_port` field (it used to always be 50051 regardless
@@ -489,6 +492,39 @@ class AuthRepository {
     int? httpPort,
   }) async {
     final session = DeviceSession.readFrom(_prefs) ?? DeviceSession();
+    // The host/ports written below ARE the server's address; everything else
+    // in the row (device JWT, its expiry, the authorized flag, the remembered
+    // profile, the tailnet host) belongs to whichever server issued it, so a
+    // *different* server must not inherit them. Discovery writes here
+    // directly — it never goes through AuthBloc's ChangeServerEvent/
+    // forgetServer — so without this a device already paired to A that ends
+    // up typing/falling into B kept A's pairing: the fast path in
+    // AuthBloc._onAppStarted saw isAuthorized=true and went straight to /home
+    // with A's JWT and A's profile id, skipping the pairing screen entirely.
+    // Ports compare by their *effective* value (null means the default one —
+    // see DeviceSession.grpcPort/httpPort), so a re-discovery that simply
+    // didn't learn a port again isn't mistaken for a server switch.
+    final sameServer = session.grpcHost == host &&
+        session.remote == remote &&
+        (remote
+            ? (session.remotePort ?? ServerPorts.remoteHttps) ==
+                (remotePort ?? ServerPorts.remoteHttps)
+            : (session.grpcPort ?? ServerPorts.grpc) ==
+                    (grpcPort ?? ServerPorts.grpc) &&
+                session.lanHttpPort == (httpPort ?? ServerPorts.http));
+    if (!sameServer) {
+      session
+        ..deviceJwt = ''
+        ..expiresAtTimestamp = 0
+        ..isAuthorized = false
+        ..lastActiveProfileId = null
+        ..vpnHost = null;
+      // The credentials of the running session go with it:
+      // rebuildGrpcClients() reuses this same interceptor singleton and only
+      // repoints its http host, so leaving it here would keep calling the new
+      // server with the old server's JWT until the next launch.
+      _interceptor.clear();
+    }
     session
       ..grpcHost = host
       ..tlsFingerprint = tlsFingerprint
