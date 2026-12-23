@@ -68,7 +68,10 @@ final GoRouter webRouter = GoRouter(
       path: '/details/:pluginId/:mediaId',
       builder: (context, state) {
         final pluginId = state.pathParameters['pluginId']!;
-        final mediaId = Uri.decodeComponent(state.pathParameters['mediaId']!);
+        // go_router percent-decodes the segment once (match.dart) and the
+        // call sites encodeComponent it: decoding again would corrupt any
+        // id holding a '%' and throw on an invalid escape.
+        final mediaId = state.pathParameters['mediaId']!;
         final preview =
             state.extra is CatalogItem ? state.extra as CatalogItem : null;
         return webResponsive(
@@ -84,7 +87,7 @@ final GoRouter webRouter = GoRouter(
       path: '/browse/:pluginId/:parentId',
       builder: (_, state) => BrowseScreen(
         pluginId: state.pathParameters['pluginId']!,
-        parentId: Uri.decodeComponent(state.pathParameters['parentId']!),
+        parentId: state.pathParameters['parentId']!,
         title: state.extra as String? ?? '',
       ),
     ),
@@ -94,7 +97,7 @@ final GoRouter webRouter = GoRouter(
         final extra = state.extra as Map<String, dynamic>?;
         return EpisodeDetailScreen(
           pluginId: state.pathParameters['pluginId']!,
-          mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
+          mediaId: state.pathParameters['mediaId']!,
           episodeList:
               (extra?['episodeList'] as List?)?.cast<String>() ?? const [],
           episodeTitles:
@@ -122,11 +125,11 @@ final GoRouter webRouter = GoRouter(
       // goes there instead.
       redirect: (_, state) => RemoteCast.instance.redirectPlayer(
           state.pathParameters['pluginId']!,
-          Uri.decodeComponent(state.pathParameters['mediaId']!),
+          state.pathParameters['mediaId']!,
           state.extra),
       builder: (_, state) => WebPlaybackScreen(
         pluginId: state.pathParameters['pluginId']!,
-        mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
+        mediaId: state.pathParameters['mediaId']!,
         extra: state.extra as Map<String, dynamic>?,
       ),
     ),
