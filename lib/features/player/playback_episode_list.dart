@@ -1,4 +1,5 @@
-import '../../core/grpc/clients/media_client.dart' show BrowseResponse;
+import '../../core/grpc/clients/media_client.dart'
+    show BrowseResponse, DetailsResponse;
 import '../media/data/media_repository.dart';
 import 'playback_episode_cache.dart';
 
@@ -79,6 +80,53 @@ Future<List<PlaybackEpisode>?> resolvePlaybackEpisodes(
   if (eps.length < 2) return null;
   playbackEpisodeCache[cacheKey] = eps;
   return eps;
+}
+
+/// A series' season directories in GetDetails order, plus the index of the
+/// season the player is already in — everything a season crossing needs
+/// (episode_nav.dart's stepToAdjacentSeason).
+class PlaybackSeasons {
+  final List<String> ids;
+  final List<String> labels;
+
+  /// Position of the current season in [ids].
+  final int seasonIndex;
+
+  const PlaybackSeasons({
+    required this.ids,
+    required this.labels,
+    required this.seasonIndex,
+  });
+}
+
+/// [PlaybackSeasons] of a series' GetDetails answer, or null when it isn't a
+/// series with season directories.
+///
+/// The twin of [resolvePlaybackEpisodes]'s gap: that rebuild holds one season
+/// (a Continue Watching resume carries no `allSeasonIds` — see
+/// continueWatchingPlayerExtra), so past its last entry the player had neither
+/// a "next episode" nor anywhere to cross to. This is the lookup that fills
+/// the list back in, the same one cw_advance.dart's _findNext uses.
+///
+/// [currentSeasonNumber] is the playing episode's own season number (0 when
+/// the plugin never tagged it): it picks the season the player is in, so
+/// "next" from the last episode of season 2 doesn't jump back to season 1.
+PlaybackSeasons? seasonsOfDetails(DetailsResponse res,
+    {int currentSeasonNumber = 0}) {
+  if (!res.hasSeries()) return null;
+  final seasons = [
+    for (final s in res.series.seasons)
+      if (s.directoryId.isNotEmpty) s
+  ];
+  if (seasons.isEmpty) return null;
+  final idx = currentSeasonNumber > 0
+      ? seasons.indexWhere((s) => s.number == currentSeasonNumber)
+      : 0;
+  return PlaybackSeasons(
+    ids: [for (final s in seasons) s.directoryId],
+    labels: [for (final s in seasons) s.label],
+    seasonIndex: idx < 0 ? 0 : idx,
+  );
 }
 
 /// Index of the playing episode in [eps], or -1. [currentId] may be a

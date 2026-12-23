@@ -187,6 +187,14 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // ── Episode navigation (mutabile durante la sessione) ─────────────────────
   late int _currentEpisodeIndex;
   late int _currentSeasonIndex;
+  // The series' season directories in order and their labels — what a season
+  // crossing needs (episode_nav.dart's stepToAdjacentSeason). Seeded from the
+  // launch args and backfilled by _resolveSeasonsIfMissing when the launch
+  // didn't carry them: a Continue Watching resume knows only the episode, so
+  // reading widget.args here kept the player on the one season its rebuilt
+  // list covers, with no "Prossimo episodio" past its last entry.
+  late List<String> _allSeasonIds;
+  late List<String> _allSeasonLabels;
   late String _currentMediaId;
   // The stream (source) id actually playing — GetStreams' per-source id,
   // which carries the language. What Continue Watching stores ([_cwId]) and
@@ -306,6 +314,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
         ? args.episodeIndex
         : args.episodeIndex.clamp(0, args.episodeList.length - 1);
     _currentSeasonIndex = args.seasonIndex;
+    _allSeasonIds = args.allSeasonIds;
+    _allSeasonLabels = args.allSeasonLabels;
     _currentMediaId = widget.mediaId;
     final launchStream = args.directStreamId;
     if (launchStream != null && launchStream.isNotEmpty) {
@@ -933,9 +943,41 @@ class _PlaybackViewState extends State<_PlaybackView> {
           parentId: _parentId,
           target: target,
           cancelled: () => !mounted);
-      if (eps != null) _applyResolvedEpisodes(eps, target);
+      if (eps != null) {
+        _applyResolvedEpisodes(eps, target);
+        // After the list: the current season is read off the episode this
+        // just landed on.
+        await _resolveSeasonsIfMissing();
+      }
     } catch (_) {
       // ignore — no prev/next this session
+    }
+  }
+
+  // One-shot: the season list a crossing needs when the launch didn't carry
+  // one (a Continue Watching resume knows only the episode and its parent —
+  // see continue_watching_launch.dart). Without it the rebuilt list is the
+  // only thing the player knows and the series stops dead at its last
+  // episode: no "Prossimo episodio", and a crossing that is requested anyway
+  // (auto-advance, the outro button) finds no adjacent season.
+  Future<void> _resolveSeasonsIfMissing() async {
+    if (widget.args.isLive || _allSeasonIds.isNotEmpty || _parentId.isEmpty) {
+      return;
+    }
+    try {
+      final res = await getIt<MediaRepository>()
+          .getDetails(widget.args.epPluginId, _parentId);
+      final seasons = seasonsOfDetails(res,
+          currentSeasonNumber:
+              numberForEpisode(_currentSeasonNumbers, _currentEpisodeIndex));
+      if (!mounted || seasons == null) return;
+      setState(() {
+        _allSeasonIds = seasons.ids;
+        _allSeasonLabels = seasons.labels;
+        _currentSeasonIndex = seasons.seasonIndex;
+      });
+    } catch (_) {
+      // ignore — no season crossing this session
     }
   }
 
@@ -1107,7 +1149,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
         episodeThumbs: _currentEpisodeThumbs,
         seasonNumbers: _currentSeasonNumbers,
         episodeNumbers: _currentEpisodeNumbers,
-        knownSeasonIds: widget.args.allSeasonIds,
+        knownSeasonIds: _allSeasonIds,
         sourceLabel: _currentSourceLabel,
         seriesPoster: widget.args.seriesPoster,
         seriesCoverUrl: widget.args.seriesCoverUrl,
@@ -1461,8 +1503,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
 
   bool get _hasNextEpisode =>
       _currentEpisodeIndex < _currentEpisodeList.length - 1 ||
-      (_currentSeasonIndex < widget.args.allSeasonIds.length - 1 &&
-          widget.args.allSeasonIds.isNotEmpty);
+      (_currentSeasonIndex < _allSeasonIds.length - 1 &&
+          _allSeasonIds.isNotEmpty);
 
   // ── Remote control (remote_receiver.dart) ────────────────────────────
   late final _remote =
@@ -1472,14 +1514,14 @@ class _PlaybackViewState extends State<_PlaybackView> {
   bool get _remoteHasPrev =>
       !widget.args.isLive &&
       (_currentEpisodeIndex > 0 ||
-          (_currentSeasonIndex > 0 && widget.args.allSeasonIds.isNotEmpty));
+          (_currentSeasonIndex > 0 && _allSeasonIds.isNotEmpty));
 
   bool get _remoteHasNext =>
       !widget.args.isLive &&
       _currentEpisodeIndex >= 0 &&
       (_currentEpisodeIndex < _currentEpisodeList.length - 1 ||
-          (_currentSeasonIndex < widget.args.allSeasonIds.length - 1 &&
-              widget.args.allSeasonIds.isNotEmpty));
+          (_currentSeasonIndex < _allSeasonIds.length - 1 &&
+              _allSeasonIds.isNotEmpty));
 
   // The skip prompt as the screen shows it (see the Skip button in build).
   bool get _remoteSkipShown =>
@@ -1656,15 +1698,27 @@ class _PlaybackViewState extends State<_PlaybackView> {
     final repo = getIt<MediaRepository>();
 
     if (newIndex < 0 || newIndex >= episodeList.length) {
+      final forward = newIndex >= 0;
       final step = await stepToAdjacentSeason(
         repo,
         pluginId: widget.args.epPluginId,
-        allSeasonIds: widget.args.allSeasonIds,
+        allSeasonIds: _allSeasonIds,
         seasonIndex: seasonIndex,
-        forward: newIndex >= 0,
+        forward: forward,
       );
       if (step == null) {
-        if (mounted) setState(() => _resolvingEpisode = false);
+        // Something asked to cross a season boundary and there is no season
+        // to cross to (the season list never got filled in, the adjacent
+        // season has no episodes). Returning quietly left the request
+        // vanishing with no message and no change, so say so.
+        if (mounted) {
+          setState(() {
+            _resolvingEpisode = false;
+            _playbackError = forward
+                ? 'Fine della serie: nessun episodio successivo'
+                : 'Nessun episodio precedente';
+          });
+        }
         return;
       }
       final season = step.episodes;
@@ -1826,8 +1880,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
           'episodeNumbers': _currentEpisodeNumbers,
           'seasonNumbers': _currentSeasonNumbers,
           'episodeIndex': newIndex,
-          'allSeasonIds': widget.args.allSeasonIds,
-          'allSeasonLabels': widget.args.allSeasonLabels,
+          'allSeasonIds': _allSeasonIds,
+          'allSeasonLabels': _allSeasonLabels,
           'seasonIndex': _currentSeasonIndex,
           'sourceLabel': _currentSourceLabel,
           'showTitle': _showTitle,
@@ -2457,8 +2511,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                     onPrevEpisode: !_resolvingEpisode &&
                                             (_currentEpisodeIndex > 0 ||
                                                 (_currentSeasonIndex > 0 &&
-                                                    widget.args.allSeasonIds
-                                                        .isNotEmpty))
+                                                    _allSeasonIds.isNotEmpty))
                                         ? () => _goToEpisode(
                                             _currentEpisodeIndex - 1)
                                         : null,
@@ -2467,11 +2520,9 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                                     _currentEpisodeList.length -
                                                         1 ||
                                                 (_currentSeasonIndex <
-                                                        widget.args.allSeasonIds
-                                                                .length -
+                                                        _allSeasonIds.length -
                                                             1 &&
-                                                    widget.args.allSeasonIds
-                                                        .isNotEmpty))
+                                                    _allSeasonIds.isNotEmpty))
                                         ? () => _goToEpisode(
                                             _currentEpisodeIndex + 1)
                                         : null,
