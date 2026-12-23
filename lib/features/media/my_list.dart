@@ -108,15 +108,15 @@ class MyList extends ChangeNotifier {
       _items = const [];
       _owner = profile;
     }
-    final before = _items;
-    final add = !contains(item.pluginId, item.mediaId);
+    final at = _items.indexWhere(
+        (i) => i.pluginId == item.pluginId && i.mediaId == item.mediaId);
+    final add = at < 0;
     _mutations++;
     _items = add
         ? [item, ..._items]
         : [
             for (final i in _items)
-              if (!(i.pluginId == item.pluginId && i.mediaId == item.mediaId))
-                i
+              if (!(i.pluginId == item.pluginId && i.mediaId == item.mediaId)) i
           ];
     notifyListeners();
     try {
@@ -128,7 +128,21 @@ class MyList extends ChangeNotifier {
         _supported = false;
       }
       if (_owner == profile) {
-        _items = before;
+        // Undo this toggle only: another toggle may have landed and been
+        // accepted by the server since, and restoring a whole snapshot
+        // would drop it from the UI while it stays on the server.
+        _items = add
+            ? [
+                for (final i in _items)
+                  if (!(i.pluginId == item.pluginId &&
+                      i.mediaId == item.mediaId))
+                    i
+              ]
+            : [
+                ..._items.take(at.clamp(0, _items.length)),
+                item,
+                ..._items.skip(at.clamp(0, _items.length)),
+              ];
         notifyListeners();
       }
       return null;
