@@ -25,6 +25,9 @@ class MyList extends ChangeNotifier {
   String? _owner;
   bool _supported = true;
   Future<void>? _loading;
+  // Bumped by every local change: a GetMyList answer that left before one
+  // landed is older than the list it would overwrite.
+  int _mutations = 0;
 
   bool get supported => _supported;
 
@@ -69,9 +72,11 @@ class MyList extends ChangeNotifier {
 
   Future<void> _load() async {
     final profile = _profile;
+    final mutations = _mutations;
     try {
       final list = await getIt<MediaRepository>().getMyList();
       if (profile != _profile) return; // switched meanwhile
+      if (mutations != _mutations) return; // changed locally meanwhile
       _items = list;
       _owner = profile;
       _supported = true;
@@ -105,6 +110,7 @@ class MyList extends ChangeNotifier {
     }
     final before = _items;
     final add = !contains(item.pluginId, item.mediaId);
+    _mutations++;
     _items = add
         ? [item, ..._items]
         : [
