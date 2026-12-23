@@ -326,10 +326,13 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
       final existingIds = {for (final i in current.items) i.id};
       final newItems =
           response.items.where((i) => !existingIds.contains(i.id)).toList();
+      // Same rule as _onLoadMore: a page that adds nothing new ends the row,
+      // even when the plugin insists there is more (a plain-array get_search
+      // answer reports has_more on every page).
       emit(current.copyWith(
         items: [...current.items, ...newItems],
-        hasMore: response.hasMore,
-        searchPage: nextPage,
+        hasMore: newItems.isEmpty ? false : response.hasMore,
+        searchPage: newItems.isEmpty ? current.searchPage : nextPage,
         isLoadingMore: false,
         loadMoreFailed: false,
       ));
