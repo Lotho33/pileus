@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
@@ -50,6 +52,17 @@ class _HomeHeroBackgroundState extends State<HomeHeroBackground> {
   // invisible but still cost a full-screen image + gradient on every frame:
   // Impeller has no raster cache, so the RepaintBoundary doesn't save it.
   bool _fading = false;
+  // Holding D-pad Right across a row moves the focus to a new card every
+  // frame, and the hero's item follows it with no throttle — so a 20-card
+  // sweep used to start ~20 full-screen fanart requests (through /img on a TV:
+  // a server-side resize plus a full-screen decode each). Wait for the focus
+  // to stop before swapping, and only the resting card's fanart is ever
+  // fetched. The metadata layers live in the shell and stay immediate.
+  static const Duration _urlSettle = Duration(milliseconds: 250);
+  Timer? _swapTimer;
+  // URL the pending swap is waiting for, so a rebuild that didn't change the
+  // card doesn't restart the wait.
+  String _pendingUrl = '';
 
   String _urlFor(CatalogItem? it) {
     if (widget.forceAnonymous) return '';
@@ -69,24 +82,40 @@ class _HomeHeroBackgroundState extends State<HomeHeroBackground> {
   void initState() {
     super.initState();
     _urlA = _urlFor(widget.item);
+    _pendingUrl = _urlA;
   }
 
   @override
   void didUpdateWidget(HomeHeroBackground oldWidget) {
     super.didUpdateWidget(oldWidget);
     final newUrl = _urlFor(widget.item);
-    final curUrl = _showA ? _urlA : _urlB;
-    if (newUrl == curUrl) return;
+    if (newUrl == _pendingUrl) return;
+    _pendingUrl = newUrl;
+    _swapTimer?.cancel();
+    _swapTimer = null;
+    // Back to what's already on screen (the sweep bounced): drop the wait.
+    if (newUrl == (_showA ? _urlA : _urlB)) return;
+    _swapTimer = Timer(_urlSettle, _swapTo);
+  }
+
+  void _swapTo() {
+    if (!mounted) return;
     setState(() {
       _fading = !lowPowerUi;
       if (_showA) {
-        _urlB = newUrl;
+        _urlB = _pendingUrl;
         _showA = false;
       } else {
-        _urlA = newUrl;
+        _urlA = _pendingUrl;
         _showA = true;
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _swapTimer?.cancel();
+    super.dispose();
   }
 
   Widget _layer(String url) {
