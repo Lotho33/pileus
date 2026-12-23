@@ -1,7 +1,6 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
-import '../../core/motion.dart';
 import '../../core/theme/app_scale.dart';
 import '../../core/theme/app_theme.dart';
 import 'tv_focusable.dart';

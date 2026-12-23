@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/motion.dart';
 import '../../../core/grpc/clients/media_client.dart' show PluginInfo;
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';

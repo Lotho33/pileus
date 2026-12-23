@@ -3,7 +3,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/motion.dart';
 import '../../core/di/injection.dart';
 import '../../core/grpc/clients/media_client.dart';
 import '../../core/theme/app_scale.dart';
@@ -21,6 +20,7 @@ import '../sdui/sport_theme.dart'
 import 'pileus_spinner.dart';
 import 'tv_focusable.dart';
 import '../../features/player/source_tree.dart';
+import '../../core/motion.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
 
@@ -621,7 +621,7 @@ class _SourceRowsState extends State<_SourceRows> {
     if (!_scroll.hasClients) return;
     final target = (i * _kItemH).clamp(0.0, _scroll.position.maxScrollExtent);
     motionScrollTo(_scroll.position, target,
-        duration: motionDuration(const Duration(milliseconds: 150)),
+        duration: AppScale.motion(const Duration(milliseconds: 150)),
         curve: Curves.easeOut);
   }
 
@@ -681,57 +681,51 @@ class _SourceRowsState extends State<_SourceRows> {
                   borderRadius: const BorderRadius.all(Radius.circular(10)),
                   border: Border.all(
                     color: focused
-                        ? widget.accent.withValues(alpha: 0.22)
-                        : Colors.white.withValues(alpha: 0.05),
-                    borderRadius: const BorderRadius.all(Radius.circular(10)),
-                    border: Border.all(
-                      color: focused
-                          ? widget.accent.withValues(alpha: 0.65)
-                          : Colors.white.withValues(alpha: 0.08),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                          r.isGroup
-                              ? (groupIsOpen(_open, r.group)
-                                  ? Icons.expand_more_rounded
-                                  : Icons.chevron_right_rounded)
-                              : Icons.play_arrow_rounded,
-                          color: focused ? Colors.white : Colors.white54,
-                          size: AppScale.space(context, 20)),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                            r.isGroup ? '${r.title} (${r.count})' : r.title,
-                            style: TextStyle(
-                              color: focused ? Colors.white : Colors.white70,
-                              fontSize: AppScale.space(context, 20),
-                              fontWeight:
-                                  focused ? FontWeight.w600 : FontWeight.normal,
-                            )),
-                      ),
-                      if (r.index == 0)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: widget.accent.withValues(alpha: 0.25),
-                            borderRadius:
-                                const BorderRadius.all(Radius.circular(5)),
-                          ),
-                          child: Text('MIGLIORE',
-                              style: TextStyle(
-                                  color: Colors.white60,
-                                  fontSize: AppScale.space(context, 13),
-                                  letterSpacing: 1)),
-                        ),
-                    ],
+                        ? widget.accent.withValues(alpha: 0.65)
+                        : Colors.white.withValues(alpha: 0.08),
                   ),
                 ),
+                child: Row(
+                  children: [
+                    Icon(
+                        r.isGroup
+                            ? (groupIsOpen(_open, r.group)
+                                ? Icons.expand_more_rounded
+                                : Icons.chevron_right_rounded)
+                            : Icons.play_arrow_rounded,
+                        color: focused ? Colors.white : Colors.white54,
+                        size: AppScale.space(context, 20)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(r.isGroup ? '${r.title} (${r.count})' : r.title,
+                          style: TextStyle(
+                            color: focused ? Colors.white : Colors.white70,
+                            fontSize: AppScale.space(context, 20),
+                            fontWeight:
+                                focused ? FontWeight.w600 : FontWeight.normal,
+                          )),
+                    ),
+                    if (r.index == 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: widget.accent.withValues(alpha: 0.25),
+                          borderRadius:
+                              const BorderRadius.all(Radius.circular(5)),
+                        ),
+                        child: Text('MIGLIORE',
+                            style: TextStyle(
+                                color: Colors.white60,
+                                fontSize: AppScale.space(context, 13),
+                                letterSpacing: 1)),
+                      ),
+                  ],
+                ),
               ),
-            );
-          });
+            ),
+          );
+        });
         }(),
       ],
     );

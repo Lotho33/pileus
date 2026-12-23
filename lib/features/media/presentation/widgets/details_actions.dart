@@ -1,7 +1,6 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
-import '../../../../core/motion.dart';
 import '../../../../core/grpc/clients/media_client.dart' show MyListItem;
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
