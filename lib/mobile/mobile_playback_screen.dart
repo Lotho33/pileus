@@ -1720,8 +1720,19 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                       skipIntervals: _skipIntervals,
                       focusNode: _seekBarFocusNode,
                       onSeek: (v) {
-                        _engine
-                            .seek(Duration(milliseconds: (v * 1000).round()));
+                        final target =
+                            Duration(milliseconds: (v * 1000).round());
+                        _engine.seek(target);
+                        // Same optimistic target as _seekBy: without it a ±10 s
+                        // tap taken while the engine still reports the position
+                        // from before the scrub steps from that stale position
+                        // (scrub to 40:00, tap +10 s → 20:10).
+                        _optimisticSeekTarget = target;
+                        _optimisticSeekClearTimer?.cancel();
+                        _optimisticSeekClearTimer =
+                            Timer(const Duration(milliseconds: 1200), () {
+                          _optimisticSeekTarget = null;
+                        });
                         _armAutoHide();
                       },
                       onActivity: _armAutoHide,

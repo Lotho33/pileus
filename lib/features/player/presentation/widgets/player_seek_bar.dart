@@ -397,9 +397,14 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                     // never resumed (the caller resumes only in onScrubEnd)
                     // and _scrubbing stays true, so no later drag reopens it.
                     onHorizontalDragEnd: (_) {
-                      if (_dragPos != null) widget.onSeek(_dragPos!);
-                      setState(() => _dragPos = null);
+                      final target = _dragPos;
+                      if (target != null) widget.onSeek(target);
                       _endScrub(resume: true);
+                      // Same as the D-pad commit above: keep the previewed
+                      // position until the engine reports it, or the thumb and
+                      // the elapsed label snap back to the stale widget.posSec
+                      // for the few hundred ms a seek takes.
+                      if (target != null) _setDragPos(target);
                     },
                     onTapUp: widget.disabled
                         ? null
