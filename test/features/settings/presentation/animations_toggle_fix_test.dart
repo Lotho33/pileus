@@ -39,7 +39,7 @@ void main() {
   });
 
   Future<void> openPreferences(WidgetTester t) async {
-    t.view.physicalSize = const Size(1000, 2400);
+    t.view.physicalSize = const Size(1920, 1080);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);

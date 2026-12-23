@@ -170,8 +170,6 @@ class _PreferencesBodyState extends State<_PreferencesBody> {
         const SettingsSectionHeader('Interfaccia'),
         const _LowPowerPrefRow(),
         if (!kIsWeb && Platform.isAndroid) const _OverscanPrefRow(),
-        SizedBox(height: AppScale.space(context, 12)),
-        const SettingsSectionHeader('Interfaccia'),
         const _AnimationsPrefRow(),
         SizedBox(height: AppScale.space(context, 12)),
         // The perf log goes to adb logcat — nothing to read it with on a TV
