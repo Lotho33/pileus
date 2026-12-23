@@ -252,7 +252,8 @@ void main() {
     ];
 
     test('fresh cache: no network, not stale', () async {
-      await start(stored: {'layoutcache:a/top/1': cachedRow(60, oldItems)});
+      await start(
+          stored: {'layoutcache:anna/a/top/1': cachedRow(60, oldItems)});
       final r = await repo.getCatalog('a', 'top');
       expect(r.fromCache, isTrue);
       expect(r.stale, isFalse);
@@ -261,7 +262,7 @@ void main() {
 
     test('past its TTL: served at once, marked stale', () async {
       await start(
-          stored: {'layoutcache:a/top/1': cachedRow(2 * 86400, oldItems)});
+          stored: {'layoutcache:anna/a/top/1': cachedRow(2 * 86400, oldItems)});
       final r = await repo.getCatalog('a', 'top');
       expect(r.catalog.items.single.id, 'old');
       expect(r.stale, isTrue);
@@ -270,7 +271,7 @@ void main() {
 
     test('older than a week: not shown, network', () async {
       await start(
-          stored: {'layoutcache:a/top/1': cachedRow(8 * 86400, oldItems)});
+          stored: {'layoutcache:anna/a/top/1': cachedRow(8 * 86400, oldItems)});
       final r = await repo.getCatalog('a', 'top');
       expect(r.fromCache, isFalse);
       expect(r.catalog.items.single.id, 'x');
@@ -278,7 +279,7 @@ void main() {
 
     test('DiscoveryBloc: stale row first, then the live one', () async {
       await start(
-          stored: {'layoutcache:a/top/1': cachedRow(2 * 86400, oldItems)});
+          stored: {'layoutcache:anna/a/top/1': cachedRow(2 * 86400, oldItems)});
       final bloc = DiscoveryBloc(repo);
       final shown = <List<String>>[];
       final sub = bloc.stream.listen((s) {
@@ -296,7 +297,7 @@ void main() {
 
     test('DiscoveryBloc: same content live → no second rebuild', () async {
       await start(stored: {
-        'layoutcache:a/top/1': cachedRow(2 * 86400, [
+        'layoutcache:anna/a/top/1': cachedRow(2 * 86400, [
           {'id': 'x', 'title': 'X', 'poster_url': 'p', 'media_type': 'clip'}
         ])
       });
@@ -315,7 +316,7 @@ void main() {
 
     test('DiscoveryBloc: server down keeps the stale row', () async {
       await start(
-          stored: {'layoutcache:a/top/1': cachedRow(2 * 86400, oldItems)});
+          stored: {'layoutcache:anna/a/top/1': cachedRow(2 * 86400, oldItems)});
       client.catalog = const GrpcError.unavailable();
       final bloc = DiscoveryBloc(repo);
       bloc.add(const LoadCatalogEvent(pluginId: 'a', catalogId: 'top'));

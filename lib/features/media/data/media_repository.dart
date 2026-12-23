@@ -86,7 +86,9 @@ class MediaRepository {
   // Sentinel: cacheTtlSeconds = -1 means "bypass cache entirely" (live/dynamic).
   static const int _noCache = -1;
   // Bump this when the cache schema or field names change to force a full wipe.
-  static const int _cacheVersion = 14;
+  // 15: catalog rows gained the profile prefix — the rows written before it
+  // were keyed without one, so they'd otherwise linger as unreachable garbage.
+  static const int _cacheVersion = 15;
   static const String _cacheVersionKey = '__cache_version__';
 
   // Every LayoutCache row lives under 'layoutcache:$screenEndpoint' — this
@@ -299,7 +301,14 @@ class MediaRepository {
         stale: false,
       );
     }
-    final endpoint = '$pluginId/$catalogId/$page';
+    // Per profile: a catalog answer depends on the active profile's own
+    // plugin settings, and on web every profile shares one localStorage.
+    // Unscoped, the row profile A wrote was served to profile B on the next
+    // switch — and DiscoveryBloc only re-fetches a `stale` row, so B kept A's
+    // home until the TTL expired. Same profile scoping as the browse/details
+    // and plugin-list caches below.
+    final endpoint =
+        '${_interceptor.profileId ?? ''}/$pluginId/$catalogId/$page';
     final skipCache = ttlSeconds == _noCache;
 
     if (!skipCache && !forceRefresh) {

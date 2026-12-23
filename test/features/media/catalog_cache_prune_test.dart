@@ -63,9 +63,9 @@ void main() {
 
   test('drops rows past the stale window and pages after the first', () async {
     await start({
-      'layoutcache:a/top/1': row('a/top/1', day),
-      'layoutcache:a/old/1': row('a/old/1', 8 * day),
-      'layoutcache:a/top/2': row('a/top/2', 60),
+      'layoutcache:p/a/top/1': row('p/a/top/1', day),
+      'layoutcache:p/a/old/1': row('p/a/old/1', 8 * day),
+      'layoutcache:p/a/top/2': row('p/a/top/2', 60),
       'layoutcache:__plugin_order__:p': row('__plugin_order__:p', 30 * day),
       'layoutcache:__cw_snapshot__:p': row('__cw_snapshot__:p', 30 * day),
       'pluginicon:a': '<svg/>',
@@ -73,7 +73,7 @@ void main() {
     expect(
         prefs.getKeys(),
         unorderedEquals([
-          'layoutcache:a/top/1',
+          'layoutcache:p/a/top/1',
           'layoutcache:__plugin_order__:p',
           'layoutcache:__cw_snapshot__:p',
           'layoutcache:__cache_version__',
@@ -88,10 +88,10 @@ void main() {
         'jsonLayoutStructure': '1',
         'cachedAtTimestamp': 0,
       }),
-      'layoutcache:a/top/1': row('a/top/1', 60),
+      'layoutcache:p/a/top/1': row('p/a/top/1', 60),
       'layoutcache:__plugin_prefs__:p': row('__plugin_prefs__:p', 60),
     });
-    expect(prefs.getKeys(), isNot(contains('layoutcache:a/top/1')));
+    expect(prefs.getKeys(), isNot(contains('layoutcache:p/a/top/1')));
     expect(prefs.getKeys(), contains('layoutcache:__plugin_prefs__:p'));
   });
 
@@ -111,7 +111,7 @@ void main() {
     await repo.getCatalog('a', 'top');
     await Future<void>.delayed(const Duration(milliseconds: 10));
     expect(client.pages, [2, 1]);
-    expect(prefs.getKeys(), contains('layoutcache:a/top/1'));
+    expect(prefs.getKeys(), contains('layoutcache:p/a/top/1'));
     expect(prefs.getKeys(), isNot(contains('layoutcache:a/top/2')));
   });
 }

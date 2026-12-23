@@ -89,7 +89,7 @@ void main() {
 
   test('a fresh cached row with an unmeasured logo is revalidated', () async {
     final row = jsonEncode({
-      'screenEndpoint': 'a/top/1',
+      'screenEndpoint': '/a/top/1',
       'jsonLayoutStructure': jsonEncode({
         'items': [
           {
@@ -104,7 +104,8 @@ void main() {
       }),
       'cachedAtTimestamp': DateTime.now().millisecondsSinceEpoch ~/ 1000 - 60,
     });
-    await start([_item(meta: measured)], stored: {'layoutcache:a/top/1': row});
+    // No credentials on this harness's interceptor → empty profile prefix.
+    await start([_item(meta: measured)], stored: {'layoutcache:/a/top/1': row});
     final r = await repo.getCatalog('a', 'top');
     expect(r.fromCache, isTrue);
     expect(r.stale, isTrue);
