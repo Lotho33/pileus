@@ -78,6 +78,10 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
   // PluginStatusIndicator in _content() below.
   PluginInfo? _plugin;
   bool _pluginVisible = true;
+  // Set only once _load() actually got the catalog list: _rows is empty both
+  // when the plugin has no carousels and when the fetch failed, and writing
+  // an empty PluginCatalogPrefs would delete the saved order/hidden ids.
+  bool _catalogsLoaded = false;
   List<_CatRow> _rows = [];
   final List<GlobalKey> _rowKeys = [];
   int _focusIdx = 0;
@@ -153,6 +157,7 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
           ..clear()
           ..addAll(List.generate(_rows.length, (_) => GlobalKey()));
         _loading = false;
+        _catalogsLoaded = true;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _visibilityFn.requestFocus();
@@ -176,16 +181,18 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
   Future<void> _persistNow() async {
     var prefs = await _repo.loadPluginPrefs();
     prefs = prefs.withPluginHidden(widget.pluginId, !_pluginVisible);
-    prefs = prefs.withCatalogPrefs(
-      widget.pluginId,
-      PluginCatalogPrefs(
-        order: _rows.map((r) => r.id).toList(),
-        hidden: {
-          for (final r in _rows)
-            if (!r.visible) r.id,
-        },
-      ),
-    );
+    if (_catalogsLoaded) {
+      prefs = prefs.withCatalogPrefs(
+        widget.pluginId,
+        PluginCatalogPrefs(
+          order: _rows.map((r) => r.id).toList(),
+          hidden: {
+            for (final r in _rows)
+              if (!r.visible) r.id,
+          },
+        ),
+      );
+    }
     await _repo.savePluginPrefs(prefs);
   }
 
