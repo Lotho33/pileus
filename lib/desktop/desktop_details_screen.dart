@@ -838,6 +838,9 @@ class _DesktopSeasonsState extends State<_DesktopSeasons> {
   int _sel = 0;
   int _shown = _pageSize;
   final _cache = <String, List<EpisodeInfo>>{};
+  // Seasons whose last Browse failed — never cached as an empty list, which
+  // would make _load's containsKey guard refuse to fetch them again.
+  final _failed = <String>{};
   bool _busy = false;
   ScrollPosition? _scrollPos;
 
@@ -940,13 +943,16 @@ class _DesktopSeasonsState extends State<_DesktopSeasons> {
 
   Future<void> _load(SeasonInfo s) async {
     if (_cache.containsKey(s.directoryId)) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _failed.remove(s.directoryId);
+    });
     try {
       final b = await getIt<MediaRepository>()
           .browse(widget.pluginId, s.directoryId, '', cache: true);
       _cache[s.directoryId] = b.episodes;
     } catch (_) {
-      _cache[s.directoryId] = const [];
+      _failed.add(s.directoryId);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -999,6 +1005,26 @@ class _DesktopSeasonsState extends State<_DesktopSeasons> {
           const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_failed.contains(season.directoryId))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                // Not the SnackBar's "Impossibile caricare gli episodi: ..."
+                // wording: both can be on screen at once (a failing Play over
+                // a failed season) and they are different failures.
+                const Expanded(
+                  child: Text('Stagione non caricata.',
+                      style: TextStyle(color: AppTheme.textMid)),
+                ),
+                TextButton.icon(
+                  onPressed: () => _load(season),
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Riprova'),
+                ),
+              ],
+            ),
           )
         else if (eps.isEmpty)
           const Padding(
