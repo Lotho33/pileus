@@ -73,6 +73,13 @@ class EpisodePrefetcher {
   // 25s timeout — a player that already closed must not keep working.
   StreamSubscription<ResolveStreamEvent>? _resolveSub;
   Completer<void>? _resolveDone;
+  // The next-episode id whose prefetch already came back empty or failed.
+  // _start() runs on every position tick, and a plugin with no sources for
+  // this episode answers an empty getStreams — which MediaRepository never
+  // caches — so without this the same getStreams + resolveStream pair would
+  // be re-sent once per tick for the rest of the current episode. Only
+  // [clear] (an actual episode switch / dispose) forgets it.
+  String? _failedMediaId;
 
   bool get isBusy => _busy;
   PrefetchedEpisode? get cached => _cached;
@@ -91,6 +98,7 @@ class EpisodePrefetcher {
   }) {
     if (_busy || nextEpisodeId == null) return;
     if (_cached?.mediaId == nextEpisodeId) return;
+    if (_failedMediaId == nextEpisodeId) return;
     if (duration.inSeconds <= kMinDurationForEndOfEpisodeLogicSec) return;
     if (position.inSeconds / duration.inSeconds < kPrefetchThreshold) return;
     _start(nextEpisodeId, nextEpisodeFallbackTitle, currentSourceLabel);
@@ -126,6 +134,9 @@ class EpisodePrefetcher {
   ) async {
     final generation = ++_generation;
     _busy = true;
+    // Set on every way out that leaves nothing cached, so the next tick's
+    // maybeStart() does not start this chain again (see [_failedMediaId]).
+    var failed = false;
     try {
       final streamsRes = await repo
           .getStreams(pluginId, nextId)
@@ -139,7 +150,10 @@ class EpisodePrefetcher {
                       s.label.toLowerCase() == currentSourceLabel.toLowerCase())
                   .firstOrNull) ??
           (sources.isNotEmpty ? sources.first : null);
-      if (match == null) return;
+      if (match == null) {
+        failed = true;
+        return;
+      }
 
       String? resolvedUrl;
       Map<String, String> httpHeaders = const {};
@@ -171,7 +185,9 @@ class EpisodePrefetcher {
       _resolveDone = null;
       // Copied out: the listener writes it, so flow analysis won't promote it.
       final url = resolvedUrl;
-      if (generation != _generation || url == null || url.isEmpty) {
+      if (generation != _generation) return;
+      if (url == null || url.isEmpty) {
+        failed = true;
         return;
       }
 
@@ -205,8 +221,12 @@ class EpisodePrefetcher {
       );
     } catch (_) {
       // ignore — falls back to a cold resolve when actually switching
+      failed = true;
     } finally {
-      if (generation == _generation) _busy = false;
+      if (generation == _generation) {
+        _busy = false;
+        if (failed) _failedMediaId = nextId;
+      }
     }
   }
 
@@ -218,6 +238,7 @@ class EpisodePrefetcher {
     _generation++;
     _busy = false;
     _cached = null;
+    _failedMediaId = null;
     final sub = _resolveSub;
     final done = _resolveDone;
     _resolveSub = null;
