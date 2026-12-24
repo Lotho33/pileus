@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/ambient_glow_background.dart';
 import '../../../shared/widgets/avatar_picker_dialog.dart';
 import '../../../shared/widgets/default_avatars.dart';
+import '../../../shared/widgets/error_retry_view.dart';
 import '../../../shared/widgets/pileus_spinner.dart';
 import '../../../shared/widgets/profile_avatar.dart';
 import '../../../shared/widgets/settings/dialog_action_button.dart';
@@ -135,11 +136,26 @@ class _ProfileSettingsBodyState extends State<_ProfileSettingsBody> {
                 },
                 builder: (context, state) {
                   return PileusLoadingSwitcher(
-                    isLoading: state is! ProfileMgmtLoaded,
+                    // An error is not "still loading": treating it as such
+                    // held the spinner up forever, and the SnackBar the
+                    // listener shows for it is gone after a few seconds —
+                    // the screen was a dead end with no message left on it
+                    // and no way to retry (the usual cause: the active
+                    // profile was deleted from another device, so the local
+                    // cache no longer holds it).
+                    isLoading: state is! ProfileMgmtLoaded &&
+                        state is! ProfileMgmtError,
                     spinnerSize: AppScale.spinnerL(context),
-                    child: state is ProfileMgmtLoaded
-                        ? _buildForm(context, state)
-                        : const SizedBox.shrink(),
+                    child: switch (state) {
+                      ProfileMgmtLoaded() => _buildForm(context, state),
+                      ProfileMgmtError(:final message) => ErrorRetryView(
+                          title: 'Profilo non disponibile',
+                          message: message,
+                          onRetry: () =>
+                              context.read<ProfileManagementCubit>().refresh(),
+                        ),
+                      _ => const SizedBox.shrink(),
+                    },
                   );
                 },
               ),
