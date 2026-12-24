@@ -60,7 +60,17 @@ Future<List<PlaybackEpisode>?> resolvePlaybackEpisodes(
 }) async {
   final cacheKey = '$pluginId $parentId';
   final cached = playbackEpisodeCache[cacheKey];
-  if (cached != null && cached.length >= 2) return cached;
+  // The cached list holds **one season** — the walk below stops at the first
+  // directory holding [target] — so a resume from another season of the same
+  // series must not be answered with it: the caller's match would fail and the
+  // player would end up with no prev/next at all. An empty [target] carries no
+  // season to check, so it keeps reusing the list.
+  if (cached != null &&
+      cached.length >= 2 &&
+      (target.isEmpty ||
+          cached.any((e) => episodeMatchKey(e.title) == target))) {
+    return cached;
+  }
 
   final res = await repo.browse(pluginId, parentId, '');
   if (cancelled?.call() ?? false) return null;
