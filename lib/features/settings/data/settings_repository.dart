@@ -280,6 +280,11 @@ class SettingsRepository {
   /// - Else if the server has nothing yet but the profile has local
   ///   `key@$pid` subtitle values (set before prefs became server-synced),
   ///   seed the blob from them and push once (one-time migration).
+  /// - Else if the server has nothing yet but this device holds a blob, keep
+  ///   that one and push it back: an empty server blob also means the server
+  ///   lost the prefs (reset, restore from an older backup), and writing the
+  ///   empty copy over the local one would silently drop the plugin order,
+  ///   the hidden plugins and the preferred language, which live only there.
   /// - Else adopt the server copy.
   Future<void> cacheProfilePrefsBlob(String profileId, String prefsJson) async {
     final localJson = _prefs.getString(_blobKey(profileId)) ?? '{}';
@@ -303,6 +308,13 @@ class SettingsRepository {
         prefs = seeded;
         await _prefs.setBool(_dirtyKey(profileId), true);
         _push(profileId, seeded.toJson());
+      } else if (!local.isEmpty) {
+        // The server came back with nothing for a profile this device has
+        // already customised: the local blob is the only copy left, so it is
+        // kept and pushed back instead of being overwritten with '{}'.
+        prefs = local;
+        await _prefs.setBool(_dirtyKey(profileId), true);
+        _push(profileId, local.toJson());
       }
     }
     await _prefs.setString(_blobKey(profileId), prefs.toJson());
