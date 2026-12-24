@@ -351,12 +351,15 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
           (item.showTitle.isNotEmpty &&
               item.showTitle.toLowerCase() != item.title.toLowerCase());
 
-      // Its own details always come first: for an episode they yield the
-      // synopsis and, when parentID wasn't stored, the show_id to look the
-      // series up with.
+      // Its own details are only ever read for the show_id, so they are only
+      // worth an RPC when the CW row never stored parentID: with parentID in
+      // hand the answer is discarded, and the call — sequential, ahead of the
+      // series' own — doubled both the RPC traffic and the latency before
+      // the hero's logo/fanart/plot landed (and playableID is often a
+      // stream-source id that fails server-side, i.e. an extra error RTT).
       DetailsResponse? episodeResp;
       var parentId = item.parentID;
-      if (isEpisode) {
+      if (isEpisode && parentId.isEmpty) {
         // playableID is often the resolved stream-source id, not a real
         // mediaId — this getDetails can legitimately fail. Tolerate it: we
         // still have parentID (usually) and the CW item's own metadata.
