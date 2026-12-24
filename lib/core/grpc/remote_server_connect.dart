@@ -27,7 +27,8 @@ class RemoteConnectResult {
 /// success, saves the session and rebuilds the gRPC channel in remote mode.
 ///
 /// `grpc_port` and `grpc_tls_fingerprint` from the response are
-/// deliberately never read here — contract point 1: they describe the
+/// deliberately never used to connect here (the fingerprint only tells
+/// whether this is the server the device is already paired to) — contract point 1: they describe the
 /// server's own internal/LAN network, not the public endpoint this device
 /// is actually talking to.
 Future<RemoteConnectResult> connectToRemoteServer(
@@ -67,6 +68,10 @@ Future<RemoteConnectResult> connectToRemoteServer(
       null, // no TLS fingerprint pinning in remote mode — see the doc above
       remote: true,
       remotePort: parsed.port,
+      serverIdentity: switch (json['grpc_tls_fingerprint']) {
+        final String fp when fp.isNotEmpty => fp,
+        _ => null,
+      },
     );
     await rebuildGrpcClients(
       parsed.host,

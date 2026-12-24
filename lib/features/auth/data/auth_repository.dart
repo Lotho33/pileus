@@ -502,6 +502,7 @@ class AuthRepository {
     bool remote = false,
     int? remotePort,
     int? httpPort,
+    String? serverIdentity,
   }) async {
     final session = DeviceSession.readFrom(_prefs) ?? DeviceSession();
     // The host/ports written below ARE the server's address; everything else
@@ -516,7 +517,17 @@ class AuthRepository {
     // Ports compare by their *effective* value (null means the default one —
     // see DeviceSession.grpcPort/httpPort), so a re-discovery that simply
     // didn't learn a port again isn't mistaken for a server switch.
-    final sameServer = session.grpcHost == host &&
+    //
+    // The address alone doesn't tell servers apart: the same one gets a new
+    // IP from DHCP, or is reached from outside instead of over the LAN. The
+    // fingerprint it announces does, so a match keeps the pairing whatever
+    // the address.
+    final knownIdentity = session.serverIdentity ?? session.tlsFingerprint;
+    final identity = serverIdentity ?? tlsFingerprint;
+    final sameIdentity = knownIdentity != null &&
+        knownIdentity.isNotEmpty &&
+        knownIdentity.toLowerCase() == identity?.toLowerCase();
+    final sameAddress = session.grpcHost == host &&
         session.remote == remote &&
         (remote
             ? (session.remotePort ?? ServerPorts.remoteHttps) ==
@@ -524,6 +535,7 @@ class AuthRepository {
             : (session.grpcPort ?? ServerPorts.grpc) ==
                     (grpcPort ?? ServerPorts.grpc) &&
                 session.lanHttpPort == (httpPort ?? ServerPorts.http));
+    final sameServer = sameIdentity || sameAddress;
     if (!sameServer) {
       session
         ..deviceJwt = ''
@@ -540,6 +552,7 @@ class AuthRepository {
     session
       ..grpcHost = host
       ..tlsFingerprint = tlsFingerprint
+      ..serverIdentity = identity ?? (sameServer ? knownIdentity : null)
       ..grpcPort = grpcPort
       ..remote = remote
       ..remotePort = remotePort

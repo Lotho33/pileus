@@ -104,6 +104,51 @@ void main() {
     });
   });
 
+  group('AuthRepository.saveHostInfo — same server, other address', () {
+    test('a new LAN address (DHCP) keeps the pairing', () async {
+      await DeviceSession.writeTo(prefs, serverA());
+      interceptor.setCredentials('JWT-del-SERVER-A', 'p1');
+
+      await buildRepo()
+          .saveHostInfo('192.168.1.77', 'FINGERPRINT-a', grpcPort: 50051);
+
+      final after = DeviceSession.readFrom(prefs)!;
+      expect(after.grpcHost, '192.168.1.77');
+      expect(after.deviceJwt, 'JWT-del-SERVER-A');
+      expect(after.isAuthorized, isTrue);
+      expect(after.lastActiveProfileId, 'p1');
+      expect(interceptor.jwt, 'JWT-del-SERVER-A');
+    });
+
+    test('LAN → remote → LAN keeps it too, and remote pins nothing', () async {
+      await DeviceSession.writeTo(prefs, serverA());
+      final repo = buildRepo();
+
+      await repo.saveHostInfo('casa.example.org', null,
+          remote: true, remotePort: 443, serverIdentity: 'fingerprint-A');
+      final away = DeviceSession.readFrom(prefs)!;
+      expect(away.isAuthorized, isTrue);
+      expect(away.tlsFingerprint, isNull);
+
+      await repo.saveHostInfo('192.168.1.10', 'fingerprint-A');
+      expect(DeviceSession.readFrom(prefs)!.deviceJwt, 'JWT-del-SERVER-A');
+    });
+
+    test('a remote server that is another one still drops it', () async {
+      await DeviceSession.writeTo(prefs, serverA());
+      await buildRepo().saveHostInfo('altro.example.org', null,
+          remote: true, remotePort: 443, serverIdentity: 'fingerprint-B');
+      expect(DeviceSession.readFrom(prefs)!.deviceJwt, isEmpty);
+    });
+
+    test('a remote server that announces nothing still drops it', () async {
+      await DeviceSession.writeTo(prefs, serverA());
+      await buildRepo().saveHostInfo('altro.example.org', null,
+          remote: true, remotePort: 443);
+      expect(DeviceSession.readFrom(prefs)!.deviceJwt, isEmpty);
+    });
+  });
+
   group('AuthBloc._onAppStarted after a switch to server B', () {
     test(
         'asks for pairing instead of auto-entering /home with server A\'s '

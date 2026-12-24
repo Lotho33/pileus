@@ -38,6 +38,12 @@ class DeviceSession {
   // CA-issued certificate, validated the standard way, not pinned.
   String? tlsFingerprint;
 
+  // Which server the pairing below belongs to: the fingerprint it announces
+  // in /pileus/info, kept in remote mode too (where [tlsFingerprint] is null
+  // because nothing is pinned). Only compared, never used to connect. Null on
+  // rows saved before it existed: [tlsFingerprint] stands in for it.
+  String? serverIdentity;
+
   // Remote server mode — see server_address.dart's own doc for
   // the full LAN-vs-remote picture. True when [grpcHost] was resolved from
   // a manual address that parseServerAddressInput() classified as remote
@@ -70,6 +76,7 @@ class DeviceSession {
     ..grpcHost = json['grpcHost'] as String?
     ..vpnHost = json['vpnHost'] as String?
     ..tlsFingerprint = json['tlsFingerprint'] as String?
+    ..serverIdentity = json['serverIdentity'] as String?
     ..grpcPort = (json['grpcPort'] as num?)?.toInt()
     ..remote = json['remote'] as bool? ?? false
     ..remotePort = (json['remotePort'] as num?)?.toInt()
@@ -84,6 +91,7 @@ class DeviceSession {
         'grpcHost': grpcHost,
         'vpnHost': vpnHost,
         'tlsFingerprint': tlsFingerprint,
+        'serverIdentity': serverIdentity,
         'grpcPort': grpcPort,
         'remote': remote,
         'remotePort': remotePort,
