@@ -458,7 +458,9 @@ class _ExoPlayerEngine extends PlayerEngine {
             '(rendered=${p?['rendered']} dropped=${p?['dropped']}), '
             'surface re-attach did not help');
         onVideoFrozen?.call();
-      case BetterPlayerEventType.progress:
+      // `progress` is deliberately not handled: better_player re-posts it
+      // from the very value changes the per-frame _valueListener above
+      // already emits on, so handling it here doubled the notifyListeners.
       case BetterPlayerEventType.play:
       case BetterPlayerEventType.pause:
       case BetterPlayerEventType.seekTo:

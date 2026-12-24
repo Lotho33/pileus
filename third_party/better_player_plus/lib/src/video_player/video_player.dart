@@ -498,12 +498,14 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
         if (_isDisposed) {
           return;
         }
+        // PILEUS PATCH: `absolutePosition` was polled here as well, and
+        // nothing reads it (see PILEUS_PATCHES.md) — one MethodChannel round
+        // trip per tick, half of them wasted.
         final Duration? newPosition = await position;
-        final DateTime? newAbsolutePosition = await absolutePosition;
         if (_isDisposed) {
           return;
         }
-        _updatePosition(newPosition, absolutePosition: newAbsolutePosition);
+        _updatePosition(newPosition);
         if (_seekPosition != null && newPosition != null) {
           final difference = newPosition.inMilliseconds - _seekPosition!.inMilliseconds;
           if (difference > 0) {
@@ -629,11 +631,15 @@ class VideoPlayerController extends ValueNotifier<VideoPlayerValue> {
     await _videoPlayerPlatform.disablePictureInPicture(textureId);
   }
 
-  void _updatePosition(Duration? position, {DateTime? absolutePosition}) {
-    value = value.copyWith(position: _seekPosition ?? position);
-    if (_seekPosition == null) {
-      value = value.copyWith(absolutePosition: absolutePosition);
+  // PILEUS PATCH: a single assignment. Two `value = ...` per tick meant two
+  // notifyListeners (VideoPlayerValue has no == override) for one position
+  // change, and the second one fired even when nothing had changed.
+  void _updatePosition(Duration? position) {
+    final Duration? newPosition = _seekPosition ?? position;
+    if (newPosition == value.position) {
+      return;
     }
+    value = value.copyWith(position: newPosition);
   }
 
   Future<bool?> isPictureInPictureSupported() async {
