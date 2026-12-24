@@ -72,6 +72,11 @@ class RemoteReceiver {
   void start() {
     if (_running) return;
     _running = true;
+    // Coming back from the background: the player is still mounted, so
+    // attachPlayer() will not run again to arm the position tick.
+    if (_player != null && _positionTick == null) {
+      _positionTick = Timer.periodic(_positionEvery, (_) => _report());
+    }
     _loop(++_generation);
   }
 
