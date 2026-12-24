@@ -24,16 +24,21 @@ class SettingsCubit extends Cubit<SettingsState> {
     return s is SettingsLoaded ? s.data : null;
   }
 
-  Future<void> updateSubtitleFontSize(double v) async {
+  /// Steps are taken from the current state and emitted before the write is
+  /// awaited: a held D-pad key sends several Left/Right before the next frame,
+  /// and a step computed from the value the build captured would repeat the
+  /// same increment instead of adding to the one already taken.
+  Future<void> stepSubtitleFontSize(double delta) async {
     final cur = _current;
     if (cur == null) return;
-    await _repo.setSubtitleFontSize(v);
+    final v = (cur.subtitleFontSize + delta).clamp(16, 64).toDouble();
     emit(SettingsLoaded(SettingsData(
       subtitleFontSize: v,
       subtitleColor: cur.subtitleColor,
       subtitleBgEnabled: cur.subtitleBgEnabled,
       subtitleBottomPadding: cur.subtitleBottomPadding,
     )));
+    await _repo.setSubtitleFontSize(v);
   }
 
   Future<void> updateSubtitleColor(Color v) async {
@@ -60,15 +65,16 @@ class SettingsCubit extends Cubit<SettingsState> {
     )));
   }
 
-  Future<void> updateSubtitleBottomPadding(double v) async {
+  Future<void> stepSubtitleBottomPadding(double delta) async {
     final cur = _current;
     if (cur == null) return;
-    await _repo.setSubtitleBottomPadding(v);
+    final v = (cur.subtitleBottomPadding + delta).clamp(0, 300).toDouble();
     emit(SettingsLoaded(SettingsData(
       subtitleFontSize: cur.subtitleFontSize,
       subtitleColor: cur.subtitleColor,
       subtitleBgEnabled: cur.subtitleBgEnabled,
       subtitleBottomPadding: v,
     )));
+    await _repo.setSubtitleBottomPadding(v);
   }
 }

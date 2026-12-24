@@ -120,10 +120,8 @@ class _PreferencesBodyState extends State<_PreferencesBody> {
           label: 'Dimensione',
           value: '${data.subtitleFontSize.round()}',
           fraction: (data.subtitleFontSize - 16) / (64 - 16),
-          onLeft: () => cubit.updateSubtitleFontSize(
-              (data.subtitleFontSize - 2).clamp(16, 64).toDouble()),
-          onRight: () => cubit.updateSubtitleFontSize(
-              (data.subtitleFontSize + 2).clamp(16, 64).toDouble()),
+          onLeft: () => cubit.stepSubtitleFontSize(-2),
+          onRight: () => cubit.stepSubtitleFontSize(2),
         ),
         _SubtitleColorRow(
             color: data.subtitleColor, onChanged: cubit.updateSubtitleColor),
@@ -137,10 +135,8 @@ class _PreferencesBodyState extends State<_PreferencesBody> {
           caption: 'Distanza dal bordo inferiore',
           value: '${data.subtitleBottomPadding.round()}',
           fraction: data.subtitleBottomPadding / 300,
-          onLeft: () => cubit.updateSubtitleBottomPadding(
-              (data.subtitleBottomPadding - 10).clamp(0, 300).toDouble()),
-          onRight: () => cubit.updateSubtitleBottomPadding(
-              (data.subtitleBottomPadding + 10).clamp(0, 300).toDouble()),
+          onLeft: () => cubit.stepSubtitleBottomPadding(-10),
+          onRight: () => cubit.stepSubtitleBottomPadding(10),
         ),
         SizedBox(height: AppScale.space(context, 12)),
         const SettingsSectionHeader('Player'),
