@@ -42,7 +42,15 @@ Future<Map<String, dynamic>> downloadPlaybackExtra(DownloadInfo info,
     items ??= repo.cachedContinueWatching() ?? const [];
     resume = items
         .where((i) => i.providerID == info.pluginId)
-        .where((i) => i.playableID == info.mediaId)
+        .where((i) =>
+            // Continue Watching stores the id of the *source that was
+            // playing*, not the movie/episode's own id (resume_lookup.dart's
+            // doc): matching on info.mediaId alone missed the row of every
+            // title whose playback had resolved a source, so replaying the
+            // download restarted from 0. The download's own stream id is the
+            // one it was fetched with, i.e. the same id space.
+            i.playableID == info.mediaId ||
+            (info.streamId.isNotEmpty && i.playableID == info.streamId))
         .firstOrNull;
     if (resume != null && resume.totalTime <= 0 && resume.progressTime <= 35) {
       resume = null;
