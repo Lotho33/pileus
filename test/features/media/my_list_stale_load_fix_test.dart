@@ -99,8 +99,8 @@ void main() {
       () async {
     final loading = list.refresh();
     await list.toggle(_item('p', 'new'));
-    client.pending.single.complete(
-        MyListResponse(items: [_item('p', 'v1'), _item('p', 'v2')]));
+    client.pending.single
+        .complete(MyListResponse(items: [_item('p', 'v1'), _item('p', 'v2')]));
     await loading;
 
     expect(list.items.map((i) => i.mediaId), ['new', 'v1', 'v2']);

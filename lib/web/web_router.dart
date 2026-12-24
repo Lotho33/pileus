@@ -156,8 +156,7 @@ final GoRouter webRouter = GoRouter(
         builder: (_, __) => const MobilePluginsScreen()),
     GoRoute(path: '/downloads', builder: (_, __) => const DownloadsPage()),
     GoRoute(path: '/calendar', builder: (_, __) => const CalendarScreen()),
-    GoRoute(
-        path: '/remote', builder: (_, __) => const RemoteControlScreen()),
+    GoRoute(path: '/remote', builder: (_, __) => const RemoteControlScreen()),
   ],
   errorBuilder: (context, state) => Scaffold(
     backgroundColor: AppTheme.bg,

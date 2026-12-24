@@ -73,7 +73,8 @@ void main() {
     expect(logoMetaPending(_item(meta: measured)), isFalse);
     expect(logoMetaPending(_item(logo: '')), isFalse);
     expect(logoMetaPending(_item(logo: 'https://x/a.svg')), isFalse);
-    expect(logoMetaPending(_item(logo: 'https://image.tmdb.org/t/p/w500/a.svg')),
+    expect(
+        logoMetaPending(_item(logo: 'https://image.tmdb.org/t/p/w500/a.svg')),
         isTrue);
   });
 
@@ -136,8 +137,8 @@ void main() {
           item: _item(), series: SeriesDetails(logoUrl: 'https://x/logo.png')),
       DetailsResponse(
           item: _item(meta: measured),
-          series: SeriesDetails(
-              logoUrl: 'https://x/logo.png', logoMeta: measured)),
+          series:
+              SeriesDetails(logoUrl: 'https://x/logo.png', logoMeta: measured)),
     ]);
     // Past the short life of an unmeasured answer in the session cache.
     final bloc = DetailsBloc(repo, refreshLogoMeta: true)

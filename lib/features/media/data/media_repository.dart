@@ -28,8 +28,7 @@ import 'plugin_prefs.dart';
 /// background the first time the URL goes out, so the first answer has no
 /// logo_meta and a later one does. Without it a dark logo has no halo.
 /// Non-TMDB SVGs are never measured.
-bool logoMetaPending(CatalogItem i) =>
-    _logoPending(i.logoUrl, i.hasLogoMeta());
+bool logoMetaPending(CatalogItem i) => _logoPending(i.logoUrl, i.hasLogoMeta());
 
 /// [logoMetaPending] for the logo a details page draws.
 bool detailsLogoPending(DetailsResponse r) {
@@ -330,7 +329,11 @@ class MediaRepository {
               .toList();
           final hasAnyLogo = mediaCards.any((i) => i.logoUrl.isNotEmpty);
           if (mediaCards.isEmpty || hasAnyLogo) {
-            return (catalog: parsed, fromCache: true, stale: age >= ttl || parsed.items.any(logoMetaPending));
+            return (
+              catalog: parsed,
+              fromCache: true,
+              stale: age >= ttl || parsed.items.any(logoMetaPending)
+            );
           }
         }
       }
@@ -609,8 +612,8 @@ class MediaRepository {
   Future<StreamsResponse> _fetchAndCacheStreams(
       String pluginId, String mediaId, String key) async {
     try {
-      final resp = await _client.getStreams(
-          StreamsRequest(pluginId: pluginId, mediaId: mediaId));
+      final resp = await _client
+          .getStreams(StreamsRequest(pluginId: pluginId, mediaId: mediaId));
       // An empty list can be a plugin that isn't ready yet — never let it
       // stick (same rule as the search filters).
       if (resp.sources.isNotEmpty) _putCapped(_streamsCache, key, resp);
@@ -1113,26 +1116,26 @@ class MediaRepository {
     bool replay = false,
   }) async {
     final req = ProgressRequest(
-        pluginId: pluginId,
-        mediaId: mediaId,
-        parentId: parentId,
-        currentPosition: Int64(position.inSeconds),
-        totalDuration: Int64(totalDuration.inSeconds),
-        title: title,
-        // The series name for an episode — the card's overline. Empty for a
-        // movie, which merges server-side (keeps any stored value).
-        navigationContext: showTitle,
-        poster: poster,
-        rating: rating,
-        genres: genres,
-        plot: plot,
-        year: year,
-        seasonNumber: seasonNumber,
-        episodeNumber: episodeNumber,
-        // As the server last described the series (details, Continue
-        // Watching…): keeps "Ep. 350" on the card this write makes.
-        episodeNumbering: EpisodeNumberings.of(pluginId, parentId),
-      );
+      pluginId: pluginId,
+      mediaId: mediaId,
+      parentId: parentId,
+      currentPosition: Int64(position.inSeconds),
+      totalDuration: Int64(totalDuration.inSeconds),
+      title: title,
+      // The series name for an episode — the card's overline. Empty for a
+      // movie, which merges server-side (keeps any stored value).
+      navigationContext: showTitle,
+      poster: poster,
+      rating: rating,
+      genres: genres,
+      plot: plot,
+      year: year,
+      seasonNumber: seasonNumber,
+      episodeNumber: episodeNumber,
+      // As the server last described the series (details, Continue
+      // Watching…): keeps "Ep. 350" on the card this write makes.
+      episodeNumbering: EpisodeNumberings.of(pluginId, parentId),
+    );
     try {
       final call = _client.updateProgress(req, replay: replay);
       final tracked = call.then<Object?>((r) => r, onError: (_) => null);
@@ -1224,8 +1227,10 @@ class MediaRepository {
     // Re-read: ops may have been queued while this ran.
     final now = _cwQueue.read(pid);
     final done = ops.take(sent).map(_cwOpId).toSet();
-    await _cwQueue.write(
-        pid, [for (final op in now) if (!done.contains(_cwOpId(op))) op]);
+    await _cwQueue.write(pid, [
+      for (final op in now)
+        if (!done.contains(_cwOpId(op))) op
+    ]);
   }
 
   static String _cwOpId(CwQueuedOp op) => switch (op) {
@@ -1321,8 +1326,7 @@ class MediaRepository {
   static String _cwKey(String pluginId, String mediaId) =>
       '$pluginId\u0000$mediaId';
 
-  List<ContinueWatchingItem> _withoutPending(
-      List<ContinueWatchingItem> items) {
+  List<ContinueWatchingItem> _withoutPending(List<ContinueWatchingItem> items) {
     final pending = _cwPending();
     if (pending.isEmpty) return items;
     return [
@@ -1418,7 +1422,8 @@ class MediaRepository {
       if (_handledProfileLock(e)) return false;
       if (kDebugMode) debugPrint('[MediaRepo] deleteProgress error: $e');
       if (queueOffline) {
-        await _queueCw((pid) => _cwQueue.addDelete(pid, providerID, playableID));
+        await _queueCw(
+            (pid) => _cwQueue.addDelete(pid, providerID, playableID));
       }
       return false;
     }
@@ -1432,10 +1437,10 @@ class MediaRepository {
   /// ask "is there progress for this specific series/movie?" instead of
   /// fetching the whole list and filtering client-side.
   Future<List<ContinueWatchingItem>> getContinueWatching(
-      {int limit = 20, String? parentId, String? pluginId}) async =>
+          {int limit = 20, String? parentId, String? pluginId}) async =>
       await fetchContinueWatching(
-              limit: limit, parentId: parentId, pluginId: pluginId) ??
-          const [];
+          limit: limit, parentId: parentId, pluginId: pluginId) ??
+      const [];
 
   /// [getContinueWatching] that tells a failure (null) apart from an empty
   /// list — ContinueWatchingBloc must not replace the row it drew from disk
@@ -1500,8 +1505,8 @@ class MediaRepository {
     try {
       final resp = ContinueWatchingResponse.fromBuffer(
           base64Decode(entry.jsonLayoutStructure));
-      resp.items.removeWhere(
-          (i) => i.pluginId == pluginId && i.mediaId == mediaId);
+      resp.items
+          .removeWhere((i) => i.pluginId == pluginId && i.mediaId == mediaId);
       _saveCwSnapshot(resp);
     } catch (_) {}
   }
