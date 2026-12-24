@@ -838,13 +838,16 @@ class _ExoPlayerEngine extends PlayerEngine {
 
   @override
   MediaTrack? get activeAudioTrack {
+    // Built once: audioTracks rebuilds the whole list on every read, and the
+    // players read this getter several times per engine tick.
+    final tracks = audioTracks;
     final cur = _controller?.betterPlayerAsmsAudioTrack;
-    if (cur == null) return audioTracks.isNotEmpty ? audioTracks.first : null;
+    if (cur == null) return tracks.isNotEmpty ? tracks.first : null;
     final all = _controller?.betterPlayerAsmsAudioTracks ?? const [];
     final idx = all.indexOf(cur);
-    return audioTracks.firstWhere(
+    return tracks.firstWhere(
       (t) => t.id == '${cur.id ?? idx}',
-      orElse: () => audioTracks.isNotEmpty ? audioTracks.first : _noneTrack,
+      orElse: () => tracks.isNotEmpty ? tracks.first : _noneTrack,
     );
   }
 
@@ -939,8 +942,9 @@ class _ExoPlayerEngine extends PlayerEngine {
 
   @override
   MediaTrack? get activeVideoTrack {
-    if (videoTracks.isEmpty) return null;
-    return _selectedVideo ?? videoTracks.first;
+    final tracks = videoTracks; // filtered + sorted on every read
+    if (tracks.isEmpty) return null;
+    return _selectedVideo ?? tracks.first;
   }
 
   @override
