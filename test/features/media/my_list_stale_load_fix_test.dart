@@ -95,6 +95,32 @@ void main() {
     expect(list.contains('p', 'a'), isFalse);
   });
 
+  test('a save during the FIRST load keeps the titles already in the list',
+      () async {
+    final loading = list.refresh();
+    await list.toggle(_item('p', 'new'));
+    client.pending.single.complete(
+        MyListResponse(items: [_item('p', 'v1'), _item('p', 'v2')]));
+    await loading;
+
+    expect(list.items.map((i) => i.mediaId), ['new', 'v1', 'v2']);
+  });
+
+  test('a change already in the answer is not doubled, nor replayed later',
+      () async {
+    final first = list.refresh();
+    await list.toggle(_item('p', 'a'));
+    client.pending[0].complete(MyListResponse(items: [_item('p', 'a')]));
+    await first;
+    expect(list.items.map((i) => i.mediaId), ['a']);
+
+    // Removed from another device since: the next load is the truth.
+    final second = list.refresh();
+    client.pending[1].complete(MyListResponse(items: []));
+    await second;
+    expect(list.items, isEmpty);
+  });
+
   test('an answer with no change in flight still fills the list', () async {
     final loading = list.refresh();
     client.pending.single.complete(MyListResponse(items: [_item('p', 'a')]));

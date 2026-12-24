@@ -25,9 +25,11 @@ class MyList extends ChangeNotifier {
   String? _owner;
   bool _supported = true;
   Future<void>? _loading;
-  // Bumped by every local change: a GetMyList answer that left before one
-  // landed is older than the list it would overwrite.
-  int _mutations = 0;
+  // Local changes a GetMyList answer may not have seen yet: replayed on top of
+  // it, so neither the change nor the rest of the list is lost. One stays here
+  // until the server has answered it and no load is in flight.
+  final List<_Change> _changes = [];
+  int _loads = 0;
 
   bool get supported => _supported;
 
@@ -72,12 +74,11 @@ class MyList extends ChangeNotifier {
 
   Future<void> _load() async {
     final profile = _profile;
-    final mutations = _mutations;
+    _loads++;
     try {
       final list = await getIt<MediaRepository>().getMyList();
       if (profile != _profile) return; // switched meanwhile
-      if (mutations != _mutations) return; // changed locally meanwhile
-      _items = list;
+      _items = _withChanges(list, profile);
       _owner = profile;
       _supported = true;
     } on GrpcError catch (e) {
@@ -92,8 +93,26 @@ class MyList extends ChangeNotifier {
     } catch (e) {
       perf('mylist: load failed: $e');
       return;
+    } finally {
+      _loads--;
+      _dropSettled();
     }
     notifyListeners();
+  }
+
+  List<MyListItem> _withChanges(List<MyListItem> list, String? profile) {
+    var out = list;
+    for (final c in _changes) {
+      if (c.profile != profile) continue;
+      final there = out.any(c.isFor);
+      if (c.add && !there) out = [c.item, ...out];
+      if (!c.add && there) out = [...out.where((i) => !c.isFor(i))];
+    }
+    return out;
+  }
+
+  void _dropSettled() {
+    if (_loads == 0) _changes.removeWhere((c) => c.settled);
   }
 
   // ── changes ───────────────────────────────────────────────────────────────
@@ -111,7 +130,8 @@ class MyList extends ChangeNotifier {
     final at = _items.indexWhere(
         (i) => i.pluginId == item.pluginId && i.mediaId == item.mediaId);
     final add = at < 0;
-    _mutations++;
+    final change = _Change(profile, item, add);
+    _changes.add(change);
     _items = add
         ? [item, ..._items]
         : [
@@ -121,8 +141,11 @@ class MyList extends ChangeNotifier {
     notifyListeners();
     try {
       await getIt<MediaRepository>().setInMyList(item, inList: add);
+      change.settled = true;
+      _dropSettled();
       return add;
     } catch (e) {
+      _changes.remove(change);
       perf('mylist: ${add ? 'add' : 'remove'} failed: $e');
       if (e is GrpcError && e.code == StatusCode.unimplemented) {
         _supported = false;
@@ -235,7 +258,20 @@ class MyList extends ChangeNotifier {
     _supported = true;
     _loading = null;
     _loadingFor = null;
+    _changes.clear();
   }
+}
+
+/// A toggle made on this device, see [MyList._changes].
+class _Change {
+  final String profile;
+  final MyListItem item;
+  final bool add;
+  bool settled = false; // the server took it
+  _Change(this.profile, this.item, this.add);
+
+  bool isFor(MyListItem i) =>
+      i.pluginId == item.pluginId && i.mediaId == item.mediaId;
 }
 
 /// Toggles [item] and says what happened — the one confirmation every
