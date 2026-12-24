@@ -202,6 +202,12 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   // episode_poster.dart's numberForEpisode().
   late List<int> _curEpisodeNumbers;
   late List<int> _curSeasonNumbers;
+  // The series' season directory ids/labels — what a season crossing needs.
+  // widget.args holds the launch values only and a Continue Watching resume
+  // carries none (continue_watching_launch.dart), so these start empty on
+  // that path and are backfilled by _resolveSeasonsIfMissing.
+  late List<String> _curSeasonIds;
+  late List<String> _curSeasonLabels;
   // Fresh per-episode rating/duration/year once known — null means "nothing
   // fresher than widget.args yet", so _currentArgs() falls back to the
   // original launch value (see PlaybackArgs.copyWith). Plot is deliberately
@@ -306,6 +312,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     _curEpisodeThumbs = widget.args.episodeThumbs;
     _curEpisodeNumbers = widget.args.episodeNumbers;
     _curSeasonNumbers = widget.args.seasonNumbers;
+    _curSeasonIds = widget.args.allSeasonIds;
+    _curSeasonLabels = widget.args.allSeasonLabels;
 
     SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.landscapeLeft,
@@ -783,12 +791,10 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
 
   bool get _hasNextEpisode =>
       _curEpisodeIndex < _curEpisodeList.length - 1 ||
-      (_curSeasonIndex < widget.args.allSeasonIds.length - 1 &&
-          widget.args.allSeasonIds.isNotEmpty);
+      (_curSeasonIndex < _curSeasonIds.length - 1 && _curSeasonIds.isNotEmpty);
 
   bool get _hasPreviousEpisode =>
-      _curEpisodeIndex > 0 ||
-      (_curSeasonIndex > 0 && widget.args.allSeasonIds.isNotEmpty);
+      _curEpisodeIndex > 0 || (_curSeasonIndex > 0 && _curSeasonIds.isNotEmpty);
 
   // One-shot: backfill the series id / name / synopsis / genres when the
   // launch path didn't pass them — mirrors the TV player's
@@ -875,9 +881,44 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
           parentId: _baseArgs.parentId,
           target: target,
           cancelled: () => !mounted);
-      if (eps != null) _applyResolvedEpisodes(eps, target);
+      if (eps != null) {
+        _applyResolvedEpisodes(eps, target);
+        // After the list: the current season is read off the episode this
+        // just landed on.
+        await _resolveSeasonsIfMissing();
+      }
     } catch (_) {
       // ignore — no next-episode nav this session
+    }
+  }
+
+  // One-shot: the season list a crossing needs when the launch didn't carry
+  // one (a Continue Watching resume knows only the episode and its parent —
+  // see continue_watching_launch.dart), the same lookup the TV player does.
+  // Without it the rebuilt list is the only thing the player knows and the
+  // series stops dead at its last episode: no "Prossimo episodio", and a
+  // crossing requested anyway (auto-advance, the next button) falls out of
+  // stepToAdjacentSeason(allSeasonIds: []) as null.
+  Future<void> _resolveSeasonsIfMissing() async {
+    if (widget.args.isLive ||
+        _curSeasonIds.isNotEmpty ||
+        _baseArgs.parentId.isEmpty) {
+      return;
+    }
+    try {
+      final res = await getIt<MediaRepository>()
+          .getDetails(widget.args.epPluginId, _baseArgs.parentId);
+      final seasons = seasonsOfDetails(res,
+          currentSeasonNumber:
+              numberForEpisode(_curSeasonNumbers, _curEpisodeIndex));
+      if (!mounted || seasons == null) return;
+      setState(() {
+        _curSeasonIds = seasons.ids;
+        _curSeasonLabels = seasons.labels;
+        _curSeasonIndex = seasons.seasonIndex;
+      });
+    } catch (_) {
+      // ignore — no season crossing this session
     }
   }
 
@@ -1044,7 +1085,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       final step = await stepToAdjacentSeason(
         repo,
         pluginId: widget.args.epPluginId,
-        allSeasonIds: widget.args.allSeasonIds,
+        allSeasonIds: _curSeasonIds,
         seasonIndex: seasonIndex,
         forward: newIndex >= 0,
       );
@@ -1239,8 +1280,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
           'episodeNumbers': _curEpisodeNumbers,
           'seasonNumbers': _curSeasonNumbers,
           'episodeIndex': newIndex,
-          'allSeasonIds': widget.args.allSeasonIds,
-          'allSeasonLabels': widget.args.allSeasonLabels,
+          'allSeasonIds': _curSeasonIds,
+          'allSeasonLabels': _curSeasonLabels,
           'seasonIndex': _curSeasonIndex,
           'sourceLabel': _curSourceLabel,
           'showTitle': _baseArgs.showTitle,
