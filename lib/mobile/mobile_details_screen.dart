@@ -24,6 +24,7 @@ import '../features/media/data/continue_watching_item.dart';
 import '../features/media/data/media_repository.dart';
 import '../features/player/continue_watching_launch.dart';
 import '../features/player/episode_poster.dart';
+import '../features/player/playback_episode_list.dart';
 import '../features/player/resolve_and_play.dart';
 import '../features/player/resume_lookup.dart';
 import '../features/player/source_continuity.dart' show defaultPlayStreamId;
@@ -566,47 +567,59 @@ class _PlayButtonState extends State<_PlayButton> {
           return;
         }
         if (!context.mounted) return;
-        if (browse.episodes.isNotEmpty) {
-          final eps = browse.episodes;
-          final series = widget.details?.hasSeries() == true
-              ? widget.details!.series
-              : null;
-          await resolveAndPlay(
-            context,
-            widget.pluginId,
-            eps.first.id,
-            extra: <String, dynamic>{
-              'title': eps.first.title,
-              'showTitle': widget.item.title,
-              'poster': eps.first.thumbnailUrl.isNotEmpty
-                  ? eps.first.thumbnailUrl
-                  : (widget.item.extra['cover_url']?.isNotEmpty == true
-                      ? widget.item.extra['cover_url']
-                      : widget.item.posterUrl),
-              'seriesPoster': widget.item.posterUrl,
-              'seriesCoverUrl': widget.item.extra['cover_url'] ?? '',
-              // The series' own stable id — see the sibling onPlayEpisode
-              // call above for why this must never be season.directoryId.
-              'parentId': widget.item.id,
-              'episodeList': eps.map((e) => e.id).toList(),
-              'episodeTitles': eps.map((e) => e.title).toList(),
-              'episodeThumbs': eps.map((e) => e.thumbnailUrl).toList(),
-              'episodeNumbers': eps.map((e) => e.episodeNumber).toList(),
-              'seasonNumbers': eps.map((e) => e.seasonNumber).toList(),
-              'episodeIndex': 0,
-              'allSeasonIds': seasons.map((s) => s.directoryId).toList(),
-              'allSeasonLabels': seasons.map((s) => s.label).toList(),
-              'seasonIndex': seasons.indexOf(season),
-              // Series-level metadata for the continue-watching card + its
-              // hero — always the series' own plot, never the episode's.
-              'plot': series?.plot ?? '',
-              'rating': widget.item.rating,
-              'year': (series?.year ?? 0) > 0 ? series!.year : widget.item.year,
-              'genres': series?.genres.toList() ?? const <String>[],
-            },
-          );
+        // Episodes-first, items-as-fallback — episodesOf (playback_episode_list)
+        // is the rule every other browse consumer follows: a plugin that does
+        // not tag its rows as episodes answers a season on `items`, and reading
+        // only `episodes` dropped the tap into the movie branch below, sending
+        // the series' own id to the player («Nessuna sorgente disponibile»).
+        final eps = episodesOf(browse);
+        if (eps.isEmpty) {
+          // Nothing playable is not a movie: say so as the catch above does
+          // instead of pretending the series is one.
+          messenger.showSnackBar(const SnackBar(
+            content: Text(
+                'Impossibile caricare gli episodi: nessuna puntata disponibile.'),
+            behavior: SnackBarBehavior.floating,
+          ));
           return;
         }
+        final series =
+            widget.details?.hasSeries() == true ? widget.details!.series : null;
+        await resolveAndPlay(
+          context,
+          widget.pluginId,
+          eps.first.id,
+          extra: <String, dynamic>{
+            'title': eps.first.title,
+            'showTitle': widget.item.title,
+            'poster': eps.first.thumb.isNotEmpty
+                ? eps.first.thumb
+                : (widget.item.extra['cover_url']?.isNotEmpty == true
+                    ? widget.item.extra['cover_url']
+                    : widget.item.posterUrl),
+            'seriesPoster': widget.item.posterUrl,
+            'seriesCoverUrl': widget.item.extra['cover_url'] ?? '',
+            // The series' own stable id — see the sibling onPlayEpisode
+            // call above for why this must never be season.directoryId.
+            'parentId': widget.item.id,
+            'episodeList': eps.map((e) => e.id).toList(),
+            'episodeTitles': eps.map((e) => e.title).toList(),
+            'episodeThumbs': eps.map((e) => e.thumb).toList(),
+            'episodeNumbers': eps.map((e) => e.episodeNumber).toList(),
+            'seasonNumbers': eps.map((e) => e.seasonNumber).toList(),
+            'episodeIndex': 0,
+            'allSeasonIds': seasons.map((s) => s.directoryId).toList(),
+            'allSeasonLabels': seasons.map((s) => s.label).toList(),
+            'seasonIndex': seasons.indexOf(season),
+            // Series-level metadata for the continue-watching card + its
+            // hero — always the series' own plot, never the episode's.
+            'plot': series?.plot ?? '',
+            'rating': widget.item.rating,
+            'year': (series?.year ?? 0) > 0 ? series!.year : widget.item.year,
+            'genres': series?.genres.toList() ?? const <String>[],
+          },
+        );
+        return;
       }
     }
     // Movie fallback (no seasons, or a non-series item entirely) — the CW
