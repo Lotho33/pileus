@@ -155,12 +155,22 @@ class _DownloadOptionsSheetBody extends StatelessWidget {
                 message: 'Lo trovi nella pagina Download.',
                 onDone: () => Navigator.of(context).pop(),
               ),
-            DownloadOptionsSubmitFailed(:final message) => _MessagePane(
-                icon: Icons.error_outline_rounded,
-                title: 'Download non avviato',
-                message: message,
-                onDone: () => Navigator.of(context).pop(),
-              ),
+            DownloadOptionsSubmitFailed(
+                    :final message, :final retryable) =>
+                _MessagePane(
+                  icon: Icons.error_outline_rounded,
+                  title: 'Download non avviato',
+                  message: message,
+                  // A transient failure's own message already ends with
+                  // "Riprova." — offer it, and keep the choices, instead of
+                  // only a "Chiudi" that throws them away.
+                  onRetry: retryable
+                      ? () => context
+                          .read<DownloadOptionsCubit>()
+                          .retryAfterFailure()
+                      : null,
+                  onDone: () => Navigator.of(context).pop(),
+                ),
           },
         ),
       ),
