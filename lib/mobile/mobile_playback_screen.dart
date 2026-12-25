@@ -1100,6 +1100,20 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       final newThumbs = season.thumbs;
       final newEpNums = season.episodeNumbers;
       final newSeasonNums = season.seasonNumbers;
+      // What the commit below replaces. The recursion's cold path awaits
+      // getStreams (20s timeout) and can throw on any RPC error, and its
+      // callers only clear _resolvingEpisode and show a message — so without
+      // putting it back, _curEpisodeIndex (still the episode playing, in the
+      // OLD list) ends up indexing the ADJACENT season's list for the rest of
+      // the session: "next" reads as gone, "previous" stays up but every tap
+      // steps forward from the last season and returns null with no message,
+      // and neither list is ever backfilled again (both are one-shot).
+      final prevList = _curEpisodeList;
+      final prevTitles = _curEpisodeTitles;
+      final prevThumbs = _curEpisodeThumbs;
+      final prevEpNums = _curEpisodeNumbers;
+      final prevSeasonNums = _curSeasonNumbers;
+      final prevSeasonIndex = _curSeasonIndex;
       if (mounted) {
         setState(() {
           _curEpisodeList = newIds;
@@ -1111,7 +1125,21 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
         });
       }
       final targetIndex = step.episodeIndex;
-      await _resolveEpisodeAt(targetIndex, newIds, newTitles, newSeasonIndex);
+      try {
+        await _resolveEpisodeAt(targetIndex, newIds, newTitles, newSeasonIndex);
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _curEpisodeList = prevList;
+            _curEpisodeTitles = prevTitles;
+            _curEpisodeThumbs = prevThumbs;
+            _curEpisodeNumbers = prevEpNums;
+            _curSeasonNumbers = prevSeasonNums;
+            _curSeasonIndex = prevSeasonIndex;
+          });
+        }
+        rethrow;
+      }
       return;
     }
 
