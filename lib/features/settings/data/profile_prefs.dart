@@ -168,8 +168,10 @@ class ProfilePrefs {
     }
   }
 
-  /// `{}` when nothing is set (symmetric with the server's own "empty →
-  /// {}"); otherwise `{"v":1,"subtitles":{…},"plugins":{…}}` with only the
+  /// `{}` when nothing was ever set (symmetric with the server's own "empty →
+  /// {}"). A blob that was edited and is now back to nothing keeps its
+  /// [updatedAt]: that is what tells "the person cleared it" from "the server
+  /// lost it" on the other devices. Otherwise `{"v":1,"subtitles":{…},"plugins":{…}}` with only the
   /// blocks actually set, plus any unrecognised block preserved as-is, so an
   /// untouched setting never pins a value the app default could move later
   /// and a block this build doesn't understand is never destroyed.
@@ -192,7 +194,8 @@ class ProfilePrefs {
         playback.isEmpty &&
         deviceSubtitles.isEmpty &&
         _unknownBlocks.isEmpty) {
-      return '{}';
+      if (updatedAt == null) return '{}';
+      return jsonEncode({'v': schemaVersion, 'updatedAt': updatedAt});
     }
     return jsonEncode({
       'v': schemaVersion,

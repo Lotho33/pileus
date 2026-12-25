@@ -59,4 +59,51 @@ void main() {
     expect(sent.preferredLanguage, 'original');
     expect(sent.subtitlesFor('tv-1')['fontSize'], 48.0);
   });
+
+  // Two devices of one profile, both holding the same synced blob: whatever
+  // [edit] does on the first must reach the second as it is.
+  Future<(SettingsRepository, List<String>)> syncFrom(
+      String shared, Future<void> Function(SettingsRepository) edit) async {
+    Future<SettingsRepository> device(String id, List<String> out) async {
+      SharedPreferences.setMockInitialValues({_blobKey: shared});
+      final p = await SharedPreferences.getInstance();
+      await DeviceSession.writeTo(p, DeviceSession()..deviceId = id);
+      return SettingsRepository(
+          p,
+          AuthInterceptor()..setCredentials('jwt', 'p1'),
+          (_, json) async => out.add(json));
+    }
+
+    final server = <String>[];
+    await edit(await device('tv-b', server));
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    final sent = <String>[];
+    final a = await device('tv-a', sent);
+    await a.cacheProfilePrefsBlob('p1', server.last);
+    await Future<void>.delayed(Duration.zero);
+    return (a, sent);
+  }
+
+  test('the last hidden plugin shown again on another device stays shown',
+      () async {
+    final (a, sent) = await syncFrom(
+        '{"v":1,"plugins":{"hiddenPlugins":["addons"]},"updatedAt":1000}',
+        (b) => b.setPluginPrefs(
+            b.getPluginPrefs().withPluginHidden('addons', false)));
+    expect(a.getPluginPrefs().isPluginHidden('addons'), isFalse);
+    expect(sent, isEmpty,
+        reason: 'the old blob must not go back to the server');
+  });
+
+  test('an empty blob older than the local one is a lost one', () async {
+    SharedPreferences.setMockInitialValues({
+      _blobKey:
+          '{"v":1,"plugins":{"hiddenPlugins":["addons"]},"updatedAt":2000}'
+    });
+    prefs = await SharedPreferences.getInstance();
+    repo = SettingsRepository(prefs,
+        AuthInterceptor()..setCredentials('jwt', 'p1'), (_, __) async {});
+    await repo.cacheProfilePrefsBlob('p1', '{"v":1,"updatedAt":1000}');
+    expect(repo.getPluginPrefs().isPluginHidden('addons'), isTrue);
+  });
 }

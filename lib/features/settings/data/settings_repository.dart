@@ -280,6 +280,9 @@ class SettingsRepository {
   /// - Else if the server has nothing yet but the profile has local
   ///   `key@$pid` subtitle values (set before prefs became server-synced),
   ///   seed the blob from them and push once (one-time migration).
+  /// - Else if the server's blob is empty but stamped, and not older than the
+  ///   local one, the person undid the last customisation on another device
+  ///   (e.g. showed the only hidden plugin again): adopt it.
   /// - Else if the server has nothing yet but this device holds a blob, keep
   ///   that one and push it back: an empty server blob also means the server
   ///   lost the prefs (reset, restore from an older backup), and writing the
@@ -308,7 +311,7 @@ class SettingsRepository {
         prefs = seeded;
         await _prefs.setBool(_dirtyKey(profileId), true);
         _push(profileId, seeded.toJson());
-      } else if (!local.isEmpty) {
+      } else if (!local.isEmpty && !_clearedSince(local, server)) {
         // The server came back with nothing for a profile this device has
         // already customised: the local blob is the only copy left, so it is
         // kept and pushed back instead of being overwritten with '{}'.
@@ -319,6 +322,13 @@ class SettingsRepository {
     }
     await _prefs.setString(_blobKey(profileId), prefs.toJson());
     _applyBlob(profileId, prefs);
+  }
+
+  /// Whether the empty [server] blob is an edit made after [local], rather than
+  /// a blob the server never had or lost: those carry no stamp.
+  static bool _clearedSince(ProfilePrefs local, ProfilePrefs server) {
+    final cleared = server.updatedAt;
+    return cleared != null && cleared >= (local.updatedAt ?? 0);
   }
 
   void _applyBlob(String profileId, ProfilePrefs prefs) {
