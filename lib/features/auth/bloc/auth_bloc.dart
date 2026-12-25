@@ -8,6 +8,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/grpc/auth_interceptor.dart';
 import '../../../core/grpc/grpc_errors.dart' show isUnauthenticated;
 import '../../../core/utils/metrics.dart';
+import '../../../core/watch_next.dart';
 import '../../media/active_plugin_controller.dart';
 import '../../media/bloc/continue_watching_bloc.dart';
 import '../../media/bloc/continue_watching_event.dart';
@@ -494,6 +495,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   // the same device) would leave the next home screen looking at whatever
   // the previous session last loaded until a fresh Load*Event resolves.
   Future<void> _resetHomePrefetchBlocs() async {
+    // The Android TV home's "Watch Next" row is the previous profile's: the
+    // blocs below are only re-fed on the next home load, and until then the
+    // system row keeps showing titles this profile must not see (a card
+    // clicked in between is consumed and dropped, see WatchNext.resumePending).
+    WatchNext.clear();
     await getIt.resetLazySingleton<PluginBloc>(
         disposingFunction: (b) => b.close());
     await getIt.resetLazySingleton<ContinueWatchingBloc>(
