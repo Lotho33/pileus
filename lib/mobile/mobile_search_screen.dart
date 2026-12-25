@@ -105,6 +105,7 @@ class _MobileSearchScreenState extends State<MobileSearchScreen> {
       getIt<MediaRepository>(),
       onSessionExpired: () =>
           getIt<AuthBloc>().add(const SessionExpiredEvent()),
+      onProfileLocked: dispatchProfileLocked,
     );
     final pb = getIt<PluginBloc>();
     if (pb.state is PluginInitial) pb.add(const LoadPluginsEvent());

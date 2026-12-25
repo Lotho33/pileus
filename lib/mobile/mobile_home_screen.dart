@@ -440,6 +440,7 @@ class _PluginContentState extends State<_PluginContent> {
         getIt<MediaRepository>(),
         onSessionExpired: () =>
             getIt<AuthBloc>().add(const SessionExpiredEvent()),
+        onProfileLocked: dispatchProfileLocked,
       )..add(LoadCatalogEvent(
           pluginId: widget.plugin.pluginId,
           catalogId: c.id,

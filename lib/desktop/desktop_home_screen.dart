@@ -103,6 +103,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
         getIt<MediaRepository>(),
         onSessionExpired: () =>
             getIt<AuthBloc>().add(const SessionExpiredEvent()),
+        onProfileLocked: dispatchProfileLocked,
       )..add(LoadCatalogEvent(
           pluginId: widget.plugin.pluginId,
           catalogId: c.id,

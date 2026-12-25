@@ -108,6 +108,7 @@ class _DesktopSearchScreenState extends State<DesktopSearchScreen> {
       getIt<MediaRepository>(),
       onSessionExpired: () =>
           getIt<AuthBloc>().add(const SessionExpiredEvent()),
+      onProfileLocked: dispatchProfileLocked,
     );
     _scrollCtrl.addListener(_onScroll);
     _filtersLoader.setVisible(widget.visible);

@@ -169,6 +169,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         () => DiscoveryBloc(
           getIt<MediaRepository>(),
           onSessionExpired: () => add(const SessionExpiredEvent()),
+          onProfileLocked: dispatchProfileLocked,
         ),
         instanceName: key,
       );
