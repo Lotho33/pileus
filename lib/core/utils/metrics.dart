@@ -129,6 +129,7 @@ class Metrics {
     _samples.clear();
     _fluidity.clear();
     _saveTimer?.cancel();
+    _saveTimer = null;
     await _prefs?.remove(_prefsKey);
     await _prefs?.remove(_fluidityKey);
   }
@@ -138,9 +139,15 @@ class Metrics {
     if (l.length > _keep) l.removeRange(0, l.length - _keep);
   }
 
+  /// Arms a flush, never re-arms one already running: a screen that keeps
+  /// drawing (the player, a spinner) delivers a frame every 16 ms, so a
+  /// re-arm would push the save out for the whole session and a killed
+  /// process would take the numbers with it. At most one write every 2 s,
+  /// and still one 2 s after the last activity.
   static void _scheduleSave() {
-    _saveTimer?.cancel();
+    if (_saveTimer != null) return;
     _saveTimer = Timer(const Duration(seconds: 2), () {
+      _saveTimer = null;
       unawaited(_prefs?.setString(_prefsKey, jsonEncode(_samples)));
       unawaited(_prefs?.setString(_fluidityKey, jsonEncode(_fluidity)));
     });
@@ -378,6 +385,7 @@ class Metrics {
     _samples.clear();
     _prefs = null;
     _saveTimer?.cancel();
+    _saveTimer = null;
     _startupDirect = null;
     _startupDone = false;
     _play = null;
