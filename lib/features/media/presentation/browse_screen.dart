@@ -301,6 +301,10 @@ class _EpisodeTile extends StatelessWidget {
             if (item.title.isNotEmpty) 'title': item.title,
             if (showTitle.isNotEmpty) 'showTitle': showTitle,
             if (item.posterUrl.isNotEmpty) 'poster': item.posterUrl,
+            // An album played from here must reach the player as audio-only
+            // (playback_args.dart), or it opens on the black video surface
+            // instead of its artwork.
+            if (item.mediaType == 'music') 'mediaType': 'music',
             if (item.rating > 0) 'rating': item.rating,
             if (item.year > 0) 'year': item.year,
             if (genreList.isNotEmpty) 'genres': genreList,
@@ -459,6 +463,10 @@ class _PosterGridView extends StatelessWidget {
                           if (item.title.isNotEmpty) 'title': item.title,
                           if (item.posterUrl.isNotEmpty)
                             'poster': item.posterUrl,
+                          // Same as _EpisodeTile above: a music item tapped
+                          // in the grid is audio-only in the player.
+                          if (item.mediaType == 'music')
+                            'mediaType': 'music',
                           if (item.rating > 0) 'rating': item.rating,
                           if (item.year > 0) 'year': item.year,
                           if (genreList.isNotEmpty) 'genres': genreList,

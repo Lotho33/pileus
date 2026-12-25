@@ -119,8 +119,8 @@ class _ItemSheetState extends State<_ItemSheet> {
       PlayerLaunchGuard.push(
         router,
         '/player/${widget.pluginId}/${Uri.encodeComponent(resume.playableID)}',
-        extra:
-            continueWatchingPlayerExtra(resume, posterFallback: it.posterUrl),
+        extra: continueWatchingPlayerExtra(resume,
+            posterFallback: it.posterUrl, mediaType: it.mediaType),
       );
       return;
     }

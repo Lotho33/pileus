@@ -540,7 +540,8 @@ class _PlayButtonState extends State<_PlayButton> {
         GoRouter.of(context),
         '/player/${widget.pluginId}/${Uri.encodeComponent(resume.playableID)}',
         extra: continueWatchingPlayerExtra(resume,
-            posterFallback: widget.item.posterUrl),
+            posterFallback: widget.item.posterUrl,
+            mediaType: widget.item.mediaType),
       );
       return;
     }
