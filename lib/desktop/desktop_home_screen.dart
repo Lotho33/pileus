@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
@@ -431,14 +433,21 @@ class _CwRow extends StatelessWidget {
     );
   }
 
-  void _remove(BuildContext context, ContinueWatchingItem it) {
-    context
-        .read<ContinueWatchingBloc>()
-        .add(RemoveContinueWatchingEvent(it.providerID, it.playableID));
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('Rimosso da Continua a guardare'),
+  // Waits for the repository's answer: on a dead session or a profile locked
+  // elsewhere the removal is refused and the bloc puts the card back, so a
+  // "removed" confirmation there would be a lie.
+  Future<void> _remove(BuildContext context, ContinueWatchingItem it) async {
+    final outcome = Completer<bool>();
+    context.read<ContinueWatchingBloc>().add(RemoveContinueWatchingEvent(
+        it.providerID, it.playableID,
+        outcome: outcome));
+    final ok = await outcome.future;
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(
+          ok ? 'Rimosso da Continua a guardare' : 'Rimozione non riuscita'),
       behavior: SnackBarBehavior.floating,
-      duration: Duration(seconds: 2),
+      duration: const Duration(seconds: 2),
     ));
   }
 }

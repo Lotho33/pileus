@@ -851,14 +851,23 @@ class _CwCard extends StatelessWidget {
                   const Icon(Icons.delete_outline, color: Color(0xFFFF6B6B)),
               title: const Text('Rimuovi da Continua a guardare',
                   style: TextStyle(color: Color(0xFFFF6B6B))),
-              onTap: () {
+              // Waits for the repository's answer: a refusal (session over,
+              // profile locked) puts the card back, so confirming "removed"
+              // there would be a lie.
+              onTap: () async {
                 if (!popIfCurrent(sheetCtx)) return;
+                final outcome = Completer<bool>();
                 cwBloc.add(RemoveContinueWatchingEvent(
-                    item.providerID, item.playableID));
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('Rimosso da Continua a guardare'),
+                    item.providerID, item.playableID,
+                    outcome: outcome));
+                final ok = await outcome.future;
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(ok
+                      ? 'Rimosso da Continua a guardare'
+                      : 'Rimozione non riuscita'),
                   behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 2),
+                  duration: const Duration(seconds: 2),
                 ));
               },
             ),
