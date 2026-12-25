@@ -85,8 +85,10 @@ void main() {
     final s1 = await resolve(repo, 'Uno');
     expect(s1!.map((e) => e.id), ['a-1', 'a-2']);
     // The second resume re-walks and stops at season 1 (the first resume's
-    // walk already passed through 's1' looking for the season-2 title).
-    expect(client.browsed.last, 's1');
+    // walk already passed through 's1' looking for the season-2 title). The
+    // walk needs no new RPC: the repository's browse cache holds 'series-1',
+    // 's1' and 's2' from the first one, and each directory answers for itself.
+    expect(client.browsed, ['series-1', 's1', 's2']);
 
     // 3. The list the player was handed actually holds the playing episode —
     // otherwise _applyResolvedEpisodes returns early and prev/next never

@@ -72,13 +72,15 @@ Future<List<PlaybackEpisode>?> resolvePlaybackEpisodes(
     return cached;
   }
 
-  final res = await repo.browse(pluginId, parentId, '');
+  // Both browses are cached: the details screen already read the season the
+  // walk lands on, and a series' season directories are static.
+  final res = await repo.browse(pluginId, parentId, '', cache: true);
   if (cancelled?.call() ?? false) return null;
   var eps = episodesOf(res);
   if (eps.length < 2) {
     for (final s in res.items.where((i) => i.isDir).take(8)) {
       if (cancelled?.call() ?? false) return null;
-      final se = episodesOf(await repo.browse(pluginId, s.id, ''));
+      final se = episodesOf(await repo.browse(pluginId, s.id, '', cache: true));
       if (se.length > 1 &&
           (target.isEmpty ||
               se.any((e) => episodeMatchKey(e.title) == target))) {

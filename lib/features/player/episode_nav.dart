@@ -36,8 +36,12 @@ class SeasonEpisodes {
 /// catch errors).
 Future<SeasonEpisodes?> loadSeasonEpisodes(
     MediaRepository repo, String pluginId, String seasonId) async {
-  final res =
-      await repo.browse(pluginId, seasonId, '').timeout(seasonBrowseTimeout);
+  // Cached like the details screen's read of the same season directory: a
+  // series' seasons are static, and the player often asks for one it already
+  // has (crossing back, or a resume of a season it just loaded).
+  final res = await repo
+      .browse(pluginId, seasonId, '', cache: true)
+      .timeout(seasonBrowseTimeout);
   final eps = episodesOf(res);
   if (eps.isEmpty) return null;
   return SeasonEpisodes(
