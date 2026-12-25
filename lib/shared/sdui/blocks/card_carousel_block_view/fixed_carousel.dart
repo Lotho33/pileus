@@ -276,7 +276,19 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
   }
 
   void _onCardFocused(int i) {
-    setState(() => _focusedIndex = i);
+    // build() reads _focusedIndex for nothing but edgeScrollFirst, and every
+    // card draws its own focus ring from its own FocusNode — so most presses
+    // (see edge_scroll.dart) move the highlight only, and rebuilding the
+    // whole window plus restarting the translate tween for them was most of
+    // what a ←/→ step cost. Only a step that really moves the first card in
+    // view rebuilds.
+    final next = edgeScrollFirst(
+        first: _first, focused: i, visible: _visibleSlots, count: _slotCount);
+    if (next != _first) {
+      setState(() => _focusedIndex = i);
+    } else {
+      _focusedIndex = i;
+    }
     if (i < widget.block.items.length) {
       widget.interaction.onItemFocused?.call(widget.block.items[i].id);
     }
