@@ -72,6 +72,15 @@ class _BetterPlayerSubtitlesDrawerState extends State<BetterPlayerSubtitlesDrawe
     super.initState();
   }
 
+  /// PILEUS PATCH: the player rebuilds this drawer when the subtitle source
+  /// changes. The cached cue belongs to the old lines, and with the video paused
+  /// no position tick comes to replace it: a removed track stayed on screen.
+  @override
+  void didUpdateWidget(BetterPlayerSubtitlesDrawer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _currentSubtitle = _getSubtitleAtCurrentPosition();
+  }
+
   @override
   void dispose() {
     widget.betterPlayerController.videoPlayerController?.removeListener(_updateState);

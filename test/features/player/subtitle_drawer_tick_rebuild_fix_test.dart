@@ -205,4 +205,33 @@ void main() {
     );
     expect(_renderedSubtitleTexts(), {'World'});
   });
+
+  testWidgets('a track removed while paused leaves the screen', (tester) async {
+    final controller =
+        _controller([_cue('00:00:01.000', '00:00:06.000', 'Hello')]);
+    late StateSetter rebuild;
+    await tester.pumpWidget(StatefulBuilder(builder: (_, setState) {
+      rebuild = setState;
+      return Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: BetterPlayerSubtitlesDrawer(
+            subtitles: controller.subtitlesLines,
+            betterPlayerController: controller,
+            playerVisibilityStream: const Stream<bool>.empty(),
+          ),
+        ),
+      );
+    }));
+    _tickTo(controller, const Duration(seconds: 2));
+    await tester.pump(_tick);
+    expect(_renderedSubtitleTexts(), {'Hello'});
+
+    // What setupSubtitleSource(none) does: the lines go and the player rebuilds.
+    // Paused, no position tick follows.
+    controller.subtitlesLines.clear();
+    rebuild(() {});
+    await tester.pump(_tick);
+    expect(_renderedSubtitleTexts(), isEmpty);
+  });
 }
