@@ -299,15 +299,22 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
               .where((p) => p.profileId == session.lastActiveProfileId)
               .firstOrNull;
       // A remembered default that's PIN-protected and this device isn't
-      // unlocked/trusted for (pinProtected/unlocked are cached snapshots of
-      // ProfileResponse's per-device flags — see LocalProfile's doc) can't
-      // auto-enter: fall through to the picker with the PIN dialog already
-      // open on it instead. The typical case — a trusted family device on
-      // an unprotected or already-trusted profile — is unaffected and
+      // unlocked/trusted for (pinProtected/unlocked/deviceTrusted are cached
+      // snapshots of ProfileResponse's per-device flags — see LocalProfile's
+      // doc) can't auto-enter: fall through to the picker with the PIN dialog
+      // already open on it instead. deviceTrusted has to be checked on its
+      // own because lockProfile (switch-profile/logout) writes unlocked=false
+      // without touching persistent trust, and the server lets a trusted
+      // device straight in without any x-profile-session (proto's
+      // ProfileResponse.unlocked: "no PIN, device trusted, or a valid session
+      // token") — gating on unlocked alone made a trusted family device type
+      // its PIN at every launch. The typical case — a trusted family device
+      // on an unprotected or already-trusted profile — is unaffected and
       // enters exactly as before.
       final lockedDefault = rememberedProfile != null &&
           rememberedProfile.pinProtected &&
-          !rememberedProfile.unlocked;
+          !rememberedProfile.unlocked &&
+          !rememberedProfile.deviceTrusted;
       final defaultProfile = lockedDefault ? null : rememberedProfile;
       Metrics.startupPath(direct: defaultProfile != null);
       if (defaultProfile != null) {
