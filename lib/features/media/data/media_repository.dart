@@ -464,7 +464,11 @@ class MediaRepository {
   Future<DetailsResponse> getDetails(String pluginId, String mediaId,
       {bool urgent = false, bool fresh = false}) async {
     _checkSessionClient();
-    final key = '$pluginId|$mediaId';
+    // Keyed by profile like browse/getStreams: a profile switch swaps the
+    // interceptor in place without rebuilding the client, so _checkSessionClient
+    // never clears these — an unscoped key would hand the next profile the
+    // previous one's plot/poster/vote for the whole TTL (in flight included).
+    final key = '${_interceptor.profileId ?? ''}|$pluginId|$mediaId';
     final cached = _detailsCache[key];
     if (!fresh &&
         cached != null &&
