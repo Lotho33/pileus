@@ -880,6 +880,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
           pluginId: widget.args.epPluginId,
           parentId: _baseArgs.parentId,
           target: target,
+          seasonNumber: widget.args.seasonNumber,
           cancelled: () => !mounted);
       if (eps != null) {
         _applyResolvedEpisodes(eps, target);

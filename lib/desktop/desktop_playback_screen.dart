@@ -360,6 +360,7 @@ class _ViewState extends State<_View> with WindowListener {
           pluginId: _nav.pluginId,
           parentId: _nav.parentId,
           target: target,
+          seasonNumber: widget.args.seasonNumber,
           cancelled: () => !mounted);
       if (eps == null || !mounted || _transitioningEpisode) return;
       if (!_nav.adoptResolved(eps, currentId: _curMediaId, target: target)) {

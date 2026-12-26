@@ -947,6 +947,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
           pluginId: widget.args.epPluginId,
           parentId: _parentId,
           target: target,
+          seasonNumber: widget.args.seasonNumber,
           cancelled: () => !mounted);
       if (eps != null) {
         _applyResolvedEpisodes(eps, target);
