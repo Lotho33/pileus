@@ -26,13 +26,6 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
-    <!-- Android 13+ (this flavor targets 36) drops every notification of an
-         app that does not declare POST_NOTIFICATIONS: the foreground service
-         keeps playing but the media session — lock screen, buttons, headset
-         actions — never appears. Declaring it is enough: the system asks at
-         the first notification. audio_service's own manifest is empty, so the
-         merger brings nothing in. -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
     <application tools:remove="android:banner">
         <service
