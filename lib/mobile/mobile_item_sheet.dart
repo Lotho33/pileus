@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/di/injection.dart';
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
+import '../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../core/theme/app_theme.dart';
 import '../core/utils/image_sizing.dart';
 import '../features/media/data/media_repository.dart';
@@ -13,6 +14,7 @@ import '../shared/widgets/my_list_button.dart';
 import '../shared/widgets/open_catalog_item.dart';
 import '../features/player/episode_poster.dart';
 import '../features/player/continue_watching_launch.dart';
+import '../features/player/playback_episode_list.dart';
 import '../features/player/resolve_and_play.dart';
 import '../features/player/resume_lookup.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
@@ -126,6 +128,9 @@ class _ItemSheetState extends State<_ItemSheet> {
     }
 
     if (isSeries) {
+      // Captured before the awaits below: _closeOnce() pops this sheet, so by
+      // the time a message is shown its own context is already on its way out.
+      final messenger = ScaffoldMessenger.of(context);
       try {
         final d = await repo.getDetails(widget.pluginId, it.id);
         final List<SeasonInfo> seasons =
@@ -135,8 +140,14 @@ class _ItemSheetState extends State<_ItemSheet> {
               orElse: () => seasons.first);
           final b = await repo.browse(widget.pluginId, s.directoryId, '',
               cache: true);
-          if (mounted && b.episodes.isNotEmpty) {
-            final eps = b.episodes;
+          if (!mounted) return;
+          // Episodes-first, items-as-fallback — the rule every other browse
+          // consumer follows (episodesOf, mobile_details_screen.dart): a
+          // plugin that does not tag its rows as episodes answers a season on
+          // `items`, and reading only `b.episodes` dropped this tap out of the
+          // branch below into the Info page.
+          final eps = episodesOf(b);
+          if (eps.isNotEmpty) {
             final series = d.series;
             if (!_closeOnce()) return;
             await resolveAndPlay(
@@ -146,8 +157,8 @@ class _ItemSheetState extends State<_ItemSheet> {
               extra: <String, dynamic>{
                 'title': eps.first.title,
                 'showTitle': it.title,
-                'poster': eps.first.thumbnailUrl.isNotEmpty
-                    ? eps.first.thumbnailUrl
+                'poster': eps.first.thumb.isNotEmpty
+                    ? eps.first.thumb
                     : (it.extra['cover_url']?.isNotEmpty == true
                         ? it.extra['cover_url']
                         : it.posterUrl),
@@ -160,7 +171,7 @@ class _ItemSheetState extends State<_ItemSheet> {
                 'parentId': it.id,
                 'episodeList': eps.map((e) => e.id).toList(),
                 'episodeTitles': eps.map((e) => e.title).toList(),
-                'episodeThumbs': eps.map((e) => e.thumbnailUrl).toList(),
+                'episodeThumbs': eps.map((e) => e.thumb).toList(),
                 'episodeNumbers': eps.map((e) => e.episodeNumber).toList(),
                 'seasonNumbers': eps.map((e) => e.seasonNumber).toList(),
                 'episodeIndex': 0,
@@ -179,8 +190,24 @@ class _ItemSheetState extends State<_ItemSheet> {
             return;
           }
         }
-      } catch (_) {}
-      if (mounted) _info();
+      } catch (e) {
+        if (!mounted) return;
+        if (!_closeOnce()) return;
+        messenger.showSnackBar(SnackBar(
+          content:
+              Text('Impossibile caricare gli episodi: ${grpcMessage(e)}'),
+          behavior: SnackBarBehavior.floating,
+        ));
+        return;
+      }
+      // Nothing playable is not a movie and not the Info page either: say so
+      // instead of navigating silently, as mobile_details_screen.dart does.
+      if (!_closeOnce()) return;
+      messenger.showSnackBar(const SnackBar(
+        content: Text(
+            'Impossibile caricare gli episodi: nessuna puntata disponibile.'),
+        behavior: SnackBarBehavior.floating,
+      ));
       return;
     }
     if (!_closeOnce()) return;
