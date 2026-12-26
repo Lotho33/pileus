@@ -1,6 +1,6 @@
 # Privacy Policy — Pileus
 
-_Last updated: 2026-10-01_
+_Last updated: 2026-12-26_
 
 Pileus is a client application. It does not operate any servers of its
 own, does not collect, store, or transmit any personal data to its
@@ -23,6 +23,11 @@ Pileus does not contact any other server, except:
   data — it's a plain, unauthenticated read of public release metadata.
   Store builds (Google Play, Amazon Appstore, Samsung/LG) disable this
   check entirely, since those stores handle updates themselves.
+- a song's lyrics, only when you open them: they are read from the address
+  the music plugin on your server gives for that song (LRCLIB, `lrclib.net`,
+  for the plugins that use it). The request carries the song's title and
+  artist and, like any web request, your IP address — nothing about you,
+  your profile or your server.
 
 ## What stays on your device
 
@@ -30,6 +35,8 @@ Pileus does not contact any other server, except:
   re-pair on every launch.
 - Cached catalog data and images, to make browsing faster — cleared from
   Preferences at any time ("Svuota cache catalogo").
+- The songs you played last and where you left each podcast episode, per
+  profile.
 - App preferences (subtitle style, buffer size, low-power mode, and
   similar settings).
 

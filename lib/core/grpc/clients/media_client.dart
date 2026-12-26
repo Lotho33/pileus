@@ -38,6 +38,9 @@ export '../generated/media.pbgrpc.dart'
         NewEpisodesResponse,
         MyListRequest,
         MyListResponse,
+        Playlist,
+        SavePlaylistRequest,
+        AddToPlaylistRequest,
         SetMyListItemRequest,
         SetMyListItemResponse,
         CatalogRequest,
@@ -376,6 +379,26 @@ class MediaGrpcClient {
           String fromDeviceId, bool allow) =>
       _mediaStub.answerRemoteAccess(
           AnswerRemoteAccessRequest(fromDeviceId: fromDeviceId, allow: allow),
+          options: CallOptions(timeout: _defaultRpcTimeout));
+
+  /// The profile's own playlists — see media.proto's Playlist.
+  Future<PlaylistsResponse> getPlaylists() =>
+      _mediaStub.getPlaylists(PlaylistsRequest(),
+          options: CallOptions(timeout: _defaultRpcTimeout));
+
+  Future<Playlist> getPlaylist(String id) =>
+      _mediaStub.getPlaylist(PlaylistRequest(id: id),
+          options: CallOptions(timeout: _readRpcTimeout));
+
+  Future<Playlist> savePlaylist(SavePlaylistRequest request) => _mediaStub
+      .savePlaylist(request, options: CallOptions(timeout: _readRpcTimeout));
+
+  Future<AddToPlaylistResponse> addToPlaylist(AddToPlaylistRequest request) =>
+      _mediaStub.addToPlaylist(request,
+          options: CallOptions(timeout: _defaultRpcTimeout));
+
+  Future<DeletePlaylistResponse> deletePlaylist(String id) =>
+      _mediaStub.deletePlaylist(DeletePlaylistRequest(id: id),
           options: CallOptions(timeout: _defaultRpcTimeout));
 
   Future<SetMyListItemResponse> setMyListItem(SetMyListItemRequest request) =>

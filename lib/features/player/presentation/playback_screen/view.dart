@@ -281,6 +281,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
   late final ContinueWatchingTracker _cw = ContinueWatchingTracker(
     snapshot: _cwSnapshot,
     isLive: widget.args.isLive,
+    enabled: widget.args.keepsProgress,
     onPlaybackElsewhere: _onPlaybackTakenOver,
     onWrite: _trackViewMode,
   );
@@ -1405,7 +1406,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
     final episodic = !widget.args.isLive && _currentEpisodeList.isNotEmpty;
     _mediaSession.update(
       title: _currentTitle ?? widget.args.showTitle,
-      subtitle: (_currentTitle ?? '').isNotEmpty ? widget.args.showTitle : '',
+      subtitle: (_currentTitle ?? '').isNotEmpty ? widget.args.subtitle : '',
       artworkUrl: _currentEpisodePoster(),
       onPlay: _engine.play,
       // No pause on a live (the remote's pause key is ignored too). A no-op,
@@ -1426,6 +1427,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
   void _startPlayback(
       String url, Map<String, String> headers, Map<String, String> extra,
       {StreamFormat format = StreamFormat.auto}) {
+    if (widget.args.isAudio) format = format.forAudio(url);
     _ensureEngineInitialized();
     _updateMediaSession();
     List<SkipInterval> intervals = const [];
@@ -2395,6 +2397,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                         ? PlayerAudioArtwork(
                             poster: widget.args.poster,
                             title: _currentTitle,
+                            artist: widget.args.artist,
                           )
                         : _engine.buildView(),
                   ),

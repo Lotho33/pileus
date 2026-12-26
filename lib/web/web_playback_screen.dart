@@ -15,11 +15,13 @@ import '../core/di/injection.dart';
 import '../core/utils/metrics.dart';
 import '../core/utils/perf_log.dart' show kPerfDiagnostics;
 import '../core/grpc/clients/media_client.dart' show StreamSource;
+import '../features/audio/audio_controller.dart';
 import '../features/media/data/media_repository.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../core/grpc/episode_numbering.dart';
 import '../features/player/player_info.dart';
 import '../features/remote/remote_cast.dart';
+import '../features/player/presentation/widgets/player_audio_artwork.dart';
 import '../features/player/presentation/widgets/player_info_panel.dart';
 import '../features/player/bloc/playback_bloc.dart';
 import '../features/player/bloc/playback_event.dart';
@@ -382,7 +384,7 @@ class _ViewState extends State<_View> {
   Widget _loadingBackdrop() => PlayerLoadingBackdrop(
         imageUrl: _currentEpisodePoster(),
         title: _curTitle,
-        subtitle: widget.args.showTitle,
+        subtitle: widget.args.subtitle,
         resumeAtSeconds:
             widget.args.isLive || _startedOnce ? 0 : widget.args.seekTo,
         notice: _startedOnce ? '' : widget.args.languageNotice,
@@ -423,6 +425,7 @@ class _ViewState extends State<_View> {
   late final ContinueWatchingTracker _cw = ContinueWatchingTracker(
     snapshot: _cwSnapshot,
     isLive: widget.args.isLive,
+    enabled: widget.args.keepsProgress,
     onPlaybackElsewhere: _onPlaybackTakenOver,
   );
 
@@ -473,6 +476,7 @@ class _ViewState extends State<_View> {
     super.initState();
     _stillWatching.attach();
     _phoneLandscape.enter();
+    AudioController.instance.pauseForVideo();
     _resumeSeek = ResumeSeekController(
         targetSec: widget.args.seekTo, isLive: widget.args.isLive);
     // isLive skips this on purpose even for the single-device-lease
@@ -1250,7 +1254,7 @@ class _ViewState extends State<_View> {
     final episodic = !widget.args.isLive && widget.args.episodeList.isNotEmpty;
     _mediaSession.update(
       title: _curTitle.isNotEmpty ? _curTitle : widget.args.showTitle,
-      subtitle: _curTitle.isNotEmpty ? widget.args.showTitle : '',
+      subtitle: _curTitle.isNotEmpty ? widget.args.subtitle : '',
       artworkUrl: _currentEpisodePoster(),
       onPlay: () => _video.play().toDart.catchError((_) => null),
       // No pause on a live (see the 'pause' listener). A no-op, not null:
@@ -1747,8 +1751,8 @@ class _ViewState extends State<_View> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.args.showTitle.isNotEmpty
-        ? '${widget.args.showTitle}  ·  $_curTitle'
+    final title = widget.args.subtitle.isNotEmpty
+        ? '${widget.args.subtitle}  ·  $_curTitle'
         : _curTitle;
     final page = Scaffold(
       backgroundColor: Colors.black,
@@ -1783,6 +1787,16 @@ class _ViewState extends State<_View> {
               tagName: 'video',
               onElementCreated: _onVideoElementCreated,
             ),
+            // Over the <video>, which still plays the sound. Lets taps
+            // through: the play/pause gesture is the layers' above.
+            if (widget.args.isAudio)
+              IgnorePointer(
+                child: PlayerAudioArtwork(
+                  poster: widget.args.poster,
+                  title: _curTitle,
+                  artist: widget.args.artist,
+                ),
+              ),
             // Cover nera fino al primo frame — mirrors TV's own version
             // (playback_screen/view.dart), the one thing web never had: the
             // bare <video> element shows whatever it's decoding the instant

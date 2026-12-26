@@ -5,8 +5,12 @@ import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 import '../../core/di/injection.dart' show getIt;
 import '../../core/grpc/auth_interceptor.dart';
 import '../../core/grpc/clients/media_client.dart';
+import '../../core/utils/media_type.dart';
 import '../../core/utils/perf_log.dart';
 import 'data/media_repository.dart';
+
+/// Marks a card that is a playlist of the user's own, not a title.
+const kPlaylistPrefix = 'pileus-playlist:';
 
 /// "La mia lista" — titles the active profile saved to watch later, kept on
 /// mycelium (GetMyList/SetMyListItem) so the list follows the profile across
@@ -39,7 +43,19 @@ class MyList extends ChangeNotifier {
 
   bool get _current => _owner != null && _owner == _profile;
 
-  List<MyListItem> get items => _current ? _items : const [];
+  List<MyListItem> get items => [
+        for (final i in _stored)
+          if (!i.mediaId.startsWith(kPlaylistPrefix)) i
+      ];
+
+  /// Playlists the first builds with music kept here: no titles of a plugin,
+  /// waiting to be moved (audio/audio_playlists.dart).
+  List<MyListItem> get playlistEntries => [
+        for (final i in _stored)
+          if (i.mediaId.startsWith(kPlaylistPrefix)) i
+      ];
+
+  List<MyListItem> get _stored => _current ? _items : const [];
 
   List<MyListItem> forPlugin(String pluginId) => [
         for (final i in items)
@@ -47,7 +63,7 @@ class MyList extends ChangeNotifier {
       ];
 
   bool contains(String pluginId, String mediaId) =>
-      items.any((i) => i.pluginId == pluginId && i.mediaId == mediaId);
+      _stored.any((i) => i.pluginId == pluginId && i.mediaId == mediaId);
 
   /// Reloads the list for the active profile. Concurrent calls share one
   /// request.
@@ -109,8 +125,7 @@ class MyList extends ChangeNotifier {
         ? [item, ..._items]
         : [
             for (final i in _items)
-              if (!(i.pluginId == item.pluginId && i.mediaId == item.mediaId))
-                i
+              if (!(i.pluginId == item.pluginId && i.mediaId == item.mediaId)) i
           ];
     notifyListeners();
     try {
@@ -146,6 +161,9 @@ class MyList extends ChangeNotifier {
     final extra = Map<String, String>.of(item.extra);
     if (plot.isNotEmpty) extra['plot'] = plot;
     if (genres.isNotEmpty) extra['genres'] = genres.join(', ');
+    // An album or a podcast opens a list, not a page: MyListItem has no
+    // field for it.
+    if (item.isDir && isAudioMediaType(item.mediaType)) extra['is_dir'] = '1';
     return MyListItem(
       pluginId: pluginId,
       mediaId: item.id,
@@ -201,7 +219,7 @@ class MyList extends ChangeNotifier {
         rating: i.rating,
         logoUrl: i.logoUrl,
         logoMeta: i.hasLogoMeta() ? i.logoMeta : null,
-        isDir: i.mediaType == 'series',
+        isDir: i.mediaType == 'series' || i.extra['is_dir'] == '1',
         badge: i.badge,
         extra: i.extra.entries,
       )..extra.addAll({

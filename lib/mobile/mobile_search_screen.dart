@@ -12,6 +12,8 @@ import '../features/auth/bloc/auth_bloc.dart';
 import '../features/auth/bloc/auth_event.dart';
 import '../core/voice_search.dart';
 import '../shared/widgets/voice_search_flow.dart';
+import '../core/utils/media_type.dart';
+import '../features/audio/presentation/audio_library.dart';
 import '../features/media/active_plugin_controller.dart';
 import '../features/media/bloc/discovery_bloc.dart';
 import '../features/media/bloc/discovery_event.dart';
@@ -504,6 +506,11 @@ class _MobileSearchScreenState extends State<MobileSearchScreen> {
                                   sliver: resultsAreLive(s.items)
                                       ? _liveGrid(context,
                                           active?.pluginId ?? '', s.items)
+                                      : s.items.every((i) =>
+                                              isAudioMediaType(i.mediaType))
+                                          ? AudioSearchResults(
+                                              pluginId: active?.pluginId ?? '',
+                                              items: s.items)
                                       : SliverGrid(
                                           gridDelegate:
                                               const SliverGridDelegateWithMaxCrossAxisExtent(

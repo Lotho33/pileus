@@ -48,6 +48,7 @@ import '../features/player/presentation/widgets/pointer_skip_button.dart';
 import '../features/player/profile_lease_conflict.dart';
 import '../features/player/source_continuity.dart';
 import '../core/pip.dart';
+import '../features/audio/audio_controller.dart';
 import '../features/player/live_failover.dart';
 import '../features/player/source_preference.dart';
 import '../features/settings/data/settings_repository.dart';
@@ -278,6 +279,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     _stillWatching.attach();
     _settings = getIt<SettingsRepository>();
     Pip.onAction = _onPipAction;
+    AudioController.instance.pauseForVideo();
     // Silence the home's 30s plugin-status poll for the whole playback
     // session (battery + mobile data) — same as the TV player.
     getIt<PluginBloc>().pausePolling();
@@ -621,7 +623,9 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     await _engine.open(s.resolvedUrl,
         headers: s.httpHeaders,
         startPosition: _progress.pendingStartPosition,
-        format: s.format);
+        format: widget.args.isAudio
+            ? s.format.forAudio(s.resolvedUrl)
+            : s.format);
     _progress.markStarted(_engine);
     // The cold path's counterpart to the warm path's own clear in
     // _resolveEpisodeAt — this is the "new stream confirmed open" signal
@@ -1375,7 +1379,9 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                   // engine still decodes the audio either way.
                   child: widget.args.isAudio
                       ? PlayerAudioArtwork(
-                          poster: widget.args.poster, title: _curTitle)
+                          poster: widget.args.poster,
+                          title: _curTitle,
+                          artist: widget.args.artist)
                       : (_videoView ??= _engine.buildView()),
                 ),
               ),
@@ -1436,7 +1442,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                                   fallback: widget.args.poster,
                                 ),
                                 title: _curTitle ?? '',
-                                subtitle: widget.args.showTitle,
+                                subtitle: widget.args.subtitle,
                                 resumeAtSeconds:
                                     widget.args.isLive || _startedOnce
                                         ? 0
@@ -1580,8 +1586,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   }
 
   Widget _controls() {
-    final title = _baseArgs.showTitle.isNotEmpty
-        ? '${_baseArgs.showTitle} · ${_curTitle ?? ''}'
+    final title = _baseArgs.subtitle.isNotEmpty
+        ? '${_baseArgs.subtitle} · ${_curTitle ?? ''}'
         : (_curTitle ?? '');
 
     return Container(

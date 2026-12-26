@@ -44,6 +44,7 @@ class PlaybackProgress {
     _cw = ContinueWatchingTracker(
       snapshot: _snapshot,
       isLive: args.isLive,
+      enabled: args.keepsProgress,
       onPlaybackElsewhere: onPlaybackElsewhere,
       onWrite: _trackViewMode,
       repo: repo,

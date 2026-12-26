@@ -104,6 +104,7 @@ class ContinueWatchingTracker {
   ContinueWatchingTracker({
     required this.snapshot,
     required this.isLive,
+    this.enabled = true,
     this.onPlaybackElsewhere,
     this.onWrite,
     MediaRepository? repo,
@@ -113,6 +114,9 @@ class ContinueWatchingTracker {
   CwSnapshot Function() snapshot;
 
   final bool isLive;
+
+  /// false: never writes, like a live — a song (PlaybackArgs.keepsProgress).
+  final bool enabled;
 
   /// Fired at most once (until [rearmElsewhere]) when an UpdateProgress
   /// reveals another device now holds the profile's playback lease.
@@ -152,7 +156,7 @@ class ContinueWatchingTracker {
     required Duration position,
     Duration duration = Duration.zero,
   }) async {
-    if (_cleared || isLive) return;
+    if (_cleared || isLive || !enabled) return;
     await _write(position, duration);
   }
 
@@ -161,7 +165,7 @@ class ContinueWatchingTracker {
     required Duration position,
     Duration duration = Duration.zero,
   }) async {
-    if (_cleared || isLive) return;
+    if (_cleared || isLive || !enabled) return;
     if (position.inSeconds <= 0) return;
     await _write(position, duration);
   }
@@ -212,7 +216,7 @@ class ContinueWatchingTracker {
     required Duration duration,
     PrefetchedEpisode? prefetched,
   }) {
-    if (_cleared || isLive) return null;
+    if (_cleared || isLive || !enabled) return null;
     if (duration.inSeconds <= 0) return null;
     final frac = position.inSeconds / duration.inSeconds;
     final s = snapshot();

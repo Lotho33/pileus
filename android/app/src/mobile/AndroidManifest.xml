@@ -19,7 +19,32 @@
         android:name="android.software.leanback"
         tools:node="remove"/>
 
+    <!-- Music and podcasts go on with the screen off, controlled from the
+         lock screen and the notification (audio_service). The Play Console
+         asks for a foreground-service declaration (type mediaPlayback) with
+         the first release that has these. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+
     <application tools:remove="android:banner">
+        <service
+            android:name="com.ryanheise.audioservice.AudioService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="true"
+            tools:ignore="Instantiatable">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService"/>
+            </intent-filter>
+        </service>
+        <receiver
+            android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+            android:exported="true"
+            tools:ignore="Instantiatable">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON"/>
+            </intent-filter>
+        </receiver>
         <!-- Picture-in-picture for the player (Pip.kt). configChanges in
              src/main already covers the size changes PiP causes, so the
              activity isn't recreated entering/leaving it. -->

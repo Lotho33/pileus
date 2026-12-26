@@ -18,6 +18,8 @@ class _WatchButton extends StatefulWidget {
   // backdrop.
   final String coverUrl;
   final String itemTitle;
+  // Music only.
+  final String artist;
   // Continue-watching metadata — see MediaRepository.updateProgress. Only
   // ever populated by _MovieLayout/_AnimeMovieLayout (already have a
   // MovieDetails/genres list in scope); audio/clip callers leave these at
@@ -42,6 +44,7 @@ class _WatchButton extends StatefulWidget {
     this.fanartUrl = '',
     this.coverUrl = '',
     this.itemTitle = '',
+    this.artist = '',
     this.plot = '',
     this.genres = const [],
     this.rating = 0.0,
@@ -248,7 +251,12 @@ class _WatchButtonState extends State<_WatchButton> {
     context.push(
       '/player/${widget.pluginId}/${Uri.encodeComponent(widget.mediaId)}',
       extra: widget.isAudio
-          ? {'mediaType': 'music'}
+          ? {
+              'mediaType': 'music',
+              'title': widget.itemTitle,
+              'artist': widget.artist,
+              'poster': widget.posterUrl,
+            }
           : {
               'poster': posterForMovie(
                 coverUrl: widget.coverUrl,

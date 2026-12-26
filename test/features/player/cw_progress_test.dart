@@ -176,6 +176,19 @@ void main() {
       expect(repo.updates.map((u) => u.mediaId), ['e0', 'e1']);
     });
 
+    test('disabled (a song): nothing is ever written or removed', () async {
+      final t = ContinueWatchingTracker(
+        snapshot: () => _episode(1),
+        isLive: false,
+        enabled: false,
+        repo: repo,
+      );
+      await t.markStarted(position: Duration.zero);
+      await t.save(position: _at(10));
+      expect(t.maybeClear(position: _at(100), duration: _at(100)), isNull);
+      expect(repo.updates, isEmpty);
+    });
+
     test('onWrite runs before each write', () async {
       var calls = 0;
       final t = ContinueWatchingTracker(

@@ -54,21 +54,9 @@
          a store reviewer. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove"/>
 
-    <!-- better_player_plus declares a mediaPlayback foreground service (+ its
-         two permissions) that it only ever starts from
-         setupPlayerNotification(), i.e. when a BetterPlayerDataSource carries
-         a notificationConfiguration with showNotification: true. Pileus never
-         does (no background playback, no media notification — see
-         player_engine.dart), so the service is dead weight; and with
-         targetSdk >= 34 a declared FOREGROUND_SERVICE_MEDIA_PLAYBACK makes
-         the Play Console demand a foreground-service declaration + demo
-         video. Stripped here for both flavors. The plugin's own stop() call
-         (on dispose) is wrapped in a try/catch and stopService() on an
-         undeclared component is a plain no-op. If background playback /
-         a media notification is ever added, drop these three lines and file
-         the Play declaration. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" tools:node="remove"/>
+    <!-- Foreground service (background audio): the phone app has one
+         (src/mobile, music and podcasts), the TV app has none and strips
+         the permissions the libraries bring in (src/tv). -->
 
     <!-- Pileus is a bring-your-own-server client: users point it at their own
          mycelium box, which on a LAN almost always serves gRPC and the HLS
@@ -121,7 +109,8 @@
                  the phone app as TV-capable (TV quality review, and a
                  missing-banner error since mobile strips the banner). -->
         </activity>
-        <!-- See the FOREGROUND_SERVICE permissions above. -->
+        <!-- better_player_plus's own media-notification service: never
+             started (no video data source asks for a notification). -->
         <service
             android:name="uz.shs.better_player_plus.BetterPlayerForegroundService"
             tools:node="remove"/>

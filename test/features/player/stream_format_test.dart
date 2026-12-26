@@ -46,4 +46,46 @@ void main() {
           StreamFormat.auto);
     });
   });
+
+  group('StreamFormat.forAudio', () {
+    const song = 'https://x.googlevideo.com/videoplayback?itag=251&mime=audio';
+    test('an extension-less song link is a plain file, not HLS', () {
+      expect(StreamFormat.auto.forAudio(song), StreamFormat.progressive);
+    });
+    test('an HLS link stays HLS', () {
+      expect(StreamFormat.auto.forAudio('https://x/a.m3u8?t=1'),
+          StreamFormat.hls);
+    });
+    test('a known format wins', () {
+      expect(StreamFormat.hls.forAudio(song), StreamFormat.hls);
+    });
+  });
+
+  group('audio args', () {
+    PlaybackArgs args(Map<String, dynamic> extra) =>
+        PlaybackArgs.fromExtra(extra, pluginId: 'p', mediaId: 'm');
+
+    test('a song: audio, artist as subtitle, no Continue Watching', () {
+      final a = args({'mediaType': 'music', 'title': 'T', 'artist': 'A'})
+          .copyWith(seekTo: 5)
+          .withSeriesMeta(showTitle: 'S');
+      expect(a.isAudio, isTrue);
+      expect(a.keepsProgress, isFalse);
+      expect(a.artist, 'A');
+      expect(a.subtitle, 'A');
+    });
+
+    test('a podcast: audio, but resumable', () {
+      final a = args({'mediaType': 'podcast', 'showTitle': 'S'});
+      expect(a.isAudio, isTrue);
+      expect(a.keepsProgress, isTrue);
+      expect(a.subtitle, 'S');
+    });
+
+    test('video is unchanged', () {
+      final a = args({'mediaType': 'movie'});
+      expect(a.isAudio, isFalse);
+      expect(a.keepsProgress, isTrue);
+    });
+  });
 }

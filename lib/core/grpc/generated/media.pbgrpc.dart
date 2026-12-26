@@ -305,6 +305,41 @@ class MediaPipelineClient extends $grpc.Client {
     return $createUnaryCall(_$setMyListItem, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.PlaylistsResponse> getPlaylists(
+    $0.PlaylistsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getPlaylists, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.Playlist> getPlaylist(
+    $0.PlaylistRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getPlaylist, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.Playlist> savePlaylist(
+    $0.SavePlaylistRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$savePlaylist, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.AddToPlaylistResponse> addToPlaylist(
+    $0.AddToPlaylistRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$addToPlaylist, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.DeletePlaylistResponse> deletePlaylist(
+    $0.DeletePlaylistRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$deletePlaylist, request, options: options);
+  }
+
   $grpc.ResponseFuture<$0.NewEpisodesResponse> getNewEpisodes(
     $0.NewEpisodesRequest request, {
     $grpc.CallOptions? options,
@@ -481,6 +516,31 @@ class MediaPipelineClient extends $grpc.Client {
           '/mycelium.MediaPipeline/SetMyListItem',
           ($0.SetMyListItemRequest value) => value.writeToBuffer(),
           $0.SetMyListItemResponse.fromBuffer);
+  static final _$getPlaylists =
+      $grpc.ClientMethod<$0.PlaylistsRequest, $0.PlaylistsResponse>(
+          '/mycelium.MediaPipeline/GetPlaylists',
+          ($0.PlaylistsRequest value) => value.writeToBuffer(),
+          $0.PlaylistsResponse.fromBuffer);
+  static final _$getPlaylist =
+      $grpc.ClientMethod<$0.PlaylistRequest, $0.Playlist>(
+          '/mycelium.MediaPipeline/GetPlaylist',
+          ($0.PlaylistRequest value) => value.writeToBuffer(),
+          $0.Playlist.fromBuffer);
+  static final _$savePlaylist =
+      $grpc.ClientMethod<$0.SavePlaylistRequest, $0.Playlist>(
+          '/mycelium.MediaPipeline/SavePlaylist',
+          ($0.SavePlaylistRequest value) => value.writeToBuffer(),
+          $0.Playlist.fromBuffer);
+  static final _$addToPlaylist =
+      $grpc.ClientMethod<$0.AddToPlaylistRequest, $0.AddToPlaylistResponse>(
+          '/mycelium.MediaPipeline/AddToPlaylist',
+          ($0.AddToPlaylistRequest value) => value.writeToBuffer(),
+          $0.AddToPlaylistResponse.fromBuffer);
+  static final _$deletePlaylist =
+      $grpc.ClientMethod<$0.DeletePlaylistRequest, $0.DeletePlaylistResponse>(
+          '/mycelium.MediaPipeline/DeletePlaylist',
+          ($0.DeletePlaylistRequest value) => value.writeToBuffer(),
+          $0.DeletePlaylistResponse.fromBuffer);
   static final _$getNewEpisodes =
       $grpc.ClientMethod<$0.NewEpisodesRequest, $0.NewEpisodesResponse>(
           '/mycelium.MediaPipeline/GetNewEpisodes',
@@ -710,6 +770,46 @@ abstract class MediaPipelineServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.SetMyListItemRequest.fromBuffer(value),
             ($0.SetMyListItemResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.PlaylistsRequest, $0.PlaylistsResponse>(
+        'GetPlaylists',
+        getPlaylists_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.PlaylistsRequest.fromBuffer(value),
+        ($0.PlaylistsResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.PlaylistRequest, $0.Playlist>(
+        'GetPlaylist',
+        getPlaylist_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.PlaylistRequest.fromBuffer(value),
+        ($0.Playlist value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SavePlaylistRequest, $0.Playlist>(
+        'SavePlaylist',
+        savePlaylist_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SavePlaylistRequest.fromBuffer(value),
+        ($0.Playlist value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.AddToPlaylistRequest, $0.AddToPlaylistResponse>(
+            'AddToPlaylist',
+            addToPlaylist_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.AddToPlaylistRequest.fromBuffer(value),
+            ($0.AddToPlaylistResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.DeletePlaylistRequest,
+            $0.DeletePlaylistResponse>(
+        'DeletePlaylist',
+        deletePlaylist_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.DeletePlaylistRequest.fromBuffer(value),
+        ($0.DeletePlaylistResponse value) => value.writeToBuffer()));
     $addMethod(
         $grpc.ServiceMethod<$0.NewEpisodesRequest, $0.NewEpisodesResponse>(
             'GetNewEpisodes',
@@ -976,6 +1076,48 @@ abstract class MediaPipelineServiceBase extends $grpc.Service {
 
   $async.Future<$0.SetMyListItemResponse> setMyListItem(
       $grpc.ServiceCall call, $0.SetMyListItemRequest request);
+
+  $async.Future<$0.PlaylistsResponse> getPlaylists_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.PlaylistsRequest> $request) async {
+    return getPlaylists($call, await $request);
+  }
+
+  $async.Future<$0.PlaylistsResponse> getPlaylists(
+      $grpc.ServiceCall call, $0.PlaylistsRequest request);
+
+  $async.Future<$0.Playlist> getPlaylist_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.PlaylistRequest> $request) async {
+    return getPlaylist($call, await $request);
+  }
+
+  $async.Future<$0.Playlist> getPlaylist(
+      $grpc.ServiceCall call, $0.PlaylistRequest request);
+
+  $async.Future<$0.Playlist> savePlaylist_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.SavePlaylistRequest> $request) async {
+    return savePlaylist($call, await $request);
+  }
+
+  $async.Future<$0.Playlist> savePlaylist(
+      $grpc.ServiceCall call, $0.SavePlaylistRequest request);
+
+  $async.Future<$0.AddToPlaylistResponse> addToPlaylist_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.AddToPlaylistRequest> $request) async {
+    return addToPlaylist($call, await $request);
+  }
+
+  $async.Future<$0.AddToPlaylistResponse> addToPlaylist(
+      $grpc.ServiceCall call, $0.AddToPlaylistRequest request);
+
+  $async.Future<$0.DeletePlaylistResponse> deletePlaylist_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.DeletePlaylistRequest> $request) async {
+    return deletePlaylist($call, await $request);
+  }
+
+  $async.Future<$0.DeletePlaylistResponse> deletePlaylist(
+      $grpc.ServiceCall call, $0.DeletePlaylistRequest request);
 
   $async.Future<$0.NewEpisodesResponse> getNewEpisodes_Pre(
       $grpc.ServiceCall $call,

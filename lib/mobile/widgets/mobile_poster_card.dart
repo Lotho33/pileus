@@ -6,6 +6,9 @@ import '../../core/motion.dart';
 import '../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/image_sizing.dart';
+import '../../core/utils/media_type.dart';
+import '../../features/audio/audio_track.dart';
+import '../../features/audio/presentation/audio_actions.dart';
 import '../../shared/widgets/open_catalog_item.dart';
 import '../../features/media/catalog_ranking.dart';
 import '../../shared/widgets/card_badge.dart';
@@ -36,18 +39,32 @@ class MobilePosterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ratio = landscape ? 16 / 9 : 2 / 3;
+    final ratio = landscape
+        ? 16 / 9
+        // Song and podcast covers are square: 2:3 cut their sides off.
+        : isAudioMediaType(item.mediaType)
+            ? 1.0
+            : 2 / 3;
     final imgW = cacheWidthFor(context, width);
     final isLive = item.mediaType == 'live';
+    final isAudio = isAudioMediaType(item.mediaType);
     return SizedBox(
       width: width,
       child: PressScale(
         onTap: () => isLive
             ? showLiveSheet(context, pluginId, item)
-            : openCatalogItem(context, pluginId, item),
+            : isAudio
+                ? openAudioItem(context, pluginId, item)
+                : openCatalogItem(context, pluginId, item),
         onLongPress: () => isLive
             ? showLiveSheet(context, pluginId, item)
-            : showItemSheet(context, pluginId, item),
+            : !isAudio
+                ? showItemSheet(context, pluginId, item)
+                : item.isDir
+                    ? toggleFavourite(
+                        ScaffoldMessenger.of(context), pluginId, item)
+                    : showTrackSheet(
+                        context, AudioTrack.fromItem(pluginId, item)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,

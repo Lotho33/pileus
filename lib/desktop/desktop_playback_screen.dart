@@ -19,6 +19,7 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/metrics.dart';
 import '../features/media/data/media_repository.dart';
 import '../features/player/player_info.dart';
+import '../features/player/presentation/widgets/player_audio_artwork.dart';
 import '../features/player/presentation/widgets/player_info_panel.dart';
 import '../features/player/bloc/playback_bloc.dart';
 import '../features/player/bloc/playback_event.dart';
@@ -599,7 +600,9 @@ class _ViewState extends State<_View> with WindowListener {
     await _engine.open(s.resolvedUrl,
         headers: s.httpHeaders,
         startPosition: _progress.pendingStartPosition,
-        format: s.format);
+        format: widget.args.isAudio
+            ? s.format.forAudio(s.resolvedUrl)
+            : s.format);
     _progress.markStarted(_engine);
     // The cold path's counterpart to the warm path's own clear in
     // _openEpisode — this is the "new stream confirmed open" signal for
@@ -1186,7 +1189,15 @@ class _ViewState extends State<_View> with WindowListener {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _togglePlay,
-                    child: Center(child: _videoView ??= _engine.buildView()),
+                    child: Center(
+                      child: _videoView ??= widget.args.isAudio
+                          ? PlayerAudioArtwork(
+                              poster: widget.args.poster,
+                              title: _curTitle,
+                              artist: widget.args.artist,
+                            )
+                          : _engine.buildView(),
+                    ),
                   ),
                 ),
                 BlocBuilder<PlaybackBloc, PlaybackState>(
@@ -1250,7 +1261,7 @@ class _ViewState extends State<_View> with WindowListener {
                                 fallback: widget.args.poster,
                               ),
                               title: _curTitle,
-                              subtitle: widget.args.showTitle,
+                              subtitle: widget.args.subtitle,
                               resumeAtSeconds:
                                   widget.args.isLive || _startedOnce
                                       ? 0
@@ -1477,8 +1488,8 @@ class _ControlsLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = args.showTitle.isNotEmpty
-        ? '${args.showTitle}  ·  ${args.title ?? ''}'
+    final title = args.subtitle.isNotEmpty
+        ? '${args.subtitle}  ·  ${args.title ?? ''}'
         : (args.title ?? '');
 
     return Column(

@@ -109,9 +109,15 @@ class _CardContextMenuState extends State<_CardContextMenu> {
         // Straight on from the popup, as on Vega: no close-then-reopen.
         onOpen: () {
           Navigator.of(dialogCtx).pop();
-          router.push(
-              '/details/${widget.pluginId}/${Uri.encodeComponent(widget.item.id)}',
-              extra: widget.item);
+          final audioList =
+              widget.item.isDir && isAudioMediaType(widget.item.mediaType);
+          audioList
+              ? router.push(
+                  '/browse/${widget.pluginId}/${Uri.encodeComponent(widget.item.id)}',
+                  extra: widget.item.title)
+              : router.push(
+                  '/details/${widget.pluginId}/${Uri.encodeComponent(widget.item.id)}',
+                  extra: widget.item);
         },
       ),
     );

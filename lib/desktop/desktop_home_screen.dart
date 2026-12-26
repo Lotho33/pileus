@@ -25,6 +25,7 @@ import '../shared/widgets/card_badge.dart';
 import '../shared/widgets/rank_number.dart';
 import '../features/media/data/continue_watching_item.dart';
 import '../features/media/data/media_repository.dart';
+import '../features/media/plugin_kinds.dart';
 import '../features/player/continue_watching_launch.dart';
 import '../features/player/episode_poster.dart' show episodeBadge;
 import '../features/player/resolve_and_play.dart' show PlayerLaunchGuard;
@@ -425,7 +426,12 @@ class _CwRow extends StatelessWidget {
       CatalogItem(
         id: series ? it.parentID : it.playableID,
         title: it.showTitle.isNotEmpty ? it.showTitle : it.title,
-        mediaType: series ? 'series' : 'movie',
+        isDir: PluginKinds.isAudio(it.providerID) && series,
+        mediaType: PluginKinds.isAudio(it.providerID)
+            ? 'podcast'
+            : series
+                ? 'series'
+                : 'movie',
       ),
     );
   }

@@ -14,6 +14,7 @@ import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../core/theme/app_theme.dart';
 import '../core/utils/image_sizing.dart';
+import '../core/utils/media_type.dart';
 import '../core/widgets/smart_logo.dart';
 import '../features/auth/bloc/auth_bloc.dart';
 import '../features/auth/bloc/auth_event.dart';
@@ -37,6 +38,7 @@ import '../shared/responsive.dart';
 import '../shared/widgets/error_retry_view.dart';
 import '../shared/widgets/meta_line.dart';
 import 'widgets/bleed_backdrop.dart';
+import '../shared/widgets/music_details_view.dart';
 import '../shared/widgets/my_list_button.dart';
 import '../shared/widgets/trailer_button.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
@@ -95,6 +97,9 @@ class DesktopDetailsScreen extends StatelessWidget {
                 final item = res?.item ?? preview;
                 if (item == null) {
                   return const Center(child: CircularProgressIndicator());
+                }
+                if (mediaKindOf(item.mediaType) == MediaKind.music) {
+                  return MusicDetailsView(pluginId: pluginId, item: item, details: res);
                 }
                 return _Body(
                   pluginId: pluginId,

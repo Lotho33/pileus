@@ -96,6 +96,9 @@ dependencies:
   # screen and side nav render crisp at any size instead of scaling a fixed
   # PNG.
   flutter_svg: ^2.0.17
+  just_audio: ^0.10.6
+  audio_service: ^0.18.19
+  audio_session: ^0.2.4
 
 dev_dependencies:
   flutter_test:

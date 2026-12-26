@@ -6,6 +6,7 @@ import '../../core/motion.dart';
 import '../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/image_sizing.dart';
+import '../../core/utils/media_type.dart';
 import '../../features/player/episode_poster.dart';
 import '../../features/player/resolve_and_play.dart';
 import '../../shared/widgets/open_catalog_item.dart';
@@ -94,7 +95,12 @@ class _DesktopCardState extends State<DesktopCard> {
 
   @override
   Widget build(BuildContext context) {
-    final ratio = widget.landscape ? 16 / 9 : 2 / 3;
+    final ratio = widget.landscape
+        ? 16 / 9
+        // Song and podcast covers are square: 2:3 cut their sides off.
+        : isAudioMediaType(widget.item.mediaType)
+            ? 1.0
+            : 2 / 3;
     final imgW = cacheWidthFor(context, widget.width * 1.1);
 
     return SizedBox(

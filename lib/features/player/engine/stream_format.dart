@@ -17,4 +17,13 @@ enum StreamFormat {
     if (c == 'hls' || c == 'm3u8') return StreamFormat.hls;
     return StreamFormat.progressive;
   }
+
+  /// Audio is the opposite of video: a plain file unless the URL says HLS.
+  /// Song links rarely have an extension (googlevideo's `/videoplayback?…`),
+  /// and [auto] would open those as a playlist and fail.
+  StreamFormat forAudio(String url) => this != StreamFormat.auto
+      ? this
+      : url.toLowerCase().contains('m3u8')
+          ? StreamFormat.hls
+          : StreamFormat.progressive;
 }

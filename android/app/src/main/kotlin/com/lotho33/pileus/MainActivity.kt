@@ -17,7 +17,18 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val channelName = "pileus/device"
 
+    // The phone's engine outlives the activity while audio plays
+    // (AudioHost.kt, one per flavor).
+    override fun provideFlutterEngine(context: Context): FlutterEngine? =
+        AudioHost.provideEngine(context)
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        super.cleanUpFlutterEngine(flutterEngine)
+        AudioHost.onCleanUp()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        AudioHost.beforePlugins(flutterEngine)
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->

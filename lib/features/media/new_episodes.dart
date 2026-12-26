@@ -1,5 +1,6 @@
 import '../../core/grpc/generated/media.pb.dart'
     show CatalogDef, CatalogItem, NewEpisode, PluginInfo;
+import '../../core/utils/media_type.dart';
 
 /// The home's "Nuovi episodi" row: the series this profile follows with an
 /// episode out since it last watched them (mycelium's GetNewEpisodes, one
@@ -25,12 +26,13 @@ CatalogDef newEpisodesCatalogDef() => CatalogDef(
     );
 
 /// [plugins] with the row added to each one that has on-demand catalogs
-/// (not a live-only plugin), after its first row. Fresh clones: the cached
+/// (not a live-only plugin, nor one of music or podcasts), after its first row. Fresh clones: the cached
 /// wire objects are never touched.
 List<PluginInfo> withNewEpisodesRow(List<PluginInfo> plugins) => [
       for (final p in plugins)
         if (p.catalogs.isEmpty ||
             p.catalogs.every((c) => c.type == 'live') ||
+            p.catalogs.every((c) => isAudioMediaType(c.type)) ||
             p.catalogs.any((c) => isNewEpisodesCatalog(c.id)))
           p
         else

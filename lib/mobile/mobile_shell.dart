@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../core/theme/app_theme.dart';
 import '../core/update/update_prompt.dart';
 import '../core/utils/metrics.dart';
+import '../features/audio/presentation/mini_player.dart';
 import '../features/media/presentation/calendar_screen.dart';
 import 'mobile_live_sheet.dart';
 import '../shared/widgets/offline_banner.dart';
@@ -96,64 +97,67 @@ class _MobileShellState extends State<MobileShell> {
                 child: Center(child: OfflineBanner())),
           ],
         ),
-        bottomNavigationBar: NavigationBarTheme(
-          data: NavigationBarThemeData(
-            backgroundColor: AppTheme.surface,
-            indicatorColor: AppTheme.primary.withValues(alpha: .20),
-            labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: s.contains(WidgetState.selected)
-                      ? AppTheme.textHigh
-                      : AppTheme.textLow,
-                )),
+        bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
+          const MiniPlayer(),
+          NavigationBarTheme(
+            data: NavigationBarThemeData(
+              backgroundColor: AppTheme.surface,
+              indicatorColor: AppTheme.primary.withValues(alpha: .20),
+              labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: s.contains(WidgetState.selected)
+                        ? AppTheme.textHigh
+                        : AppTheme.textLow,
+                  )),
+            ),
+            child: NavigationBar(
+              height: 62,
+              selectedIndex: _tab,
+              onDestinationSelected: (i) => setState(() {
+                if (i == _calendarTab) _calendarVisits++;
+                _tab = i;
+              }),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined, color: AppTheme.textMid),
+                  selectedIcon:
+                      Icon(Icons.home_rounded, color: AppTheme.textHigh),
+                  label: 'Home',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.search_rounded, color: AppTheme.textMid),
+                  selectedIcon:
+                      Icon(Icons.search_rounded, color: AppTheme.textHigh),
+                  label: 'Cerca',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.bookmark_border_rounded,
+                      color: AppTheme.textMid),
+                  selectedIcon:
+                      Icon(Icons.bookmark_rounded, color: AppTheme.textHigh),
+                  // Short labels: five tabs leave about 80 dp each, and "La mia
+                  // lista" / "Impostazioni" broke on two lines (more so with a
+                  // larger system text size). The screens keep their full
+                  // titles.
+                  label: 'Lista',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.event_outlined, color: AppTheme.textMid),
+                  selectedIcon:
+                      Icon(Icons.event_rounded, color: AppTheme.textHigh),
+                  label: 'Calendario',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.settings_outlined, color: AppTheme.textMid),
+                  selectedIcon:
+                      Icon(Icons.settings_rounded, color: AppTheme.textHigh),
+                  label: 'Opzioni',
+                ),
+              ],
+            ),
           ),
-          child: NavigationBar(
-            height: 62,
-            selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() {
-              if (i == _calendarTab) _calendarVisits++;
-              _tab = i;
-            }),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.home_outlined, color: AppTheme.textMid),
-                selectedIcon:
-                    Icon(Icons.home_rounded, color: AppTheme.textHigh),
-                label: 'Home',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.search_rounded, color: AppTheme.textMid),
-                selectedIcon:
-                    Icon(Icons.search_rounded, color: AppTheme.textHigh),
-                label: 'Cerca',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.bookmark_border_rounded,
-                    color: AppTheme.textMid),
-                selectedIcon:
-                    Icon(Icons.bookmark_rounded, color: AppTheme.textHigh),
-                // Short labels: five tabs leave about 80 dp each, and "La mia
-                // lista" / "Impostazioni" broke on two lines (more so with a
-                // larger system text size). The screens keep their full
-                // titles.
-                label: 'Lista',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.event_outlined, color: AppTheme.textMid),
-                selectedIcon:
-                    Icon(Icons.event_rounded, color: AppTheme.textHigh),
-                label: 'Calendario',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.settings_outlined, color: AppTheme.textMid),
-                selectedIcon:
-                    Icon(Icons.settings_rounded, color: AppTheme.textHigh),
-                label: 'Opzioni',
-              ),
-            ],
-          ),
-        ),
+        ]),
       ),
     );
   }

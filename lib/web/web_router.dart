@@ -19,6 +19,7 @@ import '../desktop/desktop_splash_screen.dart';
 // screens render instead — see web_responsive.dart. Also dart:io-free
 // (mobile_discovery_screen.dart is the one exception in lib/mobile/, and
 // nothing here pulls it in — web keeps its own WebDiscoveryScreen).
+import '../features/audio/presentation/audio_routes.dart';
 import '../features/downloads/presentation/downloads_page.dart';
 import '../features/media/presentation/browse_screen.dart';
 import '../features/media/presentation/episode_detail_screen.dart';
@@ -73,8 +74,10 @@ final GoRouter webRouter = GoRouter(
             state.extra is CatalogItem ? state.extra as CatalogItem : null;
         return webResponsive(
           context,
-          mobile: (_) => MobileDetailsScreen(
-              pluginId: pluginId, mediaId: mediaId, preview: preview),
+          mobile: (_) =>
+              AudioRoutes.details(pluginId, mediaId, preview) ??
+              MobileDetailsScreen(
+                  pluginId: pluginId, mediaId: mediaId, preview: preview),
           desktop: (_) => DesktopDetailsScreen(
               pluginId: pluginId, mediaId: mediaId, preview: preview),
         );
@@ -124,11 +127,19 @@ final GoRouter webRouter = GoRouter(
           state.pathParameters['pluginId']!,
           Uri.decodeComponent(state.pathParameters['mediaId']!),
           state.extra),
-      builder: (_, state) => WebPlaybackScreen(
-        pluginId: state.pathParameters['pluginId']!,
-        mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
-        extra: state.extra as Map<String, dynamic>?,
-      ),
+      builder: (context, state) {
+        final pluginId = state.pathParameters['pluginId']!;
+        final mediaId = Uri.decodeComponent(state.pathParameters['mediaId']!);
+        final extra = state.extra as Map<String, dynamic>?;
+        Widget video(BuildContext _) => WebPlaybackScreen(
+            pluginId: pluginId, mediaId: mediaId, extra: extra);
+        return webResponsive(
+          context,
+          mobile: (c) =>
+              AudioRoutes.player(pluginId, mediaId, extra) ?? video(c),
+          desktop: video,
+        );
+      },
     ),
     GoRoute(
       path: '/plugin-settings/:pluginId',

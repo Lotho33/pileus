@@ -6,13 +6,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/motion.dart';
 import '../features/remote/remote_cast.dart';
 import '../core/di/injection.dart';
+import '../core/grpc/auth_interceptor.dart';
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../core/theme/app_theme.dart';
 import '../core/utils/image_sizing.dart';
+import '../core/utils/media_type.dart';
+import '../features/audio/presentation/audio_home.dart';
 import '../features/auth/bloc/auth_bloc.dart';
 import '../features/auth/bloc/auth_event.dart';
 import '../features/media/active_plugin_controller.dart';
@@ -33,6 +37,8 @@ import '../features/media/bloc/plugin_event.dart';
 import '../features/media/bloc/plugin_state.dart';
 import '../features/media/data/continue_watching_item.dart';
 import '../features/media/data/media_repository.dart';
+import '../features/media/plugin_kinds.dart';
+import '../features/media/presentation/widgets/plugin_nav.dart' show PluginIcon;
 import '../features/player/continue_watching_launch.dart';
 import '../features/player/episode_poster.dart' show episodeBadge;
 import '../features/player/resolve_and_play.dart' show PlayerLaunchGuard;
@@ -163,14 +169,48 @@ class _MobileHomeViewState extends State<_MobileHomeView> {
     for (final p in plugins) {
       if (p.pluginId == id) match = p;
     }
+    final kind = _savedKind;
     final found = match ??
-        plugins.firstWhere((p) => p.isReady, orElse: () => plugins.first);
+        plugins.firstWhere((p) => p.isReady && PluginKinds.of(p) == kind,
+            orElse: () => plugins.firstWhere((p) => p.isReady,
+                orElse: () => plugins.first));
     if (found.pluginId != id) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _activePlugin.value = found.pluginId;
       });
     }
     return found;
+  }
+
+  // Video / Musica / Podcast: the last one chosen by this profile is where
+  // the home opens next time.
+  static String get _kindKey =>
+      'home_kind:${getIt<AuthInterceptor>().profileId ?? ''}';
+  static MediaKind get _savedKind =>
+      MediaKind.values
+          .asNameMap()[getIt<SharedPreferences>().getString(_kindKey)] ??
+      MediaKind.standard;
+
+  // The plugin last shown for each kind, to come back to it.
+  final _lastOfKind = <MediaKind, String>{};
+
+  void _select(List<PluginInfo> plugins, String id) {
+    final p = plugins.firstWhere((p) => p.pluginId == id);
+    final kind = PluginKinds.of(p);
+    _lastOfKind[kind] = id;
+    getIt<SharedPreferences>().setString(_kindKey, kind.name);
+    _activePlugin.value = id;
+  }
+
+  void _selectKind(List<PluginInfo> plugins, MediaKind kind) {
+    final of = plugins.where((p) => PluginKinds.of(p) == kind).toList();
+    if (of.isEmpty) return;
+    final last = _lastOfKind[kind];
+    _select(
+        plugins,
+        of.any((p) => p.pluginId == last)
+            ? last!
+            : of.firstWhere((p) => p.isReady, orElse: () => of.first).pluginId);
   }
 
   void _profileSheet() {
@@ -257,7 +297,13 @@ class _MobileHomeViewState extends State<_MobileHomeView> {
             _HomeTopBar(
               plugins: plugins,
               active: active,
-              onSelect: (id) => _activePlugin.value = id,
+              onSelect: (id) => _select(plugins, id),
+              onKind: (kind) {
+                if (active != null) {
+                  _lastOfKind[PluginKinds.of(active)] = active.pluginId;
+                }
+                _selectKind(plugins, kind);
+              },
               onProfile: _profileSheet,
             ),
             Expanded(child: body),
@@ -278,17 +324,21 @@ class _HomeTopBar extends StatelessWidget {
   final List<PluginInfo> plugins;
   final PluginInfo? active;
   final ValueChanged<String> onSelect;
+  final ValueChanged<MediaKind> onKind;
   final VoidCallback onProfile;
 
   const _HomeTopBar({
     required this.plugins,
     required this.active,
     required this.onSelect,
+    required this.onKind,
     required this.onProfile,
   });
 
   @override
   Widget build(BuildContext context) {
+    final kinds = {for (final p in plugins) PluginKinds.of(p)};
+    final kind = active == null ? null : PluginKinds.of(active!);
     return Material(
       color: AppTheme.bg,
       child: Column(
@@ -354,13 +404,26 @@ class _HomeTopBar extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: _topBarSideClearance),
                       child: PluginSwitcherPill(
-                        plugins: plugins,
+                        // With the kinds below, the pill only switches
+                        // within the one shown.
+                        plugins: kinds.length > 1
+                            ? [
+                                for (final p in plugins)
+                                  if (PluginKinds.of(p) == kind) p
+                              ]
+                            : plugins,
                         active: active,
                         onSelect: onSelect,
                       ),
                     ),
                   ],
                 ),
+                if (kinds.length > 1)
+                  _KindSelector(
+                      plugins: plugins,
+                      kinds: kinds,
+                      active: kind,
+                      onSelect: onKind),
               ],
             ),
           ),
@@ -369,6 +432,67 @@ class _HomeTopBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Video · Musica · Podcast, only those the server has plugins for.
+class _KindSelector extends StatelessWidget {
+  final List<PluginInfo> plugins;
+  final Set<MediaKind> kinds;
+  final MediaKind? active;
+  final ValueChanged<MediaKind> onSelect;
+  const _KindSelector(
+      {required this.plugins,
+      required this.kinds,
+      required this.active,
+      required this.onSelect});
+
+  static const _all = [
+    (MediaKind.standard, 'Video'),
+    (MediaKind.music, 'Musica'),
+    (MediaKind.podcast, 'Podcast'),
+  ];
+
+  // The plugin's own, when it is the only one of its kind (the pill, which
+  // shows it otherwise, isn't there).
+  Widget? _icon(MediaKind kind) {
+    final of = plugins.where((p) => PluginKinds.of(p) == kind).toList();
+    return kind == MediaKind.standard || of.length != 1
+        ? null
+        : PluginIcon(
+            pluginId: of.first.pluginId,
+            size: 18,
+            color: kind == active ? AppTheme.bg : AppTheme.textHigh);
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        child: Row(children: [
+          for (final (kind, label) in _all)
+            if (kinds.contains(kind))
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  avatar: _icon(kind),
+                  label: Text(label),
+                  selected: kind == active,
+                  showCheckmark: false,
+                  onSelected: (_) {
+                    if (kind != active) onSelect(kind);
+                  },
+                  labelStyle: TextStyle(
+                      color:
+                          kind == active ? AppTheme.bg : AppTheme.textHigh,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600),
+                  backgroundColor: AppTheme.surface,
+                  selectedColor: AppTheme.textHigh,
+                  side: BorderSide.none,
+                  shape: const StadiumBorder(),
+                ),
+              ),
+        ]),
+      );
 }
 
 class _PluginContent extends StatefulWidget {
@@ -522,6 +646,10 @@ class _PluginContentState extends State<_PluginContent> {
           ],
         ),
       );
+    }
+
+    if (PluginKinds.of(p) != MediaKind.standard) {
+      return AudioHome(plugin: p, blocs: _blocs, onRefresh: _refresh);
     }
 
     final hero = _heroCatalog;

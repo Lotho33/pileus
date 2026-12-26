@@ -1,15 +1,22 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../core/di/injection.dart';
 import '../core/theme/app_theme.dart';
+import '../core/utils/media_type.dart';
+import '../features/audio/presentation/audio_library.dart';
+import '../features/media/active_plugin_controller.dart';
 import '../features/media/my_list.dart';
 import '../features/media/plugin_filter.dart';
+import '../features/media/plugin_kinds.dart';
 import '../shared/widgets/plugin_filter.dart';
 import 'widgets/mobile_poster_card.dart';
 
 /// "La mia lista" tab: every saved title of the profile, whatever the
 /// plugin — the home row only shows the active plugin's. The calendar's
-/// plugin pill narrows it to one.
+/// plugin pill narrows it to one. Music and podcasts have their own part,
+/// the library: albums and songs among film posters are neither found nor
+/// opened well.
 class MobileMyListScreen extends StatefulWidget {
   const MobileMyListScreen({super.key});
 
@@ -19,6 +26,74 @@ class MobileMyListScreen extends StatefulWidget {
 
 class _MobileMyListScreenState extends State<MobileMyListScreen>
     with MyListPluginFilter {
+  final ActivePluginController? _home =
+      getIt.isRegistered<ActivePluginController>()
+          ? getIt<ActivePluginController>()
+          : null;
+  MediaKind _kind = MediaKind.standard;
+  String _audioPlugin = '';
+
+  @override
+  void initState() {
+    super.initState();
+    // Chosen when the list still mixed everything.
+    if (PluginKinds.isAudio(filterPlugin)) filterPlugin = '';
+    _home?.addListener(_followHome);
+    _kind = _homeKind;
+  }
+
+  @override
+  void dispose() {
+    _home?.removeListener(_followHome);
+    super.dispose();
+  }
+
+  // Listening to music on the home, the list to show is the music one.
+  MediaKind get _homeKind => PluginKinds.ofId(_home?.value ?? '');
+  void _followHome() {
+    if (mounted && _homeKind != _kind) setState(() => _kind = _homeKind);
+  }
+
+  List<String> _audioOf(MediaKind kind) => [
+        for (final id in pluginDir.order)
+          if (PluginKinds.ofId(id) == kind) id
+      ];
+
+  Widget _library(MediaKind kind, List<String> plugins, Widget kinds) {
+    final id = plugins.contains(_audioPlugin) ? _audioPlugin : plugins.first;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Row(children: [
+          const Text('La tua libreria', style: _titleStyle),
+          const SizedBox(width: 16),
+          if (plugins.length > 1)
+            Flexible(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: PluginFilterPill(
+                  plugin: id,
+                  plugins: plugins,
+                  name: pluginDir.name,
+                  onPlugin: (p) => setState(() => _audioPlugin = p),
+                ),
+              ),
+            ),
+        ]),
+      ),
+      kinds,
+      Expanded(
+        child: AudioLibrary(
+            key: ValueKey(id),
+            pluginId: id,
+            podcast: kind == MediaKind.podcast),
+      ),
+    ]);
+  }
+
+  static const _titleStyle = TextStyle(
+      color: AppTheme.textHigh, fontSize: 22, fontWeight: FontWeight.w700);
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -27,31 +102,63 @@ class _MobileMyListScreenState extends State<MobileMyListScreen>
         listenable: MyList.instance,
         builder: (context, _) {
           final list = MyList.instance;
-          final items = filterItems(list.items);
-          final choices = filterChoices(list.items);
-          final title = Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: Row(children: [
-              const Text('La mia lista',
-                  style: TextStyle(
-                      color: AppTheme.textHigh,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700)),
-              const SizedBox(width: 16),
-              if (showsFilter(choices))
-                Flexible(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: PluginFilterPill(
-                      plugin: filterPlugin,
-                      plugins: choices,
-                      name: pluginDir.name,
-                      onPlugin: setFilterPlugin,
+          final music = _audioOf(MediaKind.music);
+          final podcasts = _audioOf(MediaKind.podcast);
+          final kinds = music.isEmpty && podcasts.isEmpty
+              ? const SizedBox.shrink()
+              : SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+                  child: Row(children: [
+                    for (final (kind, label, there) in [
+                      (MediaKind.standard, 'Video', true),
+                      (MediaKind.music, 'Musica', music.isNotEmpty),
+                      (MediaKind.podcast, 'Podcast', podcasts.isNotEmpty),
+                    ])
+                      if (there)
+                        AudioChip(
+                            label: label,
+                            on: _kind == kind,
+                            onTap: () => setState(() => _kind = kind)),
+                  ]),
+                );
+          if (_kind == MediaKind.music && music.isNotEmpty) {
+            return _library(_kind, music, kinds);
+          }
+          if (_kind == MediaKind.podcast && podcasts.isNotEmpty) {
+            return _library(_kind, podcasts, kinds);
+          }
+          final videos = [
+            for (final i in list.items)
+              if (!isAudioMediaType(i.mediaType)) i
+          ];
+          final items = filterItems(videos);
+          final choices = filterChoices(videos)
+              .where((p) => !PluginKinds.isAudio(p))
+              .toList();
+          final title =
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              child: Row(children: [
+                const Text('La mia lista', style: _titleStyle),
+                const SizedBox(width: 16),
+                if (showsFilter(choices))
+                  Flexible(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: PluginFilterPill(
+                        plugin: filterPlugin,
+                        plugins: choices,
+                        name: pluginDir.name,
+                        onPlugin: setFilterPlugin,
+                      ),
                     ),
                   ),
-                ),
-            ]),
-          );
+              ]),
+            ),
+            kinds,
+          ]);
           if (items.isEmpty && filterPlugin.isNotEmpty) {
             return Column(children: [
               title,
@@ -65,18 +172,23 @@ class _MobileMyListScreenState extends State<MobileMyListScreen>
             ]);
           }
           if (items.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  list.supported
-                      ? 'Non hai ancora salvato nessun titolo.'
-                      : 'Questo server non supporta ancora La mia lista.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppTheme.textMid),
+            return Column(children: [
+              title,
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(
+                      list.supported
+                          ? 'Non hai ancora salvato nessun titolo.'
+                          : 'Questo server non supporta ancora La mia lista.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AppTheme.textMid),
+                    ),
+                  ),
                 ),
               ),
-            );
+            ]);
           }
           return CustomScrollView(
             slivers: [

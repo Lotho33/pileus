@@ -7,6 +7,8 @@ import '../features/remote/remote_control_screen.dart';
 import '../core/router/auth_guard.dart';
 
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
+import '../features/audio/presentation/audio_routes.dart';
+import '../features/audio/presentation/mini_player.dart';
 import '../features/downloads/presentation/downloads_page.dart';
 import '../features/media/presentation/browse_screen.dart';
 import '../features/media/presentation/episode_detail_screen.dart';
@@ -46,19 +48,27 @@ final GoRouter mobileRouter = GoRouter(
     GoRoute(path: '/home', builder: (_, __) => const MobileShell()),
     GoRoute(
       path: '/details/:pluginId/:mediaId',
-      builder: (_, state) => MobileDetailsScreen(
-        pluginId: state.pathParameters['pluginId']!,
-        mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
-        preview: state.extra is CatalogItem ? state.extra as CatalogItem : null,
-      ),
+      builder: (_, state) {
+        final pluginId = state.pathParameters['pluginId']!;
+        final mediaId = Uri.decodeComponent(state.pathParameters['mediaId']!);
+        final preview =
+            state.extra is CatalogItem ? state.extra as CatalogItem : null;
+        return AudioRoutes.details(pluginId, mediaId, preview) ??
+            WithMiniPlayer(
+              child: MobileDetailsScreen(
+                  pluginId: pluginId, mediaId: mediaId, preview: preview),
+            );
+      },
     ),
     GoRoute(
       path: '/browse/:pluginId/:parentId',
-      builder: (_, state) => BrowseScreen(
-        pluginId: state.pathParameters['pluginId']!,
-        parentId: Uri.decodeComponent(state.pathParameters['parentId']!),
-        title: state.extra as String? ?? '',
-      ),
+      builder: (_, state) {
+        final pluginId = state.pathParameters['pluginId']!;
+        final parentId = Uri.decodeComponent(state.pathParameters['parentId']!);
+        final title = state.extra as String? ?? '';
+        return AudioRoutes.browse(pluginId, parentId, title) ??
+            BrowseScreen(pluginId: pluginId, parentId: parentId, title: title);
+      },
     ),
     GoRoute(
       path: '/episode/:pluginId/:mediaId',
@@ -96,11 +106,14 @@ final GoRouter mobileRouter = GoRouter(
           state.pathParameters['pluginId']!,
           Uri.decodeComponent(state.pathParameters['mediaId']!),
           state.extra),
-      builder: (_, state) => MobilePlaybackScreen(
-        pluginId: state.pathParameters['pluginId']!,
-        mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
-        extra: state.extra as Map<String, dynamic>?,
-      ),
+      builder: (_, state) {
+        final pluginId = state.pathParameters['pluginId']!;
+        final mediaId = Uri.decodeComponent(state.pathParameters['mediaId']!);
+        final extra = state.extra as Map<String, dynamic>?;
+        return AudioRoutes.player(pluginId, mediaId, extra) ??
+            MobilePlaybackScreen(
+                pluginId: pluginId, mediaId: mediaId, extra: extra);
+      },
     ),
     GoRoute(
       path: '/plugin-settings/:pluginId',

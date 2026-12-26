@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/media/data/continue_watching_item.dart';
+import '../features/media/plugin_kinds.dart';
 import '../features/player/continue_watching_launch.dart';
 import '../features/player/resolve_and_play.dart' show PlayerLaunchGuard;
 import 'perf_profile.dart';
@@ -45,7 +46,10 @@ class WatchNext {
   /// What the native side gets for [items] — visible for tests.
   static List<Map<String, Object?>> payload(List<ContinueWatchingItem> items) =>
       [
-        for (final i in items.take(_maxItems))
+        // The system row is for things to watch.
+        for (final i in items
+            .where((i) => !PluginKinds.isAudio(i.providerID))
+            .take(_maxItems))
           {
             'key': '${i.providerID}|${i.playableID}',
             'episode': i.parentID.isNotEmpty,

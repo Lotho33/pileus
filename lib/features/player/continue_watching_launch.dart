@@ -1,4 +1,6 @@
+import '../../core/utils/media_type.dart';
 import '../media/data/continue_watching_item.dart';
+import '../media/plugin_kinds.dart';
 
 /// The `/player` route `extra` for resuming a Continue Watching entry —
 /// one definition for every resume entry point (home card on TV and mobile,
@@ -25,6 +27,11 @@ Map<String, dynamic> continueWatchingPlayerExtra(
       'seekTo': (item.totalTime <= 0 && item.progressTime <= 35)
           ? 0
           : item.progressTime.toInt(),
+      // A podcast episode is not a film: artwork, not a video surface.
+      if (PluginKinds.isAudio(item.providerID))
+        'mediaType': PluginKinds.ofId(item.providerID) == MediaKind.music
+            ? 'music'
+            : 'podcast',
       'poster': item.poster.isNotEmpty ? item.poster : posterFallback,
       'parentId': item.parentID,
       if (item.title.isNotEmpty) 'title': item.title,

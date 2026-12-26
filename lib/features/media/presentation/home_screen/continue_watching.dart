@@ -244,8 +244,13 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
             title: item.showTitle.isNotEmpty ? item.showTitle : item.title),
         onOpen: () {
           Navigator.of(dialogCtx).pop();
-          router.push(
-              '/details/${item.providerID}/${Uri.encodeComponent(lookupId)}');
+          // A podcast opens on its episodes: the film page has none.
+          PluginKinds.isAudio(item.providerID)
+              ? router.push(
+                  '/browse/${item.providerID}/${Uri.encodeComponent(lookupId)}',
+                  extra: item.showTitle)
+              : router.push(
+                  '/details/${item.providerID}/${Uri.encodeComponent(lookupId)}');
         },
       ),
     );

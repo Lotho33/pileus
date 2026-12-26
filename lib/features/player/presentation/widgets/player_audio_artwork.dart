@@ -9,11 +9,17 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 class PlayerAudioArtwork extends StatelessWidget {
   final String? poster;
   final String? title;
-  const PlayerAudioArtwork({super.key, this.poster, this.title});
+  final String artist;
+  const PlayerAudioArtwork(
+      {super.key, this.poster, this.title, this.artist = ''});
 
   @override
   Widget build(BuildContext context) {
     final hasPoster = poster != null && poster!.isNotEmpty;
+    // Half the short side: fills a phone or a window without pushing the
+    // title off a landscape one.
+    final side =
+        (MediaQuery.sizeOf(context).shortestSide * 0.5).clamp(140.0, 420.0);
     return Container(
       color: Colors.black,
       child: Center(
@@ -21,8 +27,8 @@ class PlayerAudioArtwork extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 240,
-              height: 240,
+              width: side,
+              height: side,
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: Colors.white10,
@@ -34,9 +40,10 @@ class PlayerAudioArtwork extends StatelessWidget {
                       // "ImageRenderMethodForWeb.HttpGet" section for why every
                       // CachedNetworkImage call site in the app sets this.
                       imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
-                      imageUrl: poster!,
+                      imageUrl:
+                          posterSrc(poster!, cacheWidthFor(context, side)),
                       fit: BoxFit.cover,
-                      memCacheWidth: cacheWidthFor(context, 240),
+                      memCacheWidth: cacheWidthFor(context, side),
                       errorWidget: (context, url, error) => const Icon(
                           Icons.music_note_outlined,
                           color: Colors.white38,
@@ -59,6 +66,19 @@ class PlayerAudioArtwork extends StatelessWidget {
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
+                ),
+              ),
+            ],
+            if (artist.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  artist,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white60, fontSize: 15),
                 ),
               ),
             ],

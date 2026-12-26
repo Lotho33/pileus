@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
+import '../../core/utils/media_type.dart';
+import '../../features/audio/presentation/audio_actions.dart';
 import '../../core/di/injection.dart';
 import '../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../core/theme/app_theme.dart';
@@ -133,7 +135,9 @@ class _MobileHeroState extends State<MobileHero>
     }
   }
 
-  void _info() => openCatalogItem(context, widget.pluginId, widget.item);
+  void _info() => isAudioMediaType(widget.item.mediaType)
+      ? openAudioItem(context, widget.pluginId, widget.item)
+      : openCatalogItem(context, widget.pluginId, widget.item);
 
   @override
   bool get wantKeepAlive => true;

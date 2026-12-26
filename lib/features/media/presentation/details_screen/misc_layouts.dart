@@ -18,7 +18,8 @@ class _MusicLayout extends StatelessWidget {
     final sh = MediaQuery.sizeOf(context).height;
     final item = response.item;
     final d = response.hasMusic() ? response.music : null;
-    final artist = d?.artist.isNotEmpty == true ? d!.artist : '';
+    final artist = d?.artist ?? '';
+    final facts = musicFacts(response);
     return Scaffold(
       backgroundColor: Colors.black,
       body: Column(
@@ -80,12 +81,20 @@ class _MusicLayout extends StatelessWidget {
                     color: Colors.white54, fontSize: sh * (16.0 / 1080.0)),
                 textAlign: TextAlign.center),
           ],
+          if (facts.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(facts,
+                style: TextStyle(
+                    color: AppTheme.textLow, fontSize: sh * (14.0 / 1080.0)),
+                textAlign: TextAlign.center),
+          ],
           const SizedBox(height: 32),
           _WatchButton(
               pluginId: pluginId,
               mediaId: item.id,
               isAudio: true,
-              posterUrl: item.posterUrl,
+              posterUrl: musicCoverOf(item, response),
+              artist: artist,
               itemTitle: item.title),
           const Spacer(),
         ],

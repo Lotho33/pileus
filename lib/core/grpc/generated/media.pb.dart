@@ -8042,6 +8042,615 @@ class SetMyListItemResponse extends $pb.GeneratedMessage {
   void clearOk() => $_clearField(1);
 }
 
+/// A playlist the profile made (or imported from the dashboard): songs of one
+/// plugin, in order. The server stores the cards as sent, like MyListItem.
+class Playlist extends $pb.GeneratedMessage {
+  factory Playlist({
+    $core.String? id,
+    $core.String? pluginId,
+    $core.String? name,
+    $core.String? coverUrl,
+    $core.int? count,
+    $fixnum.Int64? updatedAt,
+    $core.Iterable<CatalogItem>? items,
+  }) {
+    final result = Playlist._();
+    if (id != null) result.id = id;
+    if (pluginId != null) result.pluginId = pluginId;
+    if (name != null) result.name = name;
+    if (coverUrl != null) result.coverUrl = coverUrl;
+    if (count != null) result.count = count;
+    if (updatedAt != null) result.updatedAt = updatedAt;
+    if (items != null) result.items.addAll(items);
+    return result;
+  }
+
+  Playlist._();
+
+  factory Playlist.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Playlist()..mergeFromBuffer(data, registry);
+  factory Playlist.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Playlist()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Playlist',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: Playlist.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'pluginId')
+    ..aOS(3, _omitFieldNames ? '' : 'name')
+    ..aOS(4, _omitFieldNames ? '' : 'coverUrl')
+    ..aI(5, _omitFieldNames ? '' : 'count')
+    ..aInt64(6, _omitFieldNames ? '' : 'updatedAt')
+    ..pPM<CatalogItem>(7, _omitFieldNames ? '' : 'items',
+        subBuilder: CatalogItem.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Playlist clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Playlist copyWith(void Function(Playlist) updates) =>
+      super.copyWith((message) => updates(message as Playlist)) as Playlist;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Playlist() / Playlist.new instead')
+  static Playlist create() => Playlist._();
+  static $pb.GeneratedMessage $_createMessage() => Playlist._();
+  @$core.override
+  Playlist createEmptyInstance() => Playlist._();
+  @$core.pragma('dart2js:noInline')
+  static Playlist getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Playlist>(Playlist.$_createMessage);
+  static Playlist? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get pluginId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set pluginId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPluginId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPluginId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get name => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set name($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearName() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get coverUrl => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set coverUrl($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCoverUrl() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCoverUrl() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get count => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set count($core.int value) => $_setSignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCount() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCount() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get updatedAt => $_getI64(5);
+  @$pb.TagNumber(6)
+  set updatedAt($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasUpdatedAt() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearUpdatedAt() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $pb.PbList<CatalogItem> get items => $_getList(6);
+}
+
+/// Empty plugin_id = every plugin. Last changed first, without the items.
+class PlaylistsRequest extends $pb.GeneratedMessage {
+  factory PlaylistsRequest({
+    $core.String? pluginId,
+  }) {
+    final result = PlaylistsRequest._();
+    if (pluginId != null) result.pluginId = pluginId;
+    return result;
+  }
+
+  PlaylistsRequest._();
+
+  factory PlaylistsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlaylistsRequest()..mergeFromBuffer(data, registry);
+  factory PlaylistsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlaylistsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PlaylistsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: PlaylistsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'pluginId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlaylistsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlaylistsRequest copyWith(void Function(PlaylistsRequest) updates) =>
+      super.copyWith((message) => updates(message as PlaylistsRequest))
+          as PlaylistsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PlaylistsRequest() / PlaylistsRequest.new instead')
+  static PlaylistsRequest create() => PlaylistsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => PlaylistsRequest._();
+  @$core.override
+  PlaylistsRequest createEmptyInstance() => PlaylistsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PlaylistsRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PlaylistsRequest>(
+          PlaylistsRequest.$_createMessage);
+  static PlaylistsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get pluginId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set pluginId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPluginId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPluginId() => $_clearField(1);
+}
+
+class PlaylistsResponse extends $pb.GeneratedMessage {
+  factory PlaylistsResponse({
+    $core.Iterable<Playlist>? playlists,
+  }) {
+    final result = PlaylistsResponse._();
+    if (playlists != null) result.playlists.addAll(playlists);
+    return result;
+  }
+
+  PlaylistsResponse._();
+
+  factory PlaylistsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlaylistsResponse()..mergeFromBuffer(data, registry);
+  factory PlaylistsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlaylistsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PlaylistsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: PlaylistsResponse.$_createMessage)
+    ..pPM<Playlist>(1, _omitFieldNames ? '' : 'playlists',
+        subBuilder: Playlist.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlaylistsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlaylistsResponse copyWith(void Function(PlaylistsResponse) updates) =>
+      super.copyWith((message) => updates(message as PlaylistsResponse))
+          as PlaylistsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PlaylistsResponse() / PlaylistsResponse.new instead')
+  static PlaylistsResponse create() => PlaylistsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => PlaylistsResponse._();
+  @$core.override
+  PlaylistsResponse createEmptyInstance() => PlaylistsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PlaylistsResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PlaylistsResponse>(
+          PlaylistsResponse.$_createMessage);
+  static PlaylistsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<Playlist> get playlists => $_getList(0);
+}
+
+class PlaylistRequest extends $pb.GeneratedMessage {
+  factory PlaylistRequest({
+    $core.String? id,
+  }) {
+    final result = PlaylistRequest._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  PlaylistRequest._();
+
+  factory PlaylistRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlaylistRequest()..mergeFromBuffer(data, registry);
+  factory PlaylistRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PlaylistRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PlaylistRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: PlaylistRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlaylistRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PlaylistRequest copyWith(void Function(PlaylistRequest) updates) =>
+      super.copyWith((message) => updates(message as PlaylistRequest))
+          as PlaylistRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PlaylistRequest() / PlaylistRequest.new instead')
+  static PlaylistRequest create() => PlaylistRequest._();
+  static $pb.GeneratedMessage $_createMessage() => PlaylistRequest._();
+  @$core.override
+  PlaylistRequest createEmptyInstance() => PlaylistRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PlaylistRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PlaylistRequest>(
+          PlaylistRequest.$_createMessage);
+  static PlaylistRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+/// Empty id = a new playlist. set_items replaces the songs (reorder, remove);
+/// without it only the name changes. Answers the playlist without the items.
+class SavePlaylistRequest extends $pb.GeneratedMessage {
+  factory SavePlaylistRequest({
+    Playlist? playlist,
+    $core.bool? setItems,
+  }) {
+    final result = SavePlaylistRequest._();
+    if (playlist != null) result.playlist = playlist;
+    if (setItems != null) result.setItems = setItems;
+    return result;
+  }
+
+  SavePlaylistRequest._();
+
+  factory SavePlaylistRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SavePlaylistRequest()..mergeFromBuffer(data, registry);
+  factory SavePlaylistRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SavePlaylistRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SavePlaylistRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: SavePlaylistRequest.$_createMessage)
+    ..aOM<Playlist>(1, _omitFieldNames ? '' : 'playlist',
+        subBuilder: Playlist.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'setItems')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SavePlaylistRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SavePlaylistRequest copyWith(void Function(SavePlaylistRequest) updates) =>
+      super.copyWith((message) => updates(message as SavePlaylistRequest))
+          as SavePlaylistRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use SavePlaylistRequest() / SavePlaylistRequest.new instead')
+  static SavePlaylistRequest create() => SavePlaylistRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SavePlaylistRequest._();
+  @$core.override
+  SavePlaylistRequest createEmptyInstance() => SavePlaylistRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SavePlaylistRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SavePlaylistRequest>(
+          SavePlaylistRequest.$_createMessage);
+  static SavePlaylistRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Playlist get playlist => $_getN(0);
+  @$pb.TagNumber(1)
+  set playlist(Playlist value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPlaylist() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPlaylist() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Playlist ensurePlaylist() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.bool get setItems => $_getBF(1);
+  @$pb.TagNumber(2)
+  set setItems($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSetItems() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSetItems() => $_clearField(2);
+}
+
+/// Appends; a song already there is left where it is and not counted.
+class AddToPlaylistRequest extends $pb.GeneratedMessage {
+  factory AddToPlaylistRequest({
+    $core.String? id,
+    $core.Iterable<CatalogItem>? items,
+  }) {
+    final result = AddToPlaylistRequest._();
+    if (id != null) result.id = id;
+    if (items != null) result.items.addAll(items);
+    return result;
+  }
+
+  AddToPlaylistRequest._();
+
+  factory AddToPlaylistRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddToPlaylistRequest()..mergeFromBuffer(data, registry);
+  factory AddToPlaylistRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddToPlaylistRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AddToPlaylistRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: AddToPlaylistRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..pPM<CatalogItem>(2, _omitFieldNames ? '' : 'items',
+        subBuilder: CatalogItem.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddToPlaylistRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddToPlaylistRequest copyWith(void Function(AddToPlaylistRequest) updates) =>
+      super.copyWith((message) => updates(message as AddToPlaylistRequest))
+          as AddToPlaylistRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AddToPlaylistRequest() / AddToPlaylistRequest.new instead')
+  static AddToPlaylistRequest create() => AddToPlaylistRequest._();
+  static $pb.GeneratedMessage $_createMessage() => AddToPlaylistRequest._();
+  @$core.override
+  AddToPlaylistRequest createEmptyInstance() => AddToPlaylistRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AddToPlaylistRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AddToPlaylistRequest>(
+          AddToPlaylistRequest.$_createMessage);
+  static AddToPlaylistRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<CatalogItem> get items => $_getList(1);
+}
+
+class AddToPlaylistResponse extends $pb.GeneratedMessage {
+  factory AddToPlaylistResponse({
+    $core.int? added,
+  }) {
+    final result = AddToPlaylistResponse._();
+    if (added != null) result.added = added;
+    return result;
+  }
+
+  AddToPlaylistResponse._();
+
+  factory AddToPlaylistResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddToPlaylistResponse()..mergeFromBuffer(data, registry);
+  factory AddToPlaylistResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddToPlaylistResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AddToPlaylistResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: AddToPlaylistResponse.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'added')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddToPlaylistResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddToPlaylistResponse copyWith(
+          void Function(AddToPlaylistResponse) updates) =>
+      super.copyWith((message) => updates(message as AddToPlaylistResponse))
+          as AddToPlaylistResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AddToPlaylistResponse() / AddToPlaylistResponse.new instead')
+  static AddToPlaylistResponse create() => AddToPlaylistResponse._();
+  static $pb.GeneratedMessage $_createMessage() => AddToPlaylistResponse._();
+  @$core.override
+  AddToPlaylistResponse createEmptyInstance() => AddToPlaylistResponse._();
+  @$core.pragma('dart2js:noInline')
+  static AddToPlaylistResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AddToPlaylistResponse>(
+          AddToPlaylistResponse.$_createMessage);
+  static AddToPlaylistResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get added => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set added($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAdded() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAdded() => $_clearField(1);
+}
+
+class DeletePlaylistRequest extends $pb.GeneratedMessage {
+  factory DeletePlaylistRequest({
+    $core.String? id,
+  }) {
+    final result = DeletePlaylistRequest._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  DeletePlaylistRequest._();
+
+  factory DeletePlaylistRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeletePlaylistRequest()..mergeFromBuffer(data, registry);
+  factory DeletePlaylistRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeletePlaylistRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeletePlaylistRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: DeletePlaylistRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeletePlaylistRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeletePlaylistRequest copyWith(
+          void Function(DeletePlaylistRequest) updates) =>
+      super.copyWith((message) => updates(message as DeletePlaylistRequest))
+          as DeletePlaylistRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeletePlaylistRequest() / DeletePlaylistRequest.new instead')
+  static DeletePlaylistRequest create() => DeletePlaylistRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeletePlaylistRequest._();
+  @$core.override
+  DeletePlaylistRequest createEmptyInstance() => DeletePlaylistRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeletePlaylistRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeletePlaylistRequest>(
+          DeletePlaylistRequest.$_createMessage);
+  static DeletePlaylistRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class DeletePlaylistResponse extends $pb.GeneratedMessage {
+  factory DeletePlaylistResponse({
+    $core.bool? ok,
+  }) {
+    final result = DeletePlaylistResponse._();
+    if (ok != null) result.ok = ok;
+    return result;
+  }
+
+  DeletePlaylistResponse._();
+
+  factory DeletePlaylistResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeletePlaylistResponse()..mergeFromBuffer(data, registry);
+  factory DeletePlaylistResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeletePlaylistResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeletePlaylistResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: DeletePlaylistResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'ok')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeletePlaylistResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeletePlaylistResponse copyWith(
+          void Function(DeletePlaylistResponse) updates) =>
+      super.copyWith((message) => updates(message as DeletePlaylistResponse))
+          as DeletePlaylistResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeletePlaylistResponse() / DeletePlaylistResponse.new instead')
+  static DeletePlaylistResponse create() => DeletePlaylistResponse._();
+  static $pb.GeneratedMessage $_createMessage() => DeletePlaylistResponse._();
+  @$core.override
+  DeletePlaylistResponse createEmptyInstance() => DeletePlaylistResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeletePlaylistResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeletePlaylistResponse>(
+          DeletePlaylistResponse.$_createMessage);
+  static DeletePlaylistResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get ok => $_getBF(0);
+  @$pb.TagNumber(1)
+  set ok($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOk() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOk() => $_clearField(1);
+}
+
 /// New episodes of the series this profile follows (in its list, or watched):
 /// the server checks each followed series once a day (the plugin's
 /// SeriesDetails.latest_episode) and lists the ones with an episode out after

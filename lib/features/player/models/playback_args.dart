@@ -1,7 +1,11 @@
+import '../../../core/utils/media_type.dart';
 import '../engine/stream_format.dart';
 
 class PlaybackArgs {
   final bool isAudio;
+  // A song, not a podcast: nothing to come back to halfway, so it never
+  // writes Continue Watching (see [keepsProgress]).
+  final bool isMusic;
   final bool isLive;
   final String? directStreamId;
   // Offline-downloads playback (mycelium-contract "Offline downloads"): when
@@ -26,6 +30,14 @@ class PlaybackArgs {
   StreamFormat get directUrlFormat =>
       StreamFormat.fromContainer(directUrlContainer);
   final String? title;
+  // Music: who plays it, under the title. Empty for everything else.
+  final String artist;
+
+  /// Whether this title belongs in Continue Watching.
+  bool get keepsProgress => !isMusic;
+
+  /// The line under (or before) the title: the artist, else the series.
+  String get subtitle => artist.isNotEmpty ? artist : showTitle;
   final List<String> episodeList;
   final List<String> episodeTitles;
   // Parallel to episodeList/episodeTitles, one entry per episode (empty
@@ -98,6 +110,8 @@ class PlaybackArgs {
     this.directUrlHeaders = const {},
     this.directUrlContainer = '',
     this.title,
+    this.isMusic = false,
+    this.artist = '',
     this.episodeList = const [],
     this.episodeTitles = const [],
     this.episodeThumbs = const [],
@@ -139,7 +153,9 @@ class PlaybackArgs {
     required String mediaId,
   }) {
     return PlaybackArgs(
-      isAudio: extra?['mediaType'] == 'music',
+      isAudio: isAudioMediaType(extra?['mediaType'] as String? ?? ''),
+      isMusic: extra?['mediaType'] == 'music',
+      artist: extra?['artist'] as String? ?? '',
       isLive: extra?['isLive'] as bool? ?? false,
       directStreamId: extra?['streamId'] as String?,
       directUrl: extra?['directUrl'] as String?,
@@ -221,6 +237,8 @@ class PlaybackArgs {
     );
     return PlaybackArgs(
       isAudio: base.isAudio,
+      isMusic: base.isMusic,
+      artist: base.artist,
       isLive: base.isLive,
       directStreamId: base.directStreamId,
       directUrl: base.directUrl,
@@ -277,6 +295,8 @@ class PlaybackArgs {
   }) {
     return PlaybackArgs(
       isAudio: isAudio,
+      isMusic: isMusic,
+      artist: artist,
       isLive: isLive,
       directStreamId: directStreamId,
       directUrl: directUrl,

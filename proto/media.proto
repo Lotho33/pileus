@@ -831,6 +831,48 @@ message SetMyListItemResponse {
   bool ok = 1;
 }
 
+// A playlist the profile made (or imported from the dashboard): songs of one
+// plugin, in order. The server stores the cards as sent, like MyListItem.
+message Playlist {
+  string id         = 1;
+  string plugin_id  = 2;
+  string name       = 3;
+  string cover_url  = 4;  // set by the server: the first song's
+  int32  count      = 5;  // set by the server
+  int64  updated_at = 6;  // unix seconds, set by the server
+  repeated CatalogItem items = 7;  // only in GetPlaylist's answer
+}
+// Empty plugin_id = every plugin. Last changed first, without the items.
+message PlaylistsRequest {
+  string plugin_id = 1;
+}
+message PlaylistsResponse {
+  repeated Playlist playlists = 1;
+}
+message PlaylistRequest {
+  string id = 1;
+}
+// Empty id = a new playlist. set_items replaces the songs (reorder, remove);
+// without it only the name changes. Answers the playlist without the items.
+message SavePlaylistRequest {
+  Playlist playlist  = 1;
+  bool     set_items = 2;
+}
+// Appends; a song already there is left where it is and not counted.
+message AddToPlaylistRequest {
+  string id = 1;
+  repeated CatalogItem items = 2;
+}
+message AddToPlaylistResponse {
+  int32 added = 1;
+}
+message DeletePlaylistRequest {
+  string id = 1;
+}
+message DeletePlaylistResponse {
+  bool ok = 1;
+}
+
 // New episodes of the series this profile follows (in its list, or watched):
 // the server checks each followed series once a day (the plugin's
 // SeriesDetails.latest_episode) and lists the ones with an episode out after
@@ -1117,6 +1159,11 @@ service MediaPipeline {
   rpc WarmStream         (WarmStreamRequest)      returns (WarmStreamResponse);
   rpc GetMyList          (MyListRequest)          returns (MyListResponse);
   rpc SetMyListItem      (SetMyListItemRequest)   returns (SetMyListItemResponse);
+  rpc GetPlaylists       (PlaylistsRequest)       returns (PlaylistsResponse);
+  rpc GetPlaylist        (PlaylistRequest)        returns (Playlist);
+  rpc SavePlaylist       (SavePlaylistRequest)    returns (Playlist);
+  rpc AddToPlaylist      (AddToPlaylistRequest)   returns (AddToPlaylistResponse);
+  rpc DeletePlaylist     (DeletePlaylistRequest)  returns (DeletePlaylistResponse);
   rpc GetNewEpisodes     (NewEpisodesRequest)     returns (NewEpisodesResponse);
   rpc GetCalendar        (CalendarRequest)        returns (CalendarResponse);
   // Remote control (see RemotePlayerState).

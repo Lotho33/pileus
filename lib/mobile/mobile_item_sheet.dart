@@ -196,6 +196,8 @@ class _ItemSheetState extends State<_ItemSheet> {
           posterUrl: it.posterUrl,
         ),
         'mediaType': it.mediaType,
+        if (_details?.hasMusic() ?? false)
+          'artist': _details!.music.artist,
         'plot': _plot,
         'genres': _genres,
         'rating': it.rating,

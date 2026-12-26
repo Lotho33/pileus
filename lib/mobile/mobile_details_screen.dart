@@ -12,6 +12,7 @@ import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../core/theme/app_theme.dart';
 import '../core/utils/image_sizing.dart';
+import '../core/utils/media_type.dart';
 import '../features/auth/bloc/auth_bloc.dart';
 import '../features/auth/bloc/auth_event.dart';
 import '../features/downloads/bloc/download_options_cubit.dart'
@@ -24,6 +25,8 @@ import '../features/media/data/continue_watching_item.dart';
 import '../features/media/data/media_repository.dart';
 import '../features/player/continue_watching_launch.dart';
 import '../features/player/episode_poster.dart';
+import '../features/audio/audio_track.dart';
+import '../features/audio/presentation/audio_actions.dart';
 import '../features/player/resolve_and_play.dart';
 import '../features/player/resume_lookup.dart';
 import '../features/player/source_continuity.dart' show defaultPlayStreamId;
@@ -35,6 +38,7 @@ import '../shared/widgets/error_retry_view.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
 import '../shared/utils/tap_guard.dart';
+import '../shared/widgets/music_details_view.dart';
 import '../shared/widgets/my_list_button.dart';
 import '../shared/widgets/trailer_button.dart';
 import '../shared/widgets/meta_line.dart';
@@ -88,6 +92,15 @@ class _View extends StatelessWidget {
           final item = res?.item ?? preview;
           if (item == null) {
             return const Center(child: CircularProgressIndicator());
+          }
+          if (mediaKindOf(item.mediaType) == MediaKind.music) {
+            return MusicDetailsView(
+              pluginId: pluginId,
+              item: item,
+              details: res,
+              onPlay: () => playAudio(
+                  context, [AudioTrack.fromItem(pluginId, item)]),
+            );
           }
           return _Body(
             pluginId: pluginId,
