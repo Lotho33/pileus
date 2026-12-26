@@ -58,6 +58,12 @@ class ProfilePrefs {
   final String? preferredLanguage;
   // deviceId → its own subtitle block (same keys as "subtitles").
   final Map<String, Map<String, dynamic>> deviceSubtitles;
+  // Milliseconds since the epoch of the last edit this blob carries, so two
+  // copies of the same profile's prefs can be ordered: the one this device
+  // could not push (dirty) against the one the server holds, which another
+  // device may have written in the meantime. Metadata only — never part of
+  // [isEmpty]; null on blobs written before it existed.
+  final int? updatedAt;
   final Map<String, dynamic> _unknownBlocks;
 
   const ProfilePrefs({
@@ -69,6 +75,7 @@ class ProfilePrefs {
     this.pluginPrefs = const PluginPrefs(),
     this.preferredLanguage,
     this.deviceSubtitles = const {},
+    this.updatedAt,
     Map<String, dynamic> unknownBlocks = const {},
   }) : _unknownBlocks = unknownBlocks;
 
@@ -137,7 +144,8 @@ class ProfilePrefs {
               e.key != 'subtitles' &&
               e.key != 'plugins' &&
               e.key != 'playback' &&
-              e.key != 'deviceSubtitles')
+              e.key != 'deviceSubtitles' &&
+              e.key != 'updatedAt')
             e.key.toString(): e.value,
       };
       return ProfilePrefs(
@@ -152,6 +160,7 @@ class ProfilePrefs {
         pluginPrefs: p.isEmpty ? const PluginPrefs() : PluginPrefs.fromJson(p),
         preferredLanguage: pb['language'] as String?,
         deviceSubtitles: deviceSubs,
+        updatedAt: (root['updatedAt'] as num?)?.toInt(),
         unknownBlocks: unknown,
       );
     } catch (_) {
@@ -159,8 +168,10 @@ class ProfilePrefs {
     }
   }
 
-  /// `{}` when nothing is set (symmetric with the server's own "empty →
-  /// {}"); otherwise `{"v":1,"subtitles":{…},"plugins":{…}}` with only the
+  /// `{}` when nothing was ever set (symmetric with the server's own "empty →
+  /// {}"). A blob that was edited and is now back to nothing keeps its
+  /// [updatedAt]: that is what tells "the person cleared it" from "the server
+  /// lost it" on the other devices. Otherwise `{"v":1,"subtitles":{…},"plugins":{…}}` with only the
   /// blocks actually set, plus any unrecognised block preserved as-is, so an
   /// untouched setting never pins a value the app default could move later
   /// and a block this build doesn't understand is never destroyed.
@@ -183,7 +194,8 @@ class ProfilePrefs {
         playback.isEmpty &&
         deviceSubtitles.isEmpty &&
         _unknownBlocks.isEmpty) {
-      return '{}';
+      if (updatedAt == null) return '{}';
+      return jsonEncode({'v': schemaVersion, 'updatedAt': updatedAt});
     }
     return jsonEncode({
       'v': schemaVersion,
@@ -191,6 +203,7 @@ class ProfilePrefs {
       if (plugins.isNotEmpty) 'plugins': plugins,
       if (playback.isNotEmpty) 'playback': playback,
       if (deviceSubtitles.isNotEmpty) 'deviceSubtitles': deviceSubtitles,
+      if (updatedAt != null) 'updatedAt': updatedAt,
       ..._unknownBlocks,
     });
   }
@@ -203,6 +216,7 @@ class ProfilePrefs {
     List<String>? pluginOrder,
     PluginPrefs? pluginPrefs,
     String? preferredLanguage,
+    int? updatedAt,
   }) =>
       ProfilePrefs(
         subtitleFontSize: subtitleFontSize ?? this.subtitleFontSize,
@@ -214,6 +228,7 @@ class ProfilePrefs {
         pluginPrefs: pluginPrefs ?? this.pluginPrefs,
         preferredLanguage: preferredLanguage ?? this.preferredLanguage,
         deviceSubtitles: deviceSubtitles,
+        updatedAt: updatedAt ?? this.updatedAt,
         unknownBlocks: _unknownBlocks,
       );
 }

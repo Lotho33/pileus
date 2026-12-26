@@ -417,8 +417,13 @@ class _PlaybackViewState extends State<_PlaybackView> {
     // known a moment after playback starts, so check on every tick until
     // they are. Same as the mobile/desktop players.
     if (playing) {
-      final t = _audioPref.pick(_engine.audioTracks, _engine.activeAudioTrack);
-      if (t != null) _engine.selectAudioTrack(t);
+      // The engine rebuilds its track lists on every read, so stop asking
+      // once the preference has been applied (this tick is ~8-9/s on Android).
+      if (!_audioPref.isDone) {
+        final t =
+            _audioPref.pick(_engine.audioTracks, _engine.activeAudioTrack);
+        if (t != null) _engine.selectAudioTrack(t);
+      }
       _forcedSubs.apply(_engine, _currentSourceLabel);
     }
     if (!_uiCubit.isClosed) {
@@ -943,6 +948,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
           pluginId: widget.args.epPluginId,
           parentId: _parentId,
           target: target,
+          seasonNumber: widget.args.seasonNumber,
           cancelled: () => !mounted);
       if (eps != null) {
         _applyResolvedEpisodes(eps, target);

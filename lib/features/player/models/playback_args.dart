@@ -55,6 +55,13 @@ class PlaybackArgs {
   // re-fetch (see MediaRepository.updateProgress).
   final List<int> episodeNumbers;
   final List<int> seasonNumbers;
+  // The *launching* episode's own season number, 0 when unknown — only a
+  // Continue Watching row carries it (continue_watching_launch.dart), and
+  // exactly those launches arrive with no episodeList. The player needs it to
+  // pick the right season directory when a plugin titles every season's
+  // episodes the same way («Episodio 3» in season 1 and 2 alike) — see
+  // playback_episode_list.dart's resolvePlaybackEpisodes.
+  final int seasonNumber;
   final int episodeIndex;
   final String epPluginId;
   final String sourceLabel;
@@ -117,6 +124,7 @@ class PlaybackArgs {
     this.episodeThumbs = const [],
     this.episodeNumbers = const [],
     this.seasonNumbers = const [],
+    this.seasonNumber = 0,
     this.episodeIndex = -1,
     this.sourceLabel = '',
     this.allSeasonIds = const [],
@@ -174,6 +182,7 @@ class PlaybackArgs {
           (extra?['episodeNumbers'] as List?)?.cast<int>() ?? const [],
       seasonNumbers:
           (extra?['seasonNumbers'] as List?)?.cast<int>() ?? const [],
+      seasonNumber: (extra?['seasonNumber'] as num?)?.toInt() ?? 0,
       episodeIndex: extra?['episodeIndex'] as int? ?? -1,
       epPluginId: extra?['pluginId'] as String? ?? pluginId,
       sourceLabel: extra?['sourceLabel'] as String? ?? '',
@@ -253,6 +262,7 @@ class PlaybackArgs {
       episodeThumbs: base.episodeThumbs,
       episodeNumbers: base.episodeNumbers,
       seasonNumbers: base.seasonNumbers,
+      seasonNumber: base.seasonNumber,
       episodeIndex: base.episodeIndex,
       sourceLabel: base.sourceLabel,
       allSeasonIds: base.allSeasonIds,
@@ -284,6 +294,7 @@ class PlaybackArgs {
     List<String>? episodeThumbs,
     List<int>? episodeNumbers,
     List<int>? seasonNumbers,
+    int? seasonNumber,
     int? episodeIndex,
     String? sourceLabel,
     int? seasonIndex,
@@ -311,6 +322,7 @@ class PlaybackArgs {
       episodeThumbs: episodeThumbs ?? this.episodeThumbs,
       episodeNumbers: episodeNumbers ?? this.episodeNumbers,
       seasonNumbers: seasonNumbers ?? this.seasonNumbers,
+      seasonNumber: seasonNumber ?? this.seasonNumber,
       episodeIndex: episodeIndex ?? this.episodeIndex,
       sourceLabel: sourceLabel ?? this.sourceLabel,
       allSeasonIds: allSeasonIds,

@@ -458,7 +458,9 @@ class _ExoPlayerEngine extends PlayerEngine {
             '(rendered=${p?['rendered']} dropped=${p?['dropped']}), '
             'surface re-attach did not help');
         onVideoFrozen?.call();
-      case BetterPlayerEventType.progress:
+      // `progress` is deliberately not handled: better_player re-posts it
+      // from the very value changes the per-frame _valueListener above
+      // already emits on, so handling it here doubled the notifyListeners.
       case BetterPlayerEventType.play:
       case BetterPlayerEventType.pause:
       case BetterPlayerEventType.seekTo:
@@ -836,13 +838,16 @@ class _ExoPlayerEngine extends PlayerEngine {
 
   @override
   MediaTrack? get activeAudioTrack {
+    // Built once: audioTracks rebuilds the whole list on every read, and the
+    // players read this getter several times per engine tick.
+    final tracks = audioTracks;
     final cur = _controller?.betterPlayerAsmsAudioTrack;
-    if (cur == null) return audioTracks.isNotEmpty ? audioTracks.first : null;
+    if (cur == null) return tracks.isNotEmpty ? tracks.first : null;
     final all = _controller?.betterPlayerAsmsAudioTracks ?? const [];
     final idx = all.indexOf(cur);
-    return audioTracks.firstWhere(
+    return tracks.firstWhere(
       (t) => t.id == '${cur.id ?? idx}',
-      orElse: () => audioTracks.isNotEmpty ? audioTracks.first : _noneTrack,
+      orElse: () => tracks.isNotEmpty ? tracks.first : _noneTrack,
     );
   }
 
@@ -937,8 +942,9 @@ class _ExoPlayerEngine extends PlayerEngine {
 
   @override
   MediaTrack? get activeVideoTrack {
-    if (videoTracks.isEmpty) return null;
-    return _selectedVideo ?? videoTracks.first;
+    final tracks = videoTracks; // filtered + sorted on every read
+    if (tracks.isEmpty) return null;
+    return _selectedVideo ?? tracks.first;
   }
 
   @override

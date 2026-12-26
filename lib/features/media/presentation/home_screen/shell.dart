@@ -167,6 +167,11 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
       t.cancel();
     }
     _switchParkFn.dispose();
+    // The merged listenable handed to the hero's builder has no dispose()
+    // (Listenable.merge returns a plain Listenable here); ListenableBuilder
+    // drops its subscription when it unmounts, and the notifier below is the
+    // only thing this state owns.
+    _cwDisplayVN.dispose();
     super.dispose();
   }
 
@@ -244,8 +249,16 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
     }
   }
 
-  // CW hero — fetched from getDetails when a CW item is focused
-  CatalogItem? _cwDisplayItem;
+  // CW hero — fetched from getDetails when a CW item is focused. A
+  // ValueNotifier and not State + setState, for the same reason as
+  // [widget.displayItem] (see plugin_page.dart's _displayItemVN): writing it
+  // repaints only the hero's builder in build(), never this whole shell —
+  // section header, carousel strip and every card in its window included.
+  final ValueNotifier<CatalogItem?> _cwDisplayVN = ValueNotifier(null);
+  // What the hero's builder listens to: the focused catalog card's item or
+  // the CW hero. Merged once, so rebuilding the shell doesn't re-subscribe.
+  late final Listenable _heroSource =
+      Listenable.merge([widget.displayItem, _cwDisplayVN]);
   final Map<String, CatalogItem> _cwHeroCache = {};
   // One placeholder per card, so re-reporting the same focused card is a
   // no-op (see _onCwItemFocused) while its details fetch is pending or has
@@ -299,10 +312,10 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
   // The hero item for the current context: the continue-watching hero while
   // that strip is active, otherwise whatever card is focused in a regular
   // row ([fromRow], the ValueListenableBuilder's current value).
-  CatalogItem? _effectiveItem(CatalogItem? fromRow) =>
-      (_activeCatalog == -1 && _cwDisplayItem != null)
-          ? _cwDisplayItem
-          : fromRow;
+  CatalogItem? _effectiveItem(CatalogItem? fromRow) {
+    final cw = _cwDisplayVN.value;
+    return (_activeCatalog == -1 && cw != null) ? cw : fromRow;
+  }
 
   void _onCwItemFocused(ContinueWatchingItem item) {
     final key = _cwHeroKey(item);
@@ -313,9 +326,10 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
     // focused card while a fetch is in flight.
     final next = _cwHeroCache[key] ??
         (_cwPlaceholders[key] ??= _cwPlaceholderItem(item));
-    if (!identical(_cwDisplayItem, next)) {
-      setState(() => _cwDisplayItem = next);
-    }
+    // No setState: only the hero's builder in build() listens to it, and
+    // ValueNotifier ignores an identical value, so re-reporting the same
+    // card rebuilds nothing at all.
+    _cwDisplayVN.value = next;
     final cachedHero = _cwHeroCache[key];
     if (cachedHero == null || logoMetaPending(cachedHero)) {
       _fetchCwHero(item, key);
@@ -351,12 +365,15 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
           (item.showTitle.isNotEmpty &&
               item.showTitle.toLowerCase() != item.title.toLowerCase());
 
-      // Its own details always come first: for an episode they yield the
-      // synopsis and, when parentID wasn't stored, the show_id to look the
-      // series up with.
+      // Its own details are only ever read for the show_id, so they are only
+      // worth an RPC when the CW row never stored parentID: with parentID in
+      // hand the answer is discarded, and the call — sequential, ahead of the
+      // series' own — doubled both the RPC traffic and the latency before
+      // the hero's logo/fanart/plot landed (and playableID is often a
+      // stream-source id that fails server-side, i.e. an extra error RTT).
       DetailsResponse? episodeResp;
       var parentId = item.parentID;
-      if (isEpisode) {
+      if (isEpisode && parentId.isEmpty) {
         // playableID is often the resolved stream-source id, not a real
         // mediaId — this getDetails can legitimately fail. Tolerate it: we
         // still have parentID (usually) and the CW item's own metadata.
@@ -426,9 +443,10 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
       }
       if (display != null) {
         _cwHeroCache[key] = display;
-        // Only paint it if the user is still on this card.
+        // Only paint it if the user is still on this card. The mounted
+        // guard also keeps us off a disposed notifier.
         if (mounted && _cwFocusedKey == key) {
-          setState(() => _cwDisplayItem = display);
+          _cwDisplayVN.value = display;
         }
       }
     } catch (e) {
@@ -1263,12 +1281,16 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
             // ── Hero: fanart + vignettes + metadata ──────────────────────────────
             // The only region that depends on which card is focused, so the
             // only thing that rebuilds on a D-pad move — via this
-            // ValueListenableBuilder. Everything below it in the Stack
-            // (section header, carousel strip) stays put.
+            // ListenableBuilder. Everything below it in the Stack (section
+            // header, carousel strip) stays put. It listens to both sources:
+            // the focused catalog card (widget.displayItem) and the CW hero
+            // (_cwDisplayVN), the latter written by _onCwItemFocused /
+            // _fetchCwHero without any setState on this shell.
             Positioned.fill(
-              child: ValueListenableBuilder<CatalogItem?>(
-                valueListenable: widget.displayItem,
-                builder: (context, rowItem, _) {
+              child: ListenableBuilder(
+                listenable: _heroSource,
+                builder: (context, _) {
+                  final rowItem = widget.displayItem.value;
                   final item = _effectiveItem(rowItem);
                   // Narrower metadata column in performance mode leaves room
                   // for a bigger fanart box on the right.

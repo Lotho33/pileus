@@ -89,6 +89,9 @@ class MobilePosterCard extends StatelessWidget {
                             fit: BoxFit.cover,
                             fadeInDuration: motionDuration(
                                 const Duration(milliseconds: 180)),
+                            // Not the package's 1 s: the flat placeholder would stay a
+                            // second animated layer under every poster that lands.
+                            fadeOutDuration: Duration.zero,
                             placeholder: (_, __) =>
                                 const ColoredBox(color: AppTheme.surface2),
                             errorWidget: (_, __, ___) =>

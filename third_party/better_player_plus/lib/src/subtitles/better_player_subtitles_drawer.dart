@@ -29,7 +29,9 @@ class _BetterPlayerSubtitlesDrawerState extends State<BetterPlayerSubtitlesDrawe
   late TextStyle _innerTextStyle;
   late TextStyle _outerTextStyle;
 
-  VideoPlayerValue? _latestValue;
+  /// PILEUS PATCH: cue currently on screen. Cached so that the position ticks
+  /// which keep the same cue (or no cue at all) do not rebuild the drawer.
+  BetterPlayerSubtitle? _currentSubtitle;
   BetterPlayerSubtitlesConfiguration? _configuration;
   bool _playerVisible = false;
 
@@ -70,6 +72,15 @@ class _BetterPlayerSubtitlesDrawerState extends State<BetterPlayerSubtitlesDrawe
     super.initState();
   }
 
+  /// PILEUS PATCH: the player rebuilds this drawer when the subtitle source
+  /// changes. The cached cue belongs to the old lines, and with the video paused
+  /// no position tick comes to replace it: a removed track stayed on screen.
+  @override
+  void didUpdateWidget(BetterPlayerSubtitlesDrawer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _currentSubtitle = _getSubtitleAtCurrentPosition();
+  }
+
   @override
   void dispose() {
     widget.betterPlayerController.videoPlayerController?.removeListener(_updateState);
@@ -79,16 +90,26 @@ class _BetterPlayerSubtitlesDrawerState extends State<BetterPlayerSubtitlesDrawe
 
   ///Called when player state has changed, i.e. new player position, etc.
   void _updateState() {
-    if (mounted) {
-      setState(() {
-        _latestValue = widget.betterPlayerController.videoPlayerController?.value;
-      });
+    if (!mounted) {
+      return;
     }
+    // PILEUS PATCH: this listener runs on every platform notification, i.e. on
+    // every position tick (~7/s on Android). Rebuilding for an unchanged cue
+    // re-ran the cue scan and rebuilt both HtmlWidgets (outline + fill) inside
+    // the video's RepaintBoundary, so only mark dirty when the active cue
+    // actually changes.
+    final BetterPlayerSubtitle? subtitle = _getSubtitleAtCurrentPosition();
+    if (subtitle == _currentSubtitle) {
+      return;
+    }
+    setState(() {
+      _currentSubtitle = subtitle;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final BetterPlayerSubtitle? subtitle = _getSubtitleAtCurrentPosition();
+    final BetterPlayerSubtitle? subtitle = _currentSubtitle;
     widget.betterPlayerController.renderedSubtitle = subtitle;
     final List<String> subtitles = subtitle?.texts ?? [];
     final List<Widget> textWidgets = subtitles.map(_buildSubtitleTextWidget).toList();
@@ -106,11 +127,11 @@ class _BetterPlayerSubtitlesDrawerState extends State<BetterPlayerSubtitlesDrawe
   }
 
   BetterPlayerSubtitle? _getSubtitleAtCurrentPosition() {
-    if (_latestValue == null) {
+    final Duration? position = widget.betterPlayerController.videoPlayerController?.value.position;
+    if (position == null) {
       return null;
     }
 
-    final Duration position = _latestValue!.position;
     for (final BetterPlayerSubtitle subtitle in widget.betterPlayerController.subtitlesLines) {
       if (subtitle.start! <= position && subtitle.end! >= position) {
         return subtitle;

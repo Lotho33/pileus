@@ -312,9 +312,13 @@ class ScrollEdgeFade extends StatelessWidget {
   }
 
   (bool, bool) _edges() {
-    final hasClients = controller.hasClients;
-    final atTop = !hasClients || controller.offset <= 0.5;
-    final atBottom = !hasClients ||
+    // The scroll view attaches to the controller during the build, but its
+    // content dimensions only land at layout — until then maxScrollExtent is
+    // null and reading it throws. Fade nothing until both edges are known.
+    final ready =
+        controller.hasClients && controller.position.hasContentDimensions;
+    final atTop = !ready || controller.offset <= 0.5;
+    final atBottom = !ready ||
         controller.offset >= controller.position.maxScrollExtent - 0.5;
     return (atTop, atBottom);
   }

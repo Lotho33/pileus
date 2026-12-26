@@ -40,6 +40,18 @@ List<PlaybackEpisode> episodesOf(BrowseResponse res) => res.episodes.isNotEmpty
 /// Normalized title used to find the playing episode in a list.
 String episodeMatchKey(String? title) => (title ?? '').trim().toLowerCase();
 
+/// Whether [eps] — **one season's** episodes — may answer a resume that knows
+/// it is in season [seasonNumber]. A list the plugin tagged with *another*
+/// season can never hold that episode, however its titles read: plugins name
+/// every season's episodes «Episodio N», so a title match alone lands on the
+/// first season and the player then shows, advances and stores that season's
+/// episode. 0 (a row whose season was never numbered) and a list the plugin
+/// left untagged carry no season, so they stay usable — the title match is
+/// all there is to go on then.
+bool _holdsResumeSeason(List<PlaybackEpisode> eps, int seasonNumber) =>
+    seasonNumber <= 0 ||
+    !eps.any((e) => e.seasonNumber > 0 && e.seasonNumber != seasonNumber);
+
 /// Rebuilds the episode list around what's playing when the launch didn't
 /// carry one — a Continue Watching tap only knows the episode and its
 /// parent. Was copied identically in the TV and mobile players (and missing
@@ -48,28 +60,46 @@ String episodeMatchKey(String? title) => (title ?? '').trim().toLowerCase();
 /// [target] is [episodeMatchKey] of the playing title. A parent that is a
 /// list of season directories is walked until one holds [target], capped at
 /// 8 sequential browses (a deep series would otherwise stall right after
-/// playback starts; prev/next is a convenience). [cancelled] is checked
-/// between browses — the screen may be gone. Null when nothing usable (< 2
-/// episodes) was found. Results are kept in [playbackEpisodeCache].
+/// playback starts; prev/next is a convenience). [seasonNumber] is the season
+/// the resumed episode belongs to (the CW row's own, 0 when unknown): a
+/// directory tagged with a different season is passed over even when its
+/// episodes carry [target]'s title — see [_holdsResumeSeason]. [cancelled] is
+/// checked between browses — the screen may be gone. Null when nothing usable
+/// (< 2 episodes) was found. Results are kept in [playbackEpisodeCache].
 Future<List<PlaybackEpisode>?> resolvePlaybackEpisodes(
   MediaRepository repo, {
   required String pluginId,
   required String parentId,
   required String target,
+  int seasonNumber = 0,
   bool Function()? cancelled,
 }) async {
   final cacheKey = '$pluginId $parentId';
   final cached = playbackEpisodeCache[cacheKey];
-  if (cached != null && cached.length >= 2) return cached;
+  // The cached list holds **one season** — the walk below stops at the first
+  // directory holding [target] — so a resume from another season of the same
+  // series must not be answered with it: the caller's match would fail and the
+  // player would end up with no prev/next at all. An empty [target] carries no
+  // season to check, so it keeps reusing the list.
+  if (cached != null &&
+      cached.length >= 2 &&
+      _holdsResumeSeason(cached, seasonNumber) &&
+      (target.isEmpty ||
+          cached.any((e) => episodeMatchKey(e.title) == target))) {
+    return cached;
+  }
 
-  final res = await repo.browse(pluginId, parentId, '');
+  // Both browses are cached: the details screen already read the season the
+  // walk lands on, and a series' season directories are static.
+  final res = await repo.browse(pluginId, parentId, '', cache: true);
   if (cancelled?.call() ?? false) return null;
   var eps = episodesOf(res);
   if (eps.length < 2) {
     for (final s in res.items.where((i) => i.isDir).take(8)) {
       if (cancelled?.call() ?? false) return null;
-      final se = episodesOf(await repo.browse(pluginId, s.id, ''));
+      final se = episodesOf(await repo.browse(pluginId, s.id, '', cache: true));
       if (se.length > 1 &&
+          _holdsResumeSeason(se, seasonNumber) &&
           (target.isEmpty ||
               se.any((e) => episodeMatchKey(e.title) == target))) {
         eps = se;

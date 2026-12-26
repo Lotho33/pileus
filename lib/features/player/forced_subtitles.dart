@@ -44,15 +44,21 @@ const _keys = <String, String>{
   'portoghese': 'pt',
 };
 
+// Compiled once: langKey() runs on every engine tick, and building a RegExp
+// costs more than the split itself.
+final _langParts = RegExp(r'[-_\s·(—]');
+
 /// "ita", "it-IT", "Italiano · AAC", "ITA — Forced" → "it"; '' when unknown.
 String langKey(String lang) {
-  final head = lang.toLowerCase().trim().split(RegExp(r'[-_\s·(—]')).first;
+  final head = lang.toLowerCase().trim().split(_langParts).first;
   return _keys[head] ?? (head.length == 2 ? head : '');
 }
 
 final _forcedWord = RegExp(r'\b(forced|forzat[io])\b', caseSensitive: false);
 
 bool isForcedTrack(MediaTrack t) => t.forced || _forcedWord.hasMatch(t.label);
+
+final _forcedPrefix = RegExp(r'^forced[-_\s]*', caseSensitive: false);
 
 /// The forced track for [audioLang] ("it", "ita", a label…), or null.
 MediaTrack? forcedTrackFor(List<MediaTrack> subs, String audioLang) {
@@ -62,12 +68,13 @@ MediaTrack? forcedTrackFor(List<MediaTrack> subs, String audioLang) {
     if (!isForcedTrack(t)) continue;
     final k = langKey(t.language).isNotEmpty
         ? langKey(t.language)
-        : langKey(t.label
-            .replaceFirst(RegExp(r'^forced[-_\s]*', caseSensitive: false), ''));
+        : langKey(t.label.replaceFirst(_forcedPrefix, ''));
     if (k == want) return t;
   }
   return null;
 }
+
+final _itaWord = RegExp(r'\bita', caseSensitive: false);
 
 /// The language being heard: the active audio track's, else the source's
 /// label ("Italiano").
@@ -80,9 +87,7 @@ String heardLanguage(MediaTrack? activeAudio, String sourceLabel) {
   }
   final s = langKey(sourceLabel);
   if (s.isNotEmpty) return s;
-  return RegExp(r'\bita', caseSensitive: false).hasMatch(sourceLabel)
-      ? 'it'
-      : '';
+  return _itaWord.hasMatch(sourceLabel) ? 'it' : '';
 }
 
 /// One per player. [apply] on every tick / track change: acts once per
@@ -123,6 +128,10 @@ class ForcedSubtitles {
 
   /// [decide] on a [PlayerEngine], switching it.
   void apply(PlayerEngine engine, String sourceLabel) {
+    // The viewer chose subtitles: nothing is left to decide, and reading the
+    // engine's track getters rebuilds its track lists (apply runs on every
+    // tick, ~8-9/s on Android).
+    if (_user) return;
     final d = decide(
       subs: engine.subtitleTracks,
       activeSub: engine.activeSubtitleTrack,

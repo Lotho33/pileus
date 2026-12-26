@@ -74,6 +74,8 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
       _deniedAt != null &&
       DateTime.now().difference(_deniedAt!) < _retryAfter;
   bool _asking = false;
+  // "Guarda qui" in progress: its chip stays off while it waits for the TV.
+  bool _watching = false;
   bool _online = true;
   Int64 _version = Int64.ZERO;
   int _watchGeneration = 0;
@@ -672,7 +674,7 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
           ActionChip(
             avatar: const Icon(Icons.smartphone_rounded, size: 18),
             label: const Text('Guarda qui'),
-            onPressed: _watchHere,
+            onPressed: _watching ? null : _watchHere,
           ),
         ActionChip(
           avatar: const Icon(Icons.stop_rounded, size: 18),
@@ -703,30 +705,41 @@ class _RemoteControlScreenState extends State<RemoteControlScreen> {
   /// TV's player closes.
   Future<void> _watchHere() async {
     final s = _state;
-    if (s == null) return;
+    if (s == null || _watching) return;
     final t = _target;
     final pos = _position;
+    setState(() => _watching = true);
     RemoteCast.instance.target.value = null;
-    await _send(RemoteCommand(action: RemoteAction.REMOTE_STOP));
-    // Until the TV has closed its player it still holds the profile's
-    // playback ("in riproduzione su un altro dispositivo"): wait for it to
-    // report idle, a few seconds at most.
-    if (t != null) {
-      final until = DateTime.now().add(const Duration(seconds: 5));
-      var version = _version;
-      while (mounted && DateTime.now().isBefore(until)) {
-        try {
-          final r = await _client.watchRemoteState(t.deviceId, version);
-          version = r.version;
-          if (!r.online ||
-              !r.hasState() ||
-              r.state.phase == RemotePlayerState_Phase.IDLE) {
+    try {
+      await _send(RemoteCommand(action: RemoteAction.REMOTE_STOP));
+      // Until the TV has closed its player it still holds the profile's
+      // playback ("in riproduzione su un altro dispositivo"): wait for it to
+      // report idle, a few seconds at most. The cap has to sit on the poll
+      // itself: the server holds each one open for ~25 s (its RPC deadline is
+      // 35 s), so checking the clock only between calls let the first poll
+      // run for its whole hold — the phone sat on the button for tens of
+      // seconds, and a second press opened another poll.
+      if (t != null) {
+        final until = DateTime.now().add(const Duration(seconds: 5));
+        var version = _version;
+        while (mounted && DateTime.now().isBefore(until)) {
+          try {
+            final r = await _client
+                .watchRemoteState(t.deviceId, version)
+                .timeout(until.difference(DateTime.now()));
+            version = r.version;
+            if (!r.online ||
+                !r.hasState() ||
+                r.state.phase == RemotePlayerState_Phase.IDLE) {
+              break;
+            }
+          } catch (_) {
             break;
           }
-        } catch (_) {
-          break;
         }
       }
+    } finally {
+      if (mounted) setState(() => _watching = false);
     }
     if (!mounted) return;
     context.push(

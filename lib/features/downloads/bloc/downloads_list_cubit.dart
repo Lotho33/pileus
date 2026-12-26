@@ -9,6 +9,7 @@ import '../../../core/grpc/grpc_errors.dart';
 import '../../media/data/media_repository.dart';
 import '../data/downloaded_index.dart';
 import '../data/downloads_local_index.dart';
+import '../device/device_downloads.dart';
 import 'downloads_list_state.dart';
 
 /// Drives the "Download" page: one ListDownloads on start, then a poll every
@@ -112,6 +113,11 @@ class DownloadsListCubit extends Cubit<DownloadsListState> {
   Future<void> deleteDownload(String downloadId) async {
     final ok = await _repo.deleteDownload(downloadId);
     await _refresh();
+    // Gone from the server: a copy that never completed can no longer be
+    // resumed from its `.part`, and no screen lists a partial (it has no
+    // local record), so it goes with the download — both the page's "Elimina"
+    // and the TV one are reached here.
+    if (ok) await DeviceDownloads.instance.discardPartial(downloadId);
     // The details screens may offer it again now.
     unawaited(DownloadedIndex.instance.refresh(force: true));
     _refused(ok);

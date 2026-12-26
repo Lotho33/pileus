@@ -9,6 +9,7 @@ import '../core/grpc/auth_interceptor.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/bloc/auth_bloc.dart';
 import '../features/auth/bloc/auth_state.dart';
+import '../features/remote/remote_cast.dart';
 import 'mobile_router.dart';
 
 /// Root of the mobile (phone/tablet) flavor. Deliberately thin: it reuses
@@ -32,6 +33,18 @@ class PileusMobileApp extends StatelessWidget {
                 .setCredentials(state.jwt, state.activeProfileId);
           } else if (state is DevicePairingRequired) {
             getIt<AuthInterceptor>().clear();
+          }
+
+          // "Guarda su TV" (remote_cast.dart) is this session's choice, and
+          // the /player redirect only checks that a target exists: left set,
+          // a logout or a profile switch sends the next session's launches to
+          // the previous session's TV, which answers not_allowed/offline/self
+          // and nothing ever plays on the phone. Same staleness
+          // AuthBloc._resetHomePrefetchBlocs already drops for the home blocs.
+          if (state is DevicePairingRequired ||
+              state is ServerDiscoveryRequired ||
+              state is ProfileSelectionRequired) {
+            RemoteCast.instance.target.value = null;
           }
 
           if (state is DevicePairingRequired) {

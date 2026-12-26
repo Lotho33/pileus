@@ -108,6 +108,8 @@ class ContinueWatchingBloc
       // again, so a title watched once more comes back in the row.
       _removing.remove(key);
     }
+    // The card that asked confirms or denies with this answer.
+    event.outcome?.complete(ok);
     // Refused (session over, profile locked) — put the item back where it
     // was (not at the end) rather than letting it silently disappear. A
     // server that just didn't answer is not a refusal: the repository

@@ -19,8 +19,10 @@ import 'desktop_splash_screen.dart';
 /// Desktop router. Everything the desktop build navigates to is
 /// desktop-native — no dependency on the TV/`lib/features/*/presentation`
 /// screens. Directory/folder items have no dedicated desktop browse screen
-/// yet (the old `/browse` route borrowed the D-pad one and nothing reached
-/// it); wiring one is a pending desktop task.
+/// yet (wiring one, instead of reusing the D-pad `/browse`, is a pending
+/// desktop task) — meanwhile `/browse` is registered below so the shared
+/// openCatalogItem() push a card makes for a directory item lands on a real
+/// page instead of the "Pagina non trovata" error screen.
 final GoRouter desktopRouter = GoRouter(
   initialLocation: '/splash',
   routes: [
@@ -37,6 +39,17 @@ final GoRouter desktopRouter = GoRouter(
         pluginId: state.pathParameters['pluginId']!,
         mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
         preview: state.extra is CatalogItem ? state.extra as CatalogItem : null,
+      ),
+    ),
+    // A directory item id: openCatalogItem() (shared with the desktop card,
+    // hero and quick-info panel) pushes '/browse/<plugin>/<id>' for it on
+    // every platform. Without this route the desktop push fell through to
+    // errorBuilder.
+    GoRoute(
+      path: '/browse/:pluginId/:parentId',
+      builder: (_, state) => DesktopDetailsScreen(
+        pluginId: state.pathParameters['pluginId']!,
+        mediaId: Uri.decodeComponent(state.pathParameters['parentId']!),
       ),
     ),
     GoRoute(

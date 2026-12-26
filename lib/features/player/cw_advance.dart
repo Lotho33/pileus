@@ -217,8 +217,10 @@ Future<_Next?> _findNext(MediaRepository repo, CwAdvanceRequest r) async {
     seasonIds = r.knownSeasonIds;
   }
   if (seasonIds.isEmpty) {
-    // Single-level series: the episodes sit right under it.
-    final eps = episodesOf(await repo.browse(r.pluginId, r.seriesId, ''));
+    // Single-level series: the episodes sit right under it. Cached like the
+    // season reads below — Play already walked this very directory.
+    final eps =
+        episodesOf(await repo.browse(r.pluginId, r.seriesId, '', cache: true));
     final idx = _match(eps, r, target);
     if (idx < 0) return null;
     return idx + 1 < eps.length

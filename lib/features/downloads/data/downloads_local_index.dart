@@ -143,10 +143,21 @@ class LocalDownloadRecord {
 class DownloadsLocalIndex {
   final SharedPreferences _prefs;
   static const _key = 'downloads_local_index';
+  // The parsed index, shared by every instance on the same prefs (the
+  // downloads page's cubit and DeviceDownloads each hold one): the page
+  // re-reads it per row on every rebuild — and every 400 ms while a copy
+  // runs — so parsing per read made one rebuild cost a full jsonDecode
+  // per row. Every _writeAll republishes the full map, so reads still see
+  // this process's latest state — the read-before-write _markAcked relies
+  // on.
+  static final Map<SharedPreferences, Map<String, LocalDownloadRecord>>
+      _memo = {};
 
   DownloadsLocalIndex(this._prefs);
 
-  Map<String, LocalDownloadRecord> _readAll() {
+  Map<String, LocalDownloadRecord> _readAll() => _memo[_prefs] ??= _parseAll();
+
+  Map<String, LocalDownloadRecord> _parseAll() {
     final raw = _prefs.getString(_key);
     if (raw == null || raw.isEmpty) return {};
     try {
@@ -160,8 +171,11 @@ class DownloadsLocalIndex {
     }
   }
 
-  Future<void> _writeAll(Map<String, LocalDownloadRecord> all) => _prefs
-      .setString(_key, jsonEncode(all.map((k, v) => MapEntry(k, v.toJson()))));
+  Future<void> _writeAll(Map<String, LocalDownloadRecord> all) {
+    _memo[_prefs] = all;
+    return _prefs.setString(
+        _key, jsonEncode(all.map((k, v) => MapEntry(k, v.toJson()))));
+  }
 
   LocalDownloadRecord? recordFor(String downloadId) => _readAll()[downloadId];
 
@@ -174,6 +188,22 @@ class DownloadsLocalIndex {
           r
     ]..sort((a, b) => b.fetchedAt.compareTo(a.fetchedAt));
     return out;
+  }
+
+  /// The device's copies of one media that [profileId] may see: what a single
+  /// "already downloaded?" check needs. Same filter as [localCopies] but
+  /// without its sort — a screen of rows asks this per row, and only the
+  /// matching records ever reach the file stat the caller pays for.
+  List<LocalDownloadRecord> copiesOf(
+      String? profileId, String pluginId, String mediaId) {
+    return [
+      for (final r in _readAll().values)
+        if (r.localPath.isNotEmpty &&
+            r.pluginId == pluginId &&
+            r.mediaId == mediaId &&
+            (r.profileId.isEmpty || r.profileId == profileId))
+          r
+    ];
   }
 
   /// Called once the device's own copy of a download is verified complete

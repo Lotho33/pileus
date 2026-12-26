@@ -8,6 +8,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/grpc/auth_interceptor.dart';
 import '../../../core/grpc/grpc_errors.dart' show isUnauthenticated;
 import '../../../core/utils/metrics.dart';
+import '../../../core/watch_next.dart';
 import '../../media/active_plugin_controller.dart';
 import '../../media/bloc/continue_watching_bloc.dart';
 import '../../media/bloc/continue_watching_event.dart';
@@ -169,6 +170,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         () => DiscoveryBloc(
           getIt<MediaRepository>(),
           onSessionExpired: () => add(const SessionExpiredEvent()),
+          onProfileLocked: dispatchProfileLocked,
         ),
         instanceName: key,
       );
@@ -299,15 +301,22 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
               .where((p) => p.profileId == session.lastActiveProfileId)
               .firstOrNull;
       // A remembered default that's PIN-protected and this device isn't
-      // unlocked/trusted for (pinProtected/unlocked are cached snapshots of
-      // ProfileResponse's per-device flags — see LocalProfile's doc) can't
-      // auto-enter: fall through to the picker with the PIN dialog already
-      // open on it instead. The typical case — a trusted family device on
-      // an unprotected or already-trusted profile — is unaffected and
+      // unlocked/trusted for (pinProtected/unlocked/deviceTrusted are cached
+      // snapshots of ProfileResponse's per-device flags — see LocalProfile's
+      // doc) can't auto-enter: fall through to the picker with the PIN dialog
+      // already open on it instead. deviceTrusted has to be checked on its
+      // own because lockProfile (switch-profile/logout) writes unlocked=false
+      // without touching persistent trust, and the server lets a trusted
+      // device straight in without any x-profile-session (proto's
+      // ProfileResponse.unlocked: "no PIN, device trusted, or a valid session
+      // token") — gating on unlocked alone made a trusted family device type
+      // its PIN at every launch. The typical case — a trusted family device
+      // on an unprotected or already-trusted profile — is unaffected and
       // enters exactly as before.
       final lockedDefault = rememberedProfile != null &&
           rememberedProfile.pinProtected &&
-          !rememberedProfile.unlocked;
+          !rememberedProfile.unlocked &&
+          !rememberedProfile.deviceTrusted;
       final defaultProfile = lockedDefault ? null : rememberedProfile;
       Metrics.startupPath(direct: defaultProfile != null);
       if (defaultProfile != null) {
@@ -486,6 +495,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   // the same device) would leave the next home screen looking at whatever
   // the previous session last loaded until a fresh Load*Event resolves.
   Future<void> _resetHomePrefetchBlocs() async {
+    // The Android TV home's "Watch Next" row is the previous profile's: the
+    // blocs below are only re-fed on the next home load, and until then the
+    // system row keeps showing titles this profile must not see (a card
+    // clicked in between is consumed and dropped, see WatchNext.resumePending).
+    WatchNext.clear();
     await getIt.resetLazySingleton<PluginBloc>(
         disposingFunction: (b) => b.close());
     await getIt.resetLazySingleton<ContinueWatchingBloc>(

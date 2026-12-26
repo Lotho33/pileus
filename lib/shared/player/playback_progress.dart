@@ -204,8 +204,12 @@ class PlaybackProgress {
 
   /// See [AudioLangPref.pick] (shared with the TV player).
   void maybeApplyAudioPref(PlayerEngine engine) {
-    final t = _audioPref.pick(engine.audioTracks, engine.activeAudioTrack);
-    if (t != null) engine.selectAudioTrack(t);
+    // Once applied there is nothing to decide, and the engine rebuilds its
+    // track lists on every read (this runs on every engine tick).
+    if (!_audioPref.isDone) {
+      final t = _audioPref.pick(engine.audioTracks, engine.activeAudioTrack);
+      if (t != null) engine.selectAudioTrack(t);
+    }
     // And the forced subtitles of the language heard (forced_subtitles.dart).
     _forcedSubs.apply(engine, args.sourceLabel);
   }

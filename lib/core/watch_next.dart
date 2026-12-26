@@ -80,6 +80,12 @@ class WatchNext {
         .invokeMethod('sync', {'items': data}).catchError((Object _) => null));
   }
 
+  /// Empties the system row, the native side deleting every card it holds.
+  /// Needed whenever a profile is left: [sync] only ever runs on a loaded
+  /// row, so nothing else would tell the TV home that the cards on screen
+  /// belong to whoever just logged out / was switched away from.
+  static void clear() => sync(const []);
+
   /// (plugin, id) of a Watch Next card that opened the app, once — null
   /// when there's none.
   static Future<({String pluginId, String playableId})?> takeLaunch() async {

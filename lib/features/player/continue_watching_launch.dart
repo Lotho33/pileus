@@ -8,9 +8,16 @@ import '../media/plugin_kinds.dart';
 /// silently be missing on another again.
 ///
 /// [posterFallback] is used when the stored row has no poster of its own.
+///
+/// [mediaType] is the *catalog* item's type ('music' for an album): the
+/// player only draws the album artwork instead of a black video surface when
+/// it sees `mediaType == 'music'` (playback_args.dart), and the stored row
+/// has no media-type column — so a resume can only carry it when the screen
+/// launching it still holds the item it came from.
 Map<String, dynamic> continueWatchingPlayerExtra(
   ContinueWatchingItem item, {
   String posterFallback = '',
+  String mediaType = '',
 }) =>
     <String, dynamic>{
       // playableID is the stream id of the source that was playing (it
@@ -33,6 +40,7 @@ Map<String, dynamic> continueWatchingPlayerExtra(
             ? 'music'
             : 'podcast',
       'poster': item.poster.isNotEmpty ? item.poster : posterFallback,
+      if (mediaType.isNotEmpty) 'mediaType': mediaType,
       'parentId': item.parentID,
       if (item.title.isNotEmpty) 'title': item.title,
       // Re-sent on resume so a re-watch keeps refreshing these (the backend's

@@ -54,6 +54,11 @@ class AudioLangPref {
   /// A new stream URL was opened — re-arm [pick].
   void reset() => _applied = false;
 
+  /// [pick] already acted for this stream (or the user picked a track by
+  /// hand): the players skip it instead of re-reading the engine's track
+  /// getters on every tick.
+  bool get isDone => _applied;
+
   /// The user explicitly picked [label] — remember it for this series and
   /// as the profile's default, and stop auto-applying for this stream.
   void remember(String label) {

@@ -16,6 +16,7 @@ import '../../../../core/grpc/clients/media_client.dart';
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/image_sizing.dart';
+import '../../../../shared/utils/back_dispatch.dart';
 import '../../../../shared/widgets/pileus_spinner.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
 import '../../../auth/friendly_error.dart';
@@ -614,6 +615,14 @@ class _TvBarButtonState extends State<_TvBarButton> {
         }
         final k = event.logicalKey;
         if (k == LogicalKeyboardKey.escape || k == LogicalKeyboardKey.goBack) {
+          // This raw Focus sits under the popup's TvFocusable and answers
+          // before it, so it has to spend the press on the gate itself: the
+          // same Android TV Back also arrives on the platform popRoute path,
+          // and without this the route under the popup gets popped too. A held
+          // Back must not close it twice either. See back_dispatch.dart.
+          if (event is KeyRepeatEvent || !consumeBackEvent()) {
+            return KeyEventResult.handled;
+          }
           widget.onBack();
         } else if (k == LogicalKeyboardKey.select ||
             k == LogicalKeyboardKey.enter) {

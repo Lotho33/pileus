@@ -26,6 +26,16 @@ class DeviceTransfer {
   double get fraction => total > 0 ? (received / total).clamp(0.0, 1.0) : 0;
 }
 
+/// One queued copy and the profile that asked for it. The profile is read
+/// here, not when the copy ends: switching profile mid-copy would otherwise
+/// file the copy under the new one, which never asked for it (and the local
+/// list only shows a profile its own).
+class _QueuedCopy {
+  final DownloadInfo info;
+  final String profileId;
+  const _QueuedCopy(this.info, this.profileId);
+}
+
 /// Copies finished server downloads onto this device, on request only: the
 /// server keeps its copy (it stays there for every profile and device until
 /// it expires or is deleted), this just adds one on the phone/PC that plays
@@ -43,7 +53,7 @@ class DeviceDownloads extends ChangeNotifier {
       DownloadsLocalIndex(getIt<SharedPreferences>());
 
   final Map<String, DeviceTransfer> _transfers = {};
-  final List<DownloadInfo> _queue = [];
+  final List<_QueuedCopy> _queue = [];
   final Set<String> _cancelled = {};
   bool _working = false;
 
@@ -67,6 +77,17 @@ class DeviceDownloads extends ChangeNotifier {
     ];
   }
 
+  /// This profile already has a playable copy of [pluginId]/[mediaId] here.
+  /// Only that media's records are stat()ed, so a screen full of rows that
+  /// are not downloaded costs no disk I/O at all.
+  bool hasLocalCopy(String pluginId, String mediaId) {
+    if (!supported || mediaId.isEmpty) return false;
+    final pid = getIt<AuthInterceptor>().profileId;
+    return _index
+        .copiesOf(pid, pluginId, mediaId)
+        .any((r) => localFileExists(r.localPath));
+  }
+
   /// Queues a copy of a completed server download ([DownloadInfo.fileUrl]
   /// set). A second tap on one already queued or running does nothing.
   void start(DownloadInfo info) {
@@ -76,7 +97,7 @@ class DeviceDownloads extends ChangeNotifier {
     if (t != null && t.error.isEmpty) return;
     _cancelled.remove(id);
     _transfers[id] = DeviceTransfer(total: info.fileBytes.toInt());
-    _queue.add(info);
+    _queue.add(_QueuedCopy(info, getIt<AuthInterceptor>().profileId ?? ''));
     notifyListeners();
     unawaited(_pump());
   }
@@ -84,7 +105,7 @@ class DeviceDownloads extends ChangeNotifier {
   /// Stops a copy; its partial file goes too.
   Future<void> cancel(String downloadId) async {
     _cancelled.add(downloadId);
-    _queue.removeWhere((i) => i.downloadId == downloadId);
+    _queue.removeWhere((q) => q.info.downloadId == downloadId);
     _transfers.remove(downloadId);
     notifyListeners();
     final dir = await deviceDownloadsDir();
@@ -100,20 +121,32 @@ class DeviceDownloads extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Drops the leftover `.part` of a copy that never completed. A partial is
+  /// worth keeping only while the download it came from is still on the
+  /// server (the next try resumes from it); once that download is gone there
+  /// is nothing to resume, and since a failed copy leaves no local record no
+  /// screen ever lists it — the bytes would stay on the disk for good.
+  Future<void> discardPartial(String downloadId) async {
+    if (!supported) return;
+    final dir = await deviceDownloadsDir();
+    if (dir == null) return;
+    await deleteLocalFile(_partPath(dir, downloadId));
+  }
+
   Future<void> _pump() async {
     if (_working) return;
     _working = true;
     try {
       while (_queue.isNotEmpty) {
-        final info = _queue.removeAt(0);
-        await _copy(info);
+        final q = _queue.removeAt(0);
+        await _copy(q.info, q.profileId);
       }
     } finally {
       _working = false;
     }
   }
 
-  Future<void> _copy(DownloadInfo info) async {
+  Future<void> _copy(DownloadInfo info, String profileId) async {
     final id = info.downloadId;
     if (_cancelled.contains(id)) return;
     final total = info.fileBytes.toInt();
@@ -148,7 +181,7 @@ class DeviceDownloads extends ChangeNotifier {
       await _index.markFetched(
         info,
         localPath: finalPath,
-        profileId: getIt<AuthInterceptor>().profileId ?? '',
+        profileId: profileId,
         fileBytes: total > 0 ? total : await localFileLength(finalPath),
       );
       _transfers.remove(id);

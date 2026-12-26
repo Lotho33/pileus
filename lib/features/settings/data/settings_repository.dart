@@ -235,8 +235,8 @@ class SettingsRepository {
   static String _blobKey(String pid) => '$_kProfilePrefsBlob@$pid';
   // Set when a push is attempted, cleared when it succeeds. A profile whose
   // flag is still set on the next sync has local edits that never reached
-  // the server — they get retried instead of being overwritten by the
-  // (older) server copy.
+  // the server — they get retried, unless another device of the same profile
+  // wrote a newer value in the meantime (see cacheProfilePrefsBlob).
   static String _dirtyKey(String pid) => '$_kProfilePrefsBlob.dirty@$pid';
 
   void _push(String pid, String json) {
@@ -271,30 +271,64 @@ class SettingsRepository {
   /// gets back.
   ///
   /// - If this device still has an un-pushed local edit for the profile
-  ///   (dirty flag set), the local copy wins: retry the push, keep local.
-  ///   Last-write-wins is fine here — one person per profile.
+  ///   (dirty flag set) *and* that edit is still the newest one, the local
+  ///   copy wins: retry the push, keep local. Last-write-wins is fine here —
+  ///   one person per profile.
+  /// - Else if the server copy is newer (another device of the same profile
+  ///   wrote while this one was offline), the local copy is stale: adopt the
+  ///   server's instead of pushing the stale one over it.
   /// - Else if the server has nothing yet but the profile has local
   ///   `key@$pid` subtitle values (set before prefs became server-synced),
   ///   seed the blob from them and push once (one-time migration).
+  /// - Else if the server's blob is empty but stamped, and not older than the
+  ///   local one, the person undid the last customisation on another device
+  ///   (e.g. showed the only hidden plugin again): adopt it.
+  /// - Else if the server has nothing yet but this device holds a blob, keep
+  ///   that one and push it back: an empty server blob also means the server
+  ///   lost the prefs (reset, restore from an older backup), and writing the
+  ///   empty copy over the local one would silently drop the plugin order,
+  ///   the hidden plugins and the preferred language, which live only there.
   /// - Else adopt the server copy.
   Future<void> cacheProfilePrefsBlob(String profileId, String prefsJson) async {
-    if (_prefs.getBool(_dirtyKey(profileId)) ?? false) {
-      final localJson = _prefs.getString(_blobKey(profileId)) ?? '{}';
+    final localJson = _prefs.getString(_blobKey(profileId)) ?? '{}';
+    final local = ProfilePrefs.fromJson(localJson);
+    final server = ProfilePrefs.fromJson(prefsJson);
+    // A dirty flag only says the push never landed, not that this copy is
+    // the newest: while it was offline another device may have written. The
+    // blobs' updatedAt breaks the tie; only compare when both carry one, so
+    // an edit saved by a build that did not stamp yet keeps being retried.
+    final bothStamped = local.updatedAt != null && server.updatedAt != null;
+    final serverIsNewer = bothStamped && server.updatedAt! > local.updatedAt!;
+    if ((_prefs.getBool(_dirtyKey(profileId)) ?? false) && !serverIsNewer) {
       _push(profileId, localJson);
-      _applyBlob(profileId, ProfilePrefs.fromJson(localJson));
+      _applyBlob(profileId, local);
       return;
     }
-    var prefs = ProfilePrefs.fromJson(prefsJson);
+    var prefs = server;
     if (prefs.isEmpty) {
       final seeded = _seedFromLocal(profileId);
       if (!seeded.isEmpty) {
         prefs = seeded;
         await _prefs.setBool(_dirtyKey(profileId), true);
         _push(profileId, seeded.toJson());
+      } else if (!local.isEmpty && !_clearedSince(local, server)) {
+        // The server came back with nothing for a profile this device has
+        // already customised: the local blob is the only copy left, so it is
+        // kept and pushed back instead of being overwritten with '{}'.
+        prefs = local;
+        await _prefs.setBool(_dirtyKey(profileId), true);
+        _push(profileId, local.toJson());
       }
     }
     await _prefs.setString(_blobKey(profileId), prefs.toJson());
     _applyBlob(profileId, prefs);
+  }
+
+  /// Whether the empty [server] blob is an edit made after [local], rather than
+  /// a blob the server never had or lost: those carry no stamp.
+  static bool _clearedSince(ProfilePrefs local, ProfilePrefs server) {
+    final cleared = server.updatedAt;
+    return cleared != null && cleared >= (local.updatedAt ?? 0);
   }
 
   void _applyBlob(String profileId, ProfilePrefs prefs) {
@@ -317,7 +351,8 @@ class SettingsRepository {
   Future<void> _updateBlob(ProfilePrefs Function(ProfilePrefs) f) async {
     final pid = _pid();
     if (pid.isEmpty) return;
-    final next = f(_blob);
+    final next =
+        f(_blob).copyWith(updatedAt: DateTime.now().millisecondsSinceEpoch);
     _cachedBlobPid = pid;
     _cachedBlob = next;
     final json = next.toJson();

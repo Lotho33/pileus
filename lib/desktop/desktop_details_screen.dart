@@ -29,6 +29,7 @@ import '../features/media/data/media_repository.dart';
 import '../features/player/continue_watching_launch.dart';
 import '../features/player/episode_poster.dart';
 import '../features/player/resolve_and_play.dart';
+import '../features/player/resume_lookup.dart';
 import '../features/player/source_continuity.dart' show defaultPlayStreamId;
 import '../features/player/stream_warmer.dart';
 import '../features/media/episode_kind.dart';
@@ -39,6 +40,7 @@ import '../shared/widgets/error_retry_view.dart';
 import '../shared/widgets/meta_line.dart';
 import 'widgets/bleed_backdrop.dart';
 import '../shared/widgets/music_details_view.dart';
+import 'widgets/desktop_card.dart';
 import '../shared/widgets/my_list_button.dart';
 import '../shared/widgets/trailer_button.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
@@ -131,6 +133,15 @@ class _Body extends StatelessWidget {
 
   bool get _isSeries =>
       item.mediaType == 'series' || (details?.hasSeries() ?? false);
+
+  /// A plain folder: a plugin's `is_dir` node (a "Cartelle" catalog, a grouped
+  /// season, a playlist). GetDetails answers it with the bare item, so the
+  /// movie branch below would offer a Play on the folder id — never playable
+  /// — and never show what is inside. The TV/mobile details screen falls back
+  /// to directory browsing for the same shape (details_screen.dart); on
+  /// desktop `/browse/<plugin>/<id>` lands here, so the children are rendered
+  /// instead of the movie actions.
+  bool get _isDirectory => item.isDir && !_isSeries;
 
   String get _plot {
     final d = details;
@@ -312,6 +323,7 @@ class _Body extends StatelessWidget {
                 item: item,
                 seasons: _seasons,
                 isSeries: _isSeries,
+                isDirectory: _isDirectory,
                 plot: _plot,
                 genres: _genres,
                 details: details,
@@ -330,6 +342,8 @@ class _Body extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (_isDirectory)
+                          _DesktopDirectoryGrid(pluginId: pluginId, item: item),
                         if (_isSeries && _seasons.isNotEmpty)
                           _DesktopSeasons(
                             seasons: _seasons,
@@ -366,6 +380,8 @@ class _Header extends StatelessWidget {
   final CatalogItem item;
   final List<SeasonInfo> seasons;
   final bool isSeries;
+  /// A plain folder: no action of its own, its grid below is the only one.
+  final bool isDirectory;
   final String plot;
   final List<String> genres;
   final DetailsResponse? details;
@@ -384,6 +400,7 @@ class _Header extends StatelessWidget {
     required this.item,
     required this.seasons,
     required this.isSeries,
+    required this.isDirectory,
     required this.plot,
     required this.genres,
     this.details,
@@ -480,7 +497,9 @@ class _Header extends StatelessWidget {
             const SizedBox(width: 160, child: LinearProgressIndicator()),
           ],
           SizedBox(height: big ? 22 : 16),
-          if (isSeries)
+          if (isDirectory)
+            const SizedBox.shrink()
+          else if (isSeries)
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -708,21 +727,18 @@ class _PlayButtonState extends State<_PlayButton> {
 
   Future<void> _checkResume() async {
     try {
-      final repo = getIt<MediaRepository>();
-      final items = widget.isSeries
-          ? await repo.getContinueWatching(
-              pluginId: widget.pluginId, parentId: widget.item.id)
-          : await repo.getContinueWatching(pluginId: widget.pluginId);
+      // Shared with the mobile and TV details pages — see resume_lookup.dart:
+      // a movie row is keyed by the stream id that was playing, not by the
+      // catalog id, and it sits inside a 100-row window.
+      final match = await findResumeEntry(getIt<MediaRepository>(),
+          pluginId: widget.pluginId,
+          itemId: widget.item.id,
+          isSeries: widget.isSeries);
       if (!mounted) return;
-      final match = widget.isSeries
-          ? items.firstOrNull
-          : items
-              .where(
-                  (i) => i.parentID.isEmpty && i.playableID == widget.item.id)
-              .firstOrNull;
       // A "next episode" row parked at ~31s just to clear mycelium's
       // progress_time>=30 filter (see PlaybackProgress.maybeClear) isn't a
       // real resume point — same guard the home Continue Watching card uses.
+      // A movie row already passed it inside findResumeEntry.
       final isRealProgress =
           match != null && !(match.totalTime <= 0 && match.progressTime <= 35);
       if (isRealProgress && mounted) setState(() => _resume = match);
@@ -744,7 +760,8 @@ class _PlayButtonState extends State<_PlayButton> {
       GoRouter.of(context),
       '/player/${widget.pluginId}/${Uri.encodeComponent(resume.playableID)}',
       extra: continueWatchingPlayerExtra(resume,
-          posterFallback: widget.item.posterUrl),
+          posterFallback: widget.item.posterUrl,
+          mediaType: widget.item.mediaType),
     );
   }
 
@@ -843,6 +860,9 @@ class _DesktopSeasonsState extends State<_DesktopSeasons> {
   int _sel = 0;
   int _shown = _pageSize;
   final _cache = <String, List<EpisodeInfo>>{};
+  // Seasons whose last Browse failed — never cached as an empty list, which
+  // would make _load's containsKey guard refuse to fetch them again.
+  final _failed = <String>{};
   bool _busy = false;
   ScrollPosition? _scrollPos;
 
@@ -945,13 +965,16 @@ class _DesktopSeasonsState extends State<_DesktopSeasons> {
 
   Future<void> _load(SeasonInfo s) async {
     if (_cache.containsKey(s.directoryId)) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _failed.remove(s.directoryId);
+    });
     try {
       final b = await getIt<MediaRepository>()
           .browse(widget.pluginId, s.directoryId, '', cache: true);
       _cache[s.directoryId] = b.episodes;
     } catch (_) {
-      _cache[s.directoryId] = const [];
+      _failed.add(s.directoryId);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -1004,6 +1027,26 @@ class _DesktopSeasonsState extends State<_DesktopSeasons> {
           const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_failed.contains(season.directoryId))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                // Not the SnackBar's "Impossibile caricare gli episodi: ..."
+                // wording: both can be on screen at once (a failing Play over
+                // a failed season) and they are different failures.
+                const Expanded(
+                  child: Text('Stagione non caricata.',
+                      style: TextStyle(color: AppTheme.textMid)),
+                ),
+                TextButton.icon(
+                  onPressed: () => _load(season),
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Riprova'),
+                ),
+              ],
+            ),
           )
         else if (eps.isEmpty)
           const Padding(
@@ -1182,6 +1225,153 @@ class _EpisodeCardState extends State<_EpisodeCard> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A plain folder's own contents. `/browse/<plugin>/<id>` — the route a card,
+/// a hero or the quick-info panel pushes for an `is_dir` item — builds this
+/// screen, and GetDetails answers a folder with the bare item, so the children
+/// only come from Browse(): the call the TV/mobile browse screen makes.
+class _DesktopDirectoryGrid extends StatefulWidget {
+  final String pluginId;
+  final CatalogItem item;
+
+  const _DesktopDirectoryGrid({
+    required this.pluginId,
+    required this.item,
+  });
+
+  @override
+  State<_DesktopDirectoryGrid> createState() => _DesktopDirectoryGridState();
+}
+
+class _DesktopDirectoryGridState extends State<_DesktopDirectoryGrid> {
+  List<CatalogItem> _items = const [];
+  bool _busy = true;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    try {
+      final b = await getIt<MediaRepository>()
+          .browse(widget.pluginId, widget.item.id, '');
+      if (!mounted) return;
+      setState(() {
+        // Episodes first, items as fallback — the same rule every other
+        // Browse() consumer follows (DiscoveryBloc's LoadBrowseEvent): a
+        // folder with no seasons answers on the `episodes` channel with an
+        // empty `items`.
+        _items = b.episodes.isNotEmpty
+            ? [
+                for (final e in b.episodes)
+                  CatalogItem(
+                    id: e.id,
+                    title: e.title,
+                    mediaType: 'episode',
+                    posterUrl: e.thumbnailUrl,
+                    extra: e.extra.entries,
+                  )
+              ]
+            : b.items;
+        _busy = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _failed = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const cardW = 150.0;
+    const capSize = 13.0;
+    const gap = 14.0;
+    final capH = captionBoxHeight(context, capSize);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 8, bottom: 12),
+          child: Text('Contenuti',
+              style: TextStyle(
+                  color: AppTheme.textHigh,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700)),
+        ),
+        if (_busy)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_failed)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                // Not the SnackBar's "Impossibile caricare gli episodi: ..."
+                // wording: the two failures are different.
+                const Expanded(
+                  child: Text('Contenuto non caricato.',
+                      style: TextStyle(color: AppTheme.textMid)),
+                ),
+                TextButton.icon(
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Riprova'),
+                ),
+              ],
+            ),
+          )
+        else if (_items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Text('Nessun contenuto.',
+                style: TextStyle(color: AppTheme.textMid)),
+          )
+        else
+          LayoutBuilder(builder: (context, c) {
+            final cols =
+                ((c.maxWidth + gap) / (cardW + gap)).floor().clamp(1, 12);
+            final cellW = ((c.maxWidth - gap * (cols - 1)) / cols)
+                .clamp(90.0, cardW);
+            // + 8 gap + 24 headroom so the card's hover scale / shadow isn't
+            // clipped, as in the home rows.
+            final rowH = cellW * 3 / 2 + 8 + capH + 24;
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                mainAxisExtent: rowH,
+                mainAxisSpacing: gap,
+                crossAxisSpacing: gap,
+              ),
+              itemCount: _items.length,
+              // A nested folder card pushes '/browse/...' again, so the grid
+              // is what makes a whole folder tree reachable on desktop.
+              itemBuilder: (_, i) => DesktopCard(
+                pluginId: widget.pluginId,
+                item: _items[i],
+                width: cellW,
+                titleSize: capSize,
+                captionHeight: capH,
+              ),
+            );
+          }),
+      ],
     );
   }
 }

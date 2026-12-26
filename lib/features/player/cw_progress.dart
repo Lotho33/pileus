@@ -219,6 +219,10 @@ class ContinueWatchingTracker {
     if (_cleared || isLive || !enabled) return null;
     if (duration.inSeconds <= 0) return null;
     final frac = position.inSeconds / duration.inSeconds;
+    // Below the lowest threshold neither branch can fire, and this runs on
+    // every position tick: don't rebuild the snapshot (nor look the
+    // repository up) for a tick that can only end in null anyway.
+    if (frac < kCwRollForwardThreshold) return null;
     final s = snapshot();
     final repo = _r;
     if (s.hasSameSeasonNext && frac >= kCwRollForwardThreshold) {

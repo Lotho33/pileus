@@ -146,10 +146,23 @@ class DownloadOptionsSubmitted extends DownloadOptionsState {
 /// retry (see grpc_errors.dart's isFailedPrecondition doc). [created] holds
 /// whatever earlier items in a batch already succeeded before this one
 /// failed, so the caller can still surface those instead of losing them.
+///
+/// [retryable] is false for that one deliberate dead end. Every other
+/// failure a submit can hit (server unreachable, timeout, connection dropped
+/// halfway) is transient, and grpcMessage's own text for those already ends
+/// with "Riprova." — when [retryable] is true the sheet/screen has to offer
+/// that retry (DownloadOptionsCubit.retryAfterFailure) instead of only a
+/// "Chiudi" that throws the user's variant/audio/subtitles/schedule away.
 class DownloadOptionsSubmitFailed extends DownloadOptionsState {
   final String message;
   final List<DownloadInfo> created;
-  const DownloadOptionsSubmitFailed(this.message, {this.created = const []});
+  final bool retryable;
+  const DownloadOptionsSubmitFailed(this.message,
+      {this.created = const [], this.retryable = false});
   @override
-  List<Object?> get props => [message, created.map((d) => d.downloadId).toList()];
+  List<Object?> get props => [
+        message,
+        created.map((d) => d.downloadId).toList(),
+        retryable,
+      ];
 }

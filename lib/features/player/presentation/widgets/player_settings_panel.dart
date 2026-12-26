@@ -222,6 +222,26 @@ class PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
     });
   }
 
+  // Down from the header X: in the master view that is the Volume row, but
+  // the master list is off-tree while a category is open, so there the row is
+  // a detached node and the press is swallowed, leaving the focus stuck on X
+  // — hand it to the open list's first option instead.
+  void _headerDown() {
+    if (_view == _PanelView.detail) {
+      final entry = switch (_detailCategory!) {
+        _SettingsCategory.language => _langFirstFn,
+        _SettingsCategory.audio => _audioFirstFn,
+        _SettingsCategory.video => _videoFirstFn,
+        _SettingsCategory.format => _formatFirstFn,
+        _SettingsCategory.speed => _speedFirstFn,
+        _SettingsCategory.subtitles => _subsFirstFn,
+      };
+      entry.requestFocus();
+      return;
+    }
+    _volumeRowFn.requestFocus();
+  }
+
   void _returnToMaster({FocusNode? focusRow}) {
     final row = focusRow ??
         switch (_detailCategory) {
@@ -270,7 +290,7 @@ class PlayerSettingsPanelState extends State<PlayerSettingsPanel> {
                 _PanelHeader(
                   onClose: widget.onClose,
                   closeFocusNode: _closeFn,
-                  onDown: () => _volumeRowFn.requestFocus(),
+                  onDown: _headerDown,
                 ),
                 const Divider(color: _dividerColor, height: 1),
                 Expanded(
@@ -776,8 +796,10 @@ class _TrackTile extends StatelessWidget {
         });
       },
       builder: (context, focused) => Container(
+        // The highlight is the ListTile's own tileColor: a background on this
+        // wrapper would sit between the tile and the panel's Material, hiding
+        // its background and ink splash (ListTile's debug assertion).
         decoration: BoxDecoration(
-          color: focused ? AppTheme.textHigh.withValues(alpha: 0.08) : null,
           border: Border(
             left: BorderSide(
               color: focused ? AppTheme.primary : Colors.transparent,
@@ -786,6 +808,7 @@ class _TrackTile extends StatelessWidget {
           ),
         ),
         child: ListTile(
+          tileColor: focused ? AppTheme.textHigh.withValues(alpha: 0.08) : null,
           minTileHeight: AppScale.space(context, 64),
           contentPadding:
               EdgeInsets.symmetric(horizontal: AppScale.space(context, 20) - 3),

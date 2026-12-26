@@ -73,7 +73,8 @@ void main() {
     expect(logoMetaPending(_item(meta: measured)), isFalse);
     expect(logoMetaPending(_item(logo: '')), isFalse);
     expect(logoMetaPending(_item(logo: 'https://x/a.svg')), isFalse);
-    expect(logoMetaPending(_item(logo: 'https://image.tmdb.org/t/p/w500/a.svg')),
+    expect(
+        logoMetaPending(_item(logo: 'https://image.tmdb.org/t/p/w500/a.svg')),
         isTrue);
   });
 
@@ -89,7 +90,7 @@ void main() {
 
   test('a fresh cached row with an unmeasured logo is revalidated', () async {
     final row = jsonEncode({
-      'screenEndpoint': 'a/top/1',
+      'screenEndpoint': '/a/top/1',
       'jsonLayoutStructure': jsonEncode({
         'items': [
           {
@@ -104,7 +105,8 @@ void main() {
       }),
       'cachedAtTimestamp': DateTime.now().millisecondsSinceEpoch ~/ 1000 - 60,
     });
-    await start([_item(meta: measured)], stored: {'layoutcache:a/top/1': row});
+    // No credentials on this harness's interceptor → empty profile prefix.
+    await start([_item(meta: measured)], stored: {'layoutcache:/a/top/1': row});
     final r = await repo.getCatalog('a', 'top');
     expect(r.fromCache, isTrue);
     expect(r.stale, isTrue);
@@ -135,8 +137,8 @@ void main() {
           item: _item(), series: SeriesDetails(logoUrl: 'https://x/logo.png')),
       DetailsResponse(
           item: _item(meta: measured),
-          series: SeriesDetails(
-              logoUrl: 'https://x/logo.png', logoMeta: measured)),
+          series:
+              SeriesDetails(logoUrl: 'https://x/logo.png', logoMeta: measured)),
     ]);
     // Past the short life of an unmeasured answer in the session cache.
     final bloc = DetailsBloc(repo, refreshLogoMeta: true)

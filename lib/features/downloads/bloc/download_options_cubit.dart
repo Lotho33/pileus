@@ -84,6 +84,13 @@ class DownloadBatchGroup {
 class DownloadOptionsCubit extends Cubit<DownloadOptionsState> {
   final MediaRepository _repo;
   final String pluginId;
+  // The picker exactly as the last confirm saw it, so a failed submit can
+  // hand it back through retryAfterFailure() instead of dropping the
+  // choices when the sheet closes. Every mutator bails unless the state is
+  // Ready, and Ready is only ever emitted by load() (which rebuilds it from
+  // a fresh GetDownloadOptions) or by retryAfterFailure() itself, so this
+  // can never be stale.
+  DownloadOptionsReady? _lastReady;
 
   DownloadOptionsCubit(this._repo, {required this.pluginId})
       : super(const DownloadOptionsLoading());
@@ -190,6 +197,7 @@ class DownloadOptionsCubit extends Cubit<DownloadOptionsState> {
   Future<void> confirmSingle(DownloadTarget target) async {
     final s = state;
     if (s is! DownloadOptionsReady) return;
+    _lastReady = s;
     emit(const DownloadOptionsSubmitting(done: 0, total: 1));
     try {
       final info = await _repo.createDownload(CreateDownloadRequest(
@@ -215,7 +223,8 @@ class DownloadOptionsCubit extends Cubit<DownloadOptionsState> {
       emit(DownloadOptionsSubmitted([info]));
     } catch (e) {
       if (isClosed) return;
-      emit(DownloadOptionsSubmitFailed(grpcMessage(e)));
+      emit(DownloadOptionsSubmitFailed(grpcMessage(e),
+          retryable: !isFailedPrecondition(e)));
     }
   }
 
@@ -228,6 +237,7 @@ class DownloadOptionsCubit extends Cubit<DownloadOptionsState> {
   Future<void> confirmBatch(List<DownloadTarget> targets) async {
     final s = state;
     if (s is! DownloadOptionsReady || targets.isEmpty) return;
+    _lastReady = s;
     emit(DownloadOptionsSubmitting(done: 0, total: targets.length));
     try {
       final resp = await _repo.createDownloads(CreateDownloadsRequest(
@@ -260,7 +270,20 @@ class DownloadOptionsCubit extends Cubit<DownloadOptionsState> {
           serverEstimatedTotalBytes: resp.estimatedTotalBytes.toInt()));
     } catch (e) {
       if (isClosed) return;
-      emit(DownloadOptionsSubmitFailed(grpcMessage(e)));
+      emit(DownloadOptionsSubmitFailed(grpcMessage(e),
+          retryable: !isFailedPrecondition(e)));
     }
+  }
+
+  /// Back to the picker after a failed submit — the failure pane's
+  /// "Riprova" — keeping the variant/audio/subtitles/schedule the user had
+  /// chosen selected instead of making them re-pick everything once the
+  /// sheet is reopened. No-op unless a submit actually failed; a
+  /// FAILED_PRECONDITION refusal never reaches here (retrying that one just
+  /// fails the same way again, see grpc_errors.dart's isFailedPrecondition).
+  void retryAfterFailure() {
+    final ready = _lastReady;
+    if (state is! DownloadOptionsSubmitFailed || ready == null) return;
+    emit(ready);
   }
 }

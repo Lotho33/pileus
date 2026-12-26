@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -23,9 +25,18 @@ class _MobilePairingScreenState extends State<MobilePairingScreen> {
   final _ctrl = TextEditingController();
   bool _busy = false;
   String? _error;
+  // The pairing RPC is only bounded by AuthGrpcClient's 20 s deadline, so
+  // against a server that accepts the connection and never answers the
+  // «Conferma» button is a silent spinner for that whole window. Say
+  // something after a few seconds — and point at the escape the screen
+  // already offers — instead of leaving the user with nothing to read.
+  static const _slowPairing = Duration(seconds: 6);
+  Timer? _slowTimer;
+  bool _slow = false;
 
   @override
   void dispose() {
+    _slowTimer?.cancel();
     _ctrl.dispose();
     super.dispose();
   }
@@ -36,6 +47,12 @@ class _MobilePairingScreenState extends State<MobilePairingScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _slow = false;
+    });
+    _slowTimer?.cancel();
+    _slowTimer = Timer(_slowPairing, () {
+      if (!mounted || !_busy) return;
+      setState(() => _slow = true);
     });
     getIt<AuthBloc>().add(AuthenticateDeviceEvent(code));
   }
@@ -46,8 +63,10 @@ class _MobilePairingScreenState extends State<MobilePairingScreen> {
       bloc: getIt<AuthBloc>(),
       listener: (context, state) {
         if (state is AuthError) {
+          _slowTimer?.cancel();
           setState(() {
             _busy = false;
+            _slow = false;
             _error = friendlyPairingErrorMessage(state.message);
           });
         }
@@ -105,6 +124,16 @@ class _MobilePairingScreenState extends State<MobilePairingScreen> {
                       : const Text('Conferma'),
                 ),
                 const SizedBox(height: 8),
+                if (_busy && _slow)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Il server non risponde: l\'operazione è ancora in corso, '
+                      'oppure usa «Cambia server».',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppTheme.textMid, fontSize: 13),
+                    ),
+                  ),
                 TextButton(
                   onPressed: () =>
                       getIt<AuthBloc>().add(const ChangeServerEvent()),

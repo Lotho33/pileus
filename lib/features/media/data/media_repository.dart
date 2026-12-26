@@ -86,7 +86,9 @@ class MediaRepository {
   // Sentinel: cacheTtlSeconds = -1 means "bypass cache entirely" (live/dynamic).
   static const int _noCache = -1;
   // Bump this when the cache schema or field names change to force a full wipe.
-  static const int _cacheVersion = 14;
+  // 15: catalog rows gained the profile prefix — the rows written before it
+  // were keyed without one, so they'd otherwise linger as unreachable garbage.
+  static const int _cacheVersion = 15;
   static const String _cacheVersionKey = '__cache_version__';
 
   // Every LayoutCache row lives under 'layoutcache:$screenEndpoint' — this
@@ -299,7 +301,14 @@ class MediaRepository {
         stale: false,
       );
     }
-    final endpoint = '$pluginId/$catalogId/$page';
+    // Per profile: a catalog answer depends on the active profile's own
+    // plugin settings, and on web every profile shares one localStorage.
+    // Unscoped, the row profile A wrote was served to profile B on the next
+    // switch — and DiscoveryBloc only re-fetches a `stale` row, so B kept A's
+    // home until the TTL expired. Same profile scoping as the browse/details
+    // and plugin-list caches below.
+    final endpoint =
+        '${_interceptor.profileId ?? ''}/$pluginId/$catalogId/$page';
     final skipCache = ttlSeconds == _noCache;
 
     if (!skipCache && !forceRefresh) {
@@ -355,12 +364,18 @@ class MediaRepository {
   final Map<String, Future<SearchFiltersResponse>> _filtersInFlight = {};
 
   Future<SearchFiltersResponse> getSearchFilters(String pluginId) {
-    final cached = _filtersCache[pluginId];
+    _checkSessionClient();
+    // Keyed by profile like browse/getStreams/details: a profile switch only
+    // swaps the interceptor credentials, so _checkSessionClient clears
+    // nothing — an unscoped key would hand the next profile the previous
+    // one's filters for the whole TTL (the in-flight future included).
+    final key = '${_interceptor.profileId ?? ''}|$pluginId';
+    final cached = _filtersCache[key];
     if (cached != null &&
         DateTime.now().difference(cached.$2) < _filtersCacheTtl) {
       return Future.value(cached.$1);
     }
-    return _filtersInFlight[pluginId] ??= _fetchAndCacheFilters(pluginId);
+    return _filtersInFlight[key] ??= _fetchAndCacheFilters(pluginId, key);
   }
 
   // Not a `.then().whenComplete(() => _filtersInFlight.remove(id))` chain:
@@ -369,16 +384,25 @@ class MediaRepository {
   // waited on itself and never completed. Every first open of a plugin's
   // search sat on the Filtri spinner (retryNow joined the stuck call); only
   // a later screen, served from _filtersCache, saw the filters.
-  Future<SearchFiltersResponse> _fetchAndCacheFilters(String pluginId) async {
+  //
+  // `client` is captured for the server-switch guard below: the call may still
+  // be on the wire when _checkSessionClient() drops the caches and the
+  // single-flight maps, and its answer belongs to the server that was left —
+  // caching it would hand the next reader the old server's filters for the
+  // whole TTL, and the `finally` would evict the in-flight entry a fresh call
+  // has taken over. Same guard in the other three _fetchAndCache* below.
+  Future<SearchFiltersResponse> _fetchAndCacheFilters(
+      String pluginId, String key) async {
+    final client = _client;
     try {
-      final resp = await _client
+      final resp = await client
           .getSearchFilters(SearchFiltersRequest(pluginId: pluginId));
-      if (resp.filters.isNotEmpty) {
-        _filtersCache[pluginId] = (resp, DateTime.now());
+      if (identical(client, _client) && resp.filters.isNotEmpty) {
+        _filtersCache[key] = (resp, DateTime.now());
       }
       return resp;
     } finally {
-      _filtersInFlight.remove(pluginId);
+      if (identical(client, _client)) _filtersInFlight.remove(key);
     }
   }
 
@@ -454,7 +478,12 @@ class MediaRepository {
   // queue, and refreshes the cache for everyone else.
   Future<DetailsResponse> getDetails(String pluginId, String mediaId,
       {bool urgent = false, bool fresh = false}) async {
-    final key = '$pluginId|$mediaId';
+    _checkSessionClient();
+    // Keyed by profile like browse/getStreams: a profile switch swaps the
+    // interceptor in place without rebuilding the client, so _checkSessionClient
+    // never clears these — an unscoped key would hand the next profile the
+    // previous one's plot/poster/vote for the whole TTL (in flight included).
+    final key = '${_interceptor.profileId ?? ''}|$pluginId|$mediaId';
     final cached = _detailsCache[key];
     if (!fresh &&
         cached != null &&
@@ -496,15 +525,16 @@ class MediaRepository {
 
   Future<DetailsResponse> _fetchAndCacheDetails(
       String pluginId, String mediaId, String key) async {
+    final client = _client;
     try {
-      final resp = await _client
+      final resp = await client
           .getDetails(DetailsRequest(pluginId: pluginId, mediaId: mediaId));
-      if (_detailsHasPayload(resp)) {
+      if (identical(client, _client) && _detailsHasPayload(resp)) {
         _putCapped(_detailsCache, key, resp, at: _detailsCachedAt(resp));
       }
       return resp;
     } finally {
-      _detailsInFlight.remove(key);
+      if (identical(client, _client)) _detailsInFlight.remove(key);
     }
   }
 
@@ -542,16 +572,18 @@ class MediaRepository {
 
   Future<BrowseResponse> _fetchAndCacheBrowse(
       String pluginId, String parentId, String childId, String key) async {
+    final client = _client;
     try {
-      final resp = await _client.browse(BrowseRequest(
+      final resp = await client.browse(BrowseRequest(
           pluginId: pluginId, parentId: parentId, childId: childId));
       rememberEpisodeKinds(pluginId, resp);
-      if (resp.items.isNotEmpty || resp.episodes.isNotEmpty) {
+      if (identical(client, _client) &&
+          (resp.items.isNotEmpty || resp.episodes.isNotEmpty)) {
         _putCapped(_browseCache, key, resp);
       }
       return resp;
     } finally {
-      _browseInFlight.remove(key);
+      if (identical(client, _client)) _browseInFlight.remove(key);
     }
   }
 
@@ -575,8 +607,22 @@ class MediaRepository {
     _sessionClient = c;
     _streamsCache.clear();
     _browseCache.clear();
+    // Same reason for details and filters: they hold the old server's
+    // titles/plots and image URLs, and that server's plugin's filters.
+    _detailsCache.clear();
+    _filtersCache.clear();
     _warmUnsupported = false;
     _warmDisabledPlugins.clear();
+    // The single-flight maps too, for the same reason: a call still on the
+    // wire over the old channel is reachable under the very same key, so the
+    // retry a user makes while watching the spinner (Play pressed again, title
+    // reopened) rejoined that future instead of asking the new server — no RPC
+    // reached the new one, and the screen sat on the spinner until the dead
+    // channel's deadline hit, then drew the old server's content.
+    _streamsInFlight.clear();
+    _browseInFlight.clear();
+    _detailsInFlight.clear();
+    _filtersInFlight.clear();
   }
 
   Future<StreamsResponse> getStreams(String pluginId, String mediaId) async {
@@ -597,15 +643,18 @@ class MediaRepository {
   // Plain async/await + try/finally — see _fetchAndCacheDetails.
   Future<StreamsResponse> _fetchAndCacheStreams(
       String pluginId, String mediaId, String key) async {
+    final client = _client;
     try {
-      final resp = await _client
+      final resp = await client
           .getStreams(StreamsRequest(pluginId: pluginId, mediaId: mediaId));
       // An empty list can be a plugin that isn't ready yet — never let it
       // stick (same rule as the search filters).
-      if (resp.sources.isNotEmpty) _putCapped(_streamsCache, key, resp);
+      if (identical(client, _client) && resp.sources.isNotEmpty) {
+        _putCapped(_streamsCache, key, resp);
+      }
       return resp;
     } finally {
-      _streamsInFlight.remove(key);
+      if (identical(client, _client)) _streamsInFlight.remove(key);
     }
   }
 

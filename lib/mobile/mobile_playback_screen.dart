@@ -203,6 +203,12 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   // episode_poster.dart's numberForEpisode().
   late List<int> _curEpisodeNumbers;
   late List<int> _curSeasonNumbers;
+  // The series' season directory ids/labels — what a season crossing needs.
+  // widget.args holds the launch values only and a Continue Watching resume
+  // carries none (continue_watching_launch.dart), so these start empty on
+  // that path and are backfilled by _resolveSeasonsIfMissing.
+  late List<String> _curSeasonIds;
+  late List<String> _curSeasonLabels;
   // Fresh per-episode rating/duration/year once known — null means "nothing
   // fresher than widget.args yet", so _currentArgs() falls back to the
   // original launch value (see PlaybackArgs.copyWith). Plot is deliberately
@@ -254,6 +260,11 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   Duration? _optimisticSeekTarget;
   Timer? _optimisticSeekClearTimer;
 
+  // The volume level the PiP window's mute button turned off — null while the
+  // audio is on. This screen has no volume control of its own, so the
+  // remembered level is also what coming back to fullscreen restores.
+  double? _pipMutedVolume;
+
   // Live AND on-demand, like the TV player since its 2026-10 audit: ExoPlayer
   // can report playing=true (or sit buffering forever) with the position
   // frozen and no exception at all — an HLS live-edge blip, or just a slow
@@ -280,6 +291,9 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     _settings = getIt<SettingsRepository>();
     Pip.onAction = _onPipAction;
     AudioController.instance.pauseForVideo();
+    // A mute set from the window has no undo on this screen: coming back to
+    // fullscreen puts the audio on again (see _onPipActive).
+    Pip.active.addListener(_onPipActive);
     // Silence the home's 30s plugin-status poll for the whole playback
     // session (battery + mobile data) — same as the TV player.
     getIt<PluginBloc>().pausePolling();
@@ -308,6 +322,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     _curEpisodeThumbs = widget.args.episodeThumbs;
     _curEpisodeNumbers = widget.args.episodeNumbers;
     _curSeasonNumbers = widget.args.seasonNumbers;
+    _curSeasonIds = widget.args.allSeasonIds;
+    _curSeasonLabels = widget.args.allSeasonLabels;
 
     SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.landscapeLeft,
@@ -424,6 +440,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   void dispose() {
     _stillWatching.detach();
     Pip.setEligible(false);
+    Pip.active.removeListener(_onPipActive);
     if (Pip.onAction == _onPipAction) Pip.onAction = null;
     // Restore portrait + chrome FIRST — if the engine teardown below throws
     // (platform-view races on some devices) the screen must still not leave
@@ -471,13 +488,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
 
     // Leaving the app while a video plays keeps it in a PiP window; a
     // video paused from the window's own button stays in it.
-    final size = _engine.videoSize;
-    Pip.setEligible(
-      (playing || Pip.active.value) && _started && !widget.args.isAudio,
-      width: (size?.width ?? 16).round(),
-      height: (size?.height ?? 9).round(),
-      playing: playing,
-    );
+    _syncPip();
 
     // Wakelock is a platform-channel call — flip it only on an actual
     // play/pause change, not on every 4 Hz engine tick.
@@ -758,7 +769,13 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   /// The PiP window's buttons (see Pip.onAction).
   void _onPipAction(String action) {
     if (!mounted) return;
+    // Only what this stream's window can offer (see Pip.actions): a live one
+    // carries the mute button alone, so a stray −10 s / pause / +10 s press
+    // is ignored, exactly as the fullscreen controls hide them.
+    if (!Pip.actions(live: widget.args.isLive).contains(action)) return;
     switch (action) {
+      case 'mute':
+        _togglePipMute();
       case 'rewind':
         _seekBy(-10);
       case 'forward':
@@ -766,6 +783,46 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       case 'toggle':
         _engine.playOrPause();
     }
+  }
+
+  /// The window's mute button: silences the stream keeping the level it was
+  /// at (a fixed 100 would override a volume the user already lowered), and
+  /// puts that level back on the second press. The window is pushed right
+  /// after so its icon follows the press.
+  void _togglePipMute() {
+    if (_pipMutedVolume == null) {
+      _pipMutedVolume = _engine.volume > 0 ? _engine.volume : _engine.maxVolume;
+      _engine.setVolume(0);
+    } else {
+      final restore = _pipMutedVolume!;
+      _pipMutedVolume = null;
+      _engine.setVolume(restore);
+    }
+    _syncPip();
+  }
+
+  /// Back to the full screen with the audio off: put it back, this screen has
+  /// no button to do it (grep: no volume control here at all).
+  void _onPipActive() {
+    if (!mounted || Pip.active.value || _pipMutedVolume == null) return;
+    final restore = _pipMutedVolume!;
+    _pipMutedVolume = null;
+    _engine.setVolume(restore);
+    _syncPip();
+  }
+
+  // The window's params, in step with the player: the buttons it may show
+  // (live), its middle icon (playing) and its mute icon (muted).
+  void _syncPip() {
+    final size = _engine.videoSize;
+    Pip.setEligible(
+      (_engine.playing || Pip.active.value) && _started && !widget.args.isAudio,
+      width: (size?.width ?? 16).round(),
+      height: (size?.height ?? 9).round(),
+      playing: _engine.playing,
+      live: widget.args.isLive,
+      muted: _pipMutedVolume != null,
+    );
   }
 
   void _seekBy(int secs) {
@@ -787,12 +844,10 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
 
   bool get _hasNextEpisode =>
       _curEpisodeIndex < _curEpisodeList.length - 1 ||
-      (_curSeasonIndex < widget.args.allSeasonIds.length - 1 &&
-          widget.args.allSeasonIds.isNotEmpty);
+      (_curSeasonIndex < _curSeasonIds.length - 1 && _curSeasonIds.isNotEmpty);
 
   bool get _hasPreviousEpisode =>
-      _curEpisodeIndex > 0 ||
-      (_curSeasonIndex > 0 && widget.args.allSeasonIds.isNotEmpty);
+      _curEpisodeIndex > 0 || (_curSeasonIndex > 0 && _curSeasonIds.isNotEmpty);
 
   // One-shot: backfill the series id / name / synopsis / genres when the
   // launch path didn't pass them — mirrors the TV player's
@@ -878,10 +933,46 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
           pluginId: widget.args.epPluginId,
           parentId: _baseArgs.parentId,
           target: target,
+          seasonNumber: widget.args.seasonNumber,
           cancelled: () => !mounted);
-      if (eps != null) _applyResolvedEpisodes(eps, target);
+      if (eps != null) {
+        _applyResolvedEpisodes(eps, target);
+        // After the list: the current season is read off the episode this
+        // just landed on.
+        await _resolveSeasonsIfMissing();
+      }
     } catch (_) {
       // ignore — no next-episode nav this session
+    }
+  }
+
+  // One-shot: the season list a crossing needs when the launch didn't carry
+  // one (a Continue Watching resume knows only the episode and its parent —
+  // see continue_watching_launch.dart), the same lookup the TV player does.
+  // Without it the rebuilt list is the only thing the player knows and the
+  // series stops dead at its last episode: no "Prossimo episodio", and a
+  // crossing requested anyway (auto-advance, the next button) falls out of
+  // stepToAdjacentSeason(allSeasonIds: []) as null.
+  Future<void> _resolveSeasonsIfMissing() async {
+    if (widget.args.isLive ||
+        _curSeasonIds.isNotEmpty ||
+        _baseArgs.parentId.isEmpty) {
+      return;
+    }
+    try {
+      final res = await getIt<MediaRepository>()
+          .getDetails(widget.args.epPluginId, _baseArgs.parentId);
+      final seasons = seasonsOfDetails(res,
+          currentSeasonNumber:
+              numberForEpisode(_curSeasonNumbers, _curEpisodeIndex));
+      if (!mounted || seasons == null) return;
+      setState(() {
+        _curSeasonIds = seasons.ids;
+        _curSeasonLabels = seasons.labels;
+        _curSeasonIndex = seasons.seasonIndex;
+      });
+    } catch (_) {
+      // ignore — no season crossing this session
     }
   }
 
@@ -1048,7 +1139,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       final step = await stepToAdjacentSeason(
         repo,
         pluginId: widget.args.epPluginId,
-        allSeasonIds: widget.args.allSeasonIds,
+        allSeasonIds: _curSeasonIds,
         seasonIndex: seasonIndex,
         forward: newIndex >= 0,
       );
@@ -1063,6 +1154,20 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       final newThumbs = season.thumbs;
       final newEpNums = season.episodeNumbers;
       final newSeasonNums = season.seasonNumbers;
+      // What the commit below replaces. The recursion's cold path awaits
+      // getStreams (20s timeout) and can throw on any RPC error, and its
+      // callers only clear _resolvingEpisode and show a message — so without
+      // putting it back, _curEpisodeIndex (still the episode playing, in the
+      // OLD list) ends up indexing the ADJACENT season's list for the rest of
+      // the session: "next" reads as gone, "previous" stays up but every tap
+      // steps forward from the last season and returns null with no message,
+      // and neither list is ever backfilled again (both are one-shot).
+      final prevList = _curEpisodeList;
+      final prevTitles = _curEpisodeTitles;
+      final prevThumbs = _curEpisodeThumbs;
+      final prevEpNums = _curEpisodeNumbers;
+      final prevSeasonNums = _curSeasonNumbers;
+      final prevSeasonIndex = _curSeasonIndex;
       if (mounted) {
         setState(() {
           _curEpisodeList = newIds;
@@ -1074,7 +1179,21 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
         });
       }
       final targetIndex = step.episodeIndex;
-      await _resolveEpisodeAt(targetIndex, newIds, newTitles, newSeasonIndex);
+      try {
+        await _resolveEpisodeAt(targetIndex, newIds, newTitles, newSeasonIndex);
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _curEpisodeList = prevList;
+            _curEpisodeTitles = prevTitles;
+            _curEpisodeThumbs = prevThumbs;
+            _curEpisodeNumbers = prevEpNums;
+            _curSeasonNumbers = prevSeasonNums;
+            _curSeasonIndex = prevSeasonIndex;
+          });
+        }
+        rethrow;
+      }
       return;
     }
 
@@ -1243,8 +1362,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
           'episodeNumbers': _curEpisodeNumbers,
           'seasonNumbers': _curSeasonNumbers,
           'episodeIndex': newIndex,
-          'allSeasonIds': widget.args.allSeasonIds,
-          'allSeasonLabels': widget.args.allSeasonLabels,
+          'allSeasonIds': _curSeasonIds,
+          'allSeasonLabels': _curSeasonLabels,
           'seasonIndex': _curSeasonIndex,
           'sourceLabel': _curSourceLabel,
           'showTitle': _baseArgs.showTitle,
@@ -1726,8 +1845,19 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                       skipIntervals: _skipIntervals,
                       focusNode: _seekBarFocusNode,
                       onSeek: (v) {
-                        _engine
-                            .seek(Duration(milliseconds: (v * 1000).round()));
+                        final target =
+                            Duration(milliseconds: (v * 1000).round());
+                        _engine.seek(target);
+                        // Same optimistic target as _seekBy: without it a ±10 s
+                        // tap taken while the engine still reports the position
+                        // from before the scrub steps from that stale position
+                        // (scrub to 40:00, tap +10 s → 20:10).
+                        _optimisticSeekTarget = target;
+                        _optimisticSeekClearTimer?.cancel();
+                        _optimisticSeekClearTimer =
+                            Timer(const Duration(milliseconds: 1200), () {
+                          _optimisticSeekTarget = null;
+                        });
                         _armAutoHide();
                       },
                       onActivity: _armAutoHide,

@@ -47,7 +47,17 @@ class _MovieLayout extends StatelessWidget {
               // DetailsReveal keeps its cover until the picture is in.
               imageBuilder: (ctx, image) {
                 DetailsReveal.ready(ctx);
-                return Image(image: image, fit: BoxFit.cover);
+                return Image(
+                  // imageBuilder receives the provider unwrapped:
+                  // memCacheWidth was applied only to the widget octo_image
+                  // built and then threw away. Re-wrapping shares that
+                  // ResizeImageKey, so the backdrop is decoded once at
+                  // backdropCacheWidth instead of a second time at its
+                  // native resolution.
+                  image: ResizeImage.resizeIfNeeded(
+                      backdropCacheWidth(context), null, image),
+                  fit: BoxFit.cover,
+                );
               },
               fadeInDuration: motionDuration(const Duration(milliseconds: 300)),
               errorWidget: (ctx, __, ___) {

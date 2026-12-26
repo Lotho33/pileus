@@ -8,6 +8,7 @@ import 'package:better_player_plus/src/core/better_player_utils.dart';
 import 'package:better_player_plus/src/hls/hls_parser/hls_master_playlist.dart';
 import 'package:better_player_plus/src/hls/hls_parser/hls_media_playlist.dart';
 import 'package:better_player_plus/src/hls/hls_parser/hls_playlist_parser.dart';
+import 'package:better_player_plus/src/hls/hls_parser/playlist.dart';
 import 'package:better_player_plus/src/hls/hls_parser/rendition.dart';
 import 'package:better_player_plus/src/hls/hls_parser/segment.dart';
 import 'package:better_player_plus/src/hls/hls_parser/util.dart';
@@ -21,68 +22,81 @@ sealed class BetterPlayerHlsUtils {
     List<BetterPlayerAsmsSubtitle> subtitles = [];
     List<BetterPlayerAsmsAudioTrack> audios = [];
     try {
-      final List<List<dynamic>> list = await Future.wait([
-        parseTracks(data, masterPlaylistUrl),
-        parseSubtitles(data, masterPlaylistUrl),
-        parseLanguages(data, masterPlaylistUrl),
-      ]);
-      tracks = list[0] as List<BetterPlayerAsmsTrack>;
-      subtitles = list[1] as List<BetterPlayerAsmsSubtitle>;
-      audios = list[2] as List<BetterPlayerAsmsAudioTrack>;
+      // PILEUS PATCH: the master playlist used to be parsed three times (once per
+      // helper) and every subtitle playlist was downloaded one after another, so
+      // opening a multi-language stream cost N round trips before tracks, audio
+      // tracks and the settings panel entries became available, even with
+      // subtitles switched off.
+      final HlsPlaylist parsedPlaylist = await _parseMaster(data, masterPlaylistUrl);
+      if (parsedPlaylist is HlsMasterPlaylist) {
+        tracks = _tracks(parsedPlaylist);
+        audios = _audios(parsedPlaylist);
+        subtitles = await _parseSubtitleRenditions(parsedPlaylist);
+      }
     } on Exception catch (exception) {
       BetterPlayerUtils.log('Exception on hls parse: $exception');
     }
     return BetterPlayerAsmsDataHolder(tracks: tracks, audios: audios, subtitles: subtitles);
   }
 
-  static Future<List<BetterPlayerAsmsTrack>> parseTracks(String data, String masterPlaylistUrl) async {
-    final List<BetterPlayerAsmsTrack> tracks = [];
-    try {
-      final parsedPlaylist = await HlsPlaylistParser.create().parseString(Uri.parse(masterPlaylistUrl), data);
-      if (parsedPlaylist is HlsMasterPlaylist) {
-        for (final variant in parsedPlaylist.variants) {
-          tracks.add(
-            BetterPlayerAsmsTrack(
-              variant.format.id ?? '',
-              variant.format.width,
-              variant.format.height,
-              variant.format.bitrate,
-              variant.format.frameRate?.toInt() ?? 0,
-              variant.format.codecs ?? '',
-              variant.format.containerMimeType ?? '',
-            ),
-          );
-        }
-      }
+  static Future<HlsPlaylist> _parseMaster(String data, String masterPlaylistUrl) =>
+      HlsPlaylistParser.create().parseString(Uri.parse(masterPlaylistUrl), data);
 
-      if (tracks.isNotEmpty) {
-        tracks.insert(0, BetterPlayerAsmsTrack.defaultTrack());
-      }
+  static Future<List<BetterPlayerAsmsTrack>> parseTracks(String data, String masterPlaylistUrl) async {
+    try {
+      return _tracks(await _parseMaster(data, masterPlaylistUrl));
     } on Exception catch (exception) {
       BetterPlayerUtils.log('Exception on parseSubtitles: $exception');
+    }
+    return [];
+  }
+
+  static List<BetterPlayerAsmsTrack> _tracks(HlsPlaylist parsedPlaylist) {
+    final List<BetterPlayerAsmsTrack> tracks = [];
+    if (parsedPlaylist is HlsMasterPlaylist) {
+      for (final variant in parsedPlaylist.variants) {
+        tracks.add(
+          BetterPlayerAsmsTrack(
+            variant.format.id ?? '',
+            variant.format.width,
+            variant.format.height,
+            variant.format.bitrate,
+            variant.format.frameRate?.toInt() ?? 0,
+            variant.format.codecs ?? '',
+            variant.format.containerMimeType ?? '',
+          ),
+        );
+      }
+    }
+
+    if (tracks.isNotEmpty) {
+      tracks.insert(0, BetterPlayerAsmsTrack.defaultTrack());
     }
     return tracks;
   }
 
   ///Parse subtitles from provided m3u8 url
   static Future<List<BetterPlayerAsmsSubtitle>> parseSubtitles(String data, String masterPlaylistUrl) async {
-    final List<BetterPlayerAsmsSubtitle> subtitles = [];
     try {
-      final parsedPlaylist = await HlsPlaylistParser.create().parseString(Uri.parse(masterPlaylistUrl), data);
+      final parsedPlaylist = await _parseMaster(data, masterPlaylistUrl);
 
       if (parsedPlaylist is HlsMasterPlaylist) {
-        for (final Rendition element in parsedPlaylist.subtitles) {
-          final hlsSubtitle = await _parseSubtitlesPlaylist(element);
-          if (hlsSubtitle != null) {
-            subtitles.add(hlsSubtitle);
-          }
-        }
+        return await _parseSubtitleRenditions(parsedPlaylist);
       }
     } on Exception catch (exception) {
       BetterPlayerUtils.log('Exception on parseSubtitles: $exception');
     }
 
-    return subtitles;
+    return [];
+  }
+
+  ///Download the subtitle playlists of [parsedPlaylist] all at once instead of one
+  ///round trip at a time; the renditions keep their master-playlist order.
+  static Future<List<BetterPlayerAsmsSubtitle>> _parseSubtitleRenditions(HlsMasterPlaylist parsedPlaylist) async {
+    final List<BetterPlayerAsmsSubtitle?> fetched = await Future.wait(
+      parsedPlaylist.subtitles.map(_parseSubtitlesPlaylist),
+    );
+    return fetched.whereType<BetterPlayerAsmsSubtitle>().toList();
   }
 
   ///Parse HLS subtitles playlist. If subtitles are segmented (more than 1
@@ -106,19 +120,12 @@ sealed class BetterPlayerHlsUtils {
       final List<BetterPlayerAsmsSubtitleSegment> asmsSegments = [];
       final bool isSegmented = hlsMediaPlaylist.segments.length > 1;
       int microSecondsFromStart = 0;
+      // PILEUS PATCH: the base URL of the subtitle playlist was rebuilt by splitting
+      // rendition.url for every single segment of every track.
+      final Uri playlistUri = Uri.parse(rendition.url.toString());
       for (final Segment segment in hlsMediaPlaylist.segments) {
-        final split = rendition.url.toString().split('/');
-        var realUrl = '';
-        for (var index = 0; index < split.length - 1; index++) {
-          // Loop count is always small (URL path segments); StringBuffer overhead not justified
-          // ignore: use_string_buffers
-          realUrl += '${split[index]}/';
-        }
-        if (segment.url?.startsWith('http') ?? false) {
-          realUrl = segment.url!;
-        } else {
-          realUrl += segment.url!;
-        }
+        final String segmentUrl = segment.url!;
+        final String realUrl = segmentUrl.startsWith('http') ? segmentUrl : playlistUri.resolve(segmentUrl).toString();
         hlsSubtitlesUrls.add(realUrl);
 
         if (isSegmented) {
@@ -166,8 +173,11 @@ sealed class BetterPlayerHlsUtils {
   }
 
   static Future<List<BetterPlayerAsmsAudioTrack>> parseLanguages(String data, String masterPlaylistUrl) async {
+    return _audios(await _parseMaster(data, masterPlaylistUrl));
+  }
+
+  static List<BetterPlayerAsmsAudioTrack> _audios(HlsPlaylist parsedPlaylist) {
     final List<BetterPlayerAsmsAudioTrack> audios = [];
-    final parsedPlaylist = await HlsPlaylistParser.create().parseString(Uri.parse(masterPlaylistUrl), data);
     if (parsedPlaylist is HlsMasterPlaylist) {
       for (int index = 0; index < parsedPlaylist.audios.length; index++) {
         final Rendition audio = parsedPlaylist.audios[index];

@@ -19,6 +19,7 @@ import '../core/utils/media_type.dart';
 import '../features/audio/presentation/audio_home.dart';
 import '../features/auth/bloc/auth_bloc.dart';
 import '../features/auth/bloc/auth_event.dart';
+import '../features/auth/friendly_error.dart';
 import '../features/media/active_plugin_controller.dart';
 import '../features/media/bloc/continue_watching_bloc.dart';
 import '../features/media/bloc/continue_watching_event.dart';
@@ -563,6 +564,7 @@ class _PluginContentState extends State<_PluginContent> {
         getIt<MediaRepository>(),
         onSessionExpired: () =>
             getIt<AuthBloc>().add(const SessionExpiredEvent()),
+        onProfileLocked: dispatchProfileLocked,
       )..add(LoadCatalogEvent(
           pluginId: widget.plugin.pluginId,
           catalogId: c.id,
@@ -767,7 +769,20 @@ class _CatalogRow extends StatelessWidget {
             },
           );
         } else if (s is DiscoveryError) {
-          return const SizedBox.shrink();
+          // A failed load used to render nothing at all: the row vanished
+          // with no message and no way back. Nothing else brings it back
+          // either — LiveRowsRefresher and the logo retry only send
+          // RefreshCatalogEvent, which _onRefreshCatalog drops unless the
+          // state is already DiscoveryLoaded — so only the user's own
+          // pull-to-refresh ever recovered it.
+          body = _RowErrorBody(
+            message: friendlyOperationErrorMessage(s.errorCode),
+            onRetry: () => bloc.add(LoadCatalogEvent(
+              pluginId: pluginId,
+              catalogId: def.id,
+              cacheTtlSeconds: def.cacheTtlSeconds,
+            )),
+          );
         } else {
           body = ListView.separated(
             scrollDirection: Axis.horizontal,
@@ -805,6 +820,39 @@ class _CatalogRow extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Body of a catalog row whose load failed: what went wrong plus the only
+/// action that recovers it (a fresh LoadCatalogEvent — a RefreshCatalogEvent
+/// would be dropped, see _CatalogRow's DiscoveryError branch).
+class _RowErrorBody extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _RowErrorBody({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline_rounded,
+              color: AppTheme.textLow, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppTheme.textMid, fontSize: 13),
+            ),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('Riprova')),
+        ],
+      ),
     );
   }
 }
@@ -931,14 +979,23 @@ class _CwCard extends StatelessWidget {
                   const Icon(Icons.delete_outline, color: Color(0xFFFF6B6B)),
               title: const Text('Rimuovi da Continua a guardare',
                   style: TextStyle(color: Color(0xFFFF6B6B))),
-              onTap: () {
+              // Waits for the repository's answer: a refusal (session over,
+              // profile locked) puts the card back, so confirming "removed"
+              // there would be a lie.
+              onTap: () async {
                 if (!popIfCurrent(sheetCtx)) return;
+                final outcome = Completer<bool>();
                 cwBloc.add(RemoveContinueWatchingEvent(
-                    item.providerID, item.playableID));
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('Rimosso da Continua a guardare'),
+                    item.providerID, item.playableID,
+                    outcome: outcome));
+                final ok = await outcome.future;
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(ok
+                      ? 'Rimosso da Continua a guardare'
+                      : 'Rimozione non riuscita'),
                   behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 2),
+                  duration: const Duration(seconds: 2),
                 ));
               },
             ),
@@ -979,6 +1036,9 @@ class _CwCard extends StatelessWidget {
                             fit: BoxFit.cover,
                             fadeInDuration: motionDuration(
                                 const Duration(milliseconds: 180)),
+                            // Not the package's 1 s: the flat placeholder would stay a
+                            // second animated layer under every poster that lands.
+                            fadeOutDuration: Duration.zero,
                             placeholder: (_, __) =>
                                 const ColoredBox(color: AppTheme.surface2),
                             errorWidget: (_, __, ___) =>

@@ -264,7 +264,18 @@ class _BodyState extends State<_Body> {
             focusNode: _backFn,
             autofocus: true,
             onBack: () => context.pop(),
-            onFocusDown: () => _nodeFor('first').requestFocus(),
+            // 'first' is the picker's first row. A failed submit swaps the
+            // whole list out for a single pane with no rows at all, so ↓
+            // would point at a node nothing is attached to — while a
+            // retryable failure is on screen it has to land on that pane's
+            // "Riprova" row instead (state read at press time, so it is
+            // whatever the pane currently shows).
+            onFocusDown: () {
+              final s = context.read<DownloadOptionsCubit>().state;
+              return (s is DownloadOptionsSubmitFailed && s.retryable)
+                  ? _nodeFor('retry').requestFocus()
+                  : _nodeFor('first').requestFocus();
+            },
           ),
           Expanded(
             child: BlocConsumer<DownloadOptionsCubit, DownloadOptionsState>(
@@ -314,10 +325,28 @@ class _BodyState extends State<_Body> {
                         ? '${created.length} download avviati'
                         : 'Download avviato',
                     message: 'Lo trovi nella pagina Download.'),
-                DownloadOptionsSubmitFailed(:final message) => _Message(
-                    icon: Icons.error_outline_rounded,
-                    title: 'Download non avviato',
-                    message: message),
+                DownloadOptionsSubmitFailed(
+                        :final message, :final retryable) =>
+                    _Message(
+                        icon: Icons.error_outline_rounded,
+                        title: 'Download non avviato',
+                        message: message,
+                        // Without this the pane is a dead end: no button, no
+                        // auto-pop (that only fires on Submitted), and the
+                        // choices are gone once the user backs out. A
+                        // FAILED_PRECONDITION refusal deliberately gets none
+                        // — retrying it fails the same way again.
+                        action: retryable
+                            ? SettingsNavRow(
+                                icon: Icons.refresh_rounded,
+                                label: 'Riprova',
+                                focusNode: _nodeFor('retry'),
+                                onFocusUp: () => _backFn.requestFocus(),
+                                onTap: () => context
+                                    .read<DownloadOptionsCubit>()
+                                    .retryAfterFailure(),
+                              )
+                            : null),
               },
             ),
           ),
@@ -332,11 +361,15 @@ class _Message extends StatelessWidget {
   final String title;
   final String message;
   final bool spinner;
+  // A focusable row for a failure the user can act on (see the SubmitFailed
+  // case); null for every pane that is only meant to be read.
+  final Widget? action;
   const _Message({
     required this.icon,
     required this.title,
     required this.message,
     this.spinner = false,
+    this.action,
   });
 
   @override
@@ -370,6 +403,7 @@ class _Message extends StatelessWidget {
                       color: AppTheme.textMid,
                       fontSize: AppScale.label(context))),
             ],
+            if (action != null) action!,
           ],
         ),
       ),

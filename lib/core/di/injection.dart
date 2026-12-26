@@ -148,7 +148,12 @@ Future<void> _serverMoved(String host) async {
   }
 }
 
-void _dispatchProfileLocked() => getIt<AuthBloc>()
+// Public: the screens that build their own DiscoveryBloc instead of taking
+// the factory below (mobile/desktop home and search, AuthBloc's splash
+// prewarm) need the very same dispatch — a bloc built without it swallows
+// PROFILE_LOCKED silently, the row stays on DiscoveryLoading and nothing
+// bounces back to the profile picker.
+void dispatchProfileLocked() => getIt<AuthBloc>()
     .add(ProfileLockedEvent(getIt<AuthInterceptor>().profileId ?? ''));
 
 Future<void> configureDependencies() async {
@@ -225,7 +230,7 @@ Future<void> configureDependencies() async {
     final repo = MediaRepository(prefs, getIt<AuthInterceptor>());
     repo.onSessionExpired =
         () => getIt<AuthBloc>().add(const SessionExpiredEvent());
-    repo.onProfileLocked = _dispatchProfileLocked;
+    repo.onProfileLocked = dispatchProfileLocked;
     return repo;
   });
   // Session-long: its "already warmed" set must outlive the screens. The
@@ -269,20 +274,20 @@ Future<void> configureDependencies() async {
         getIt<MediaRepository>(),
         onSessionExpired: () =>
             getIt<AuthBloc>().add(const SessionExpiredEvent()),
-        onProfileLocked: _dispatchProfileLocked,
+        onProfileLocked: dispatchProfileLocked,
       ));
   getIt.registerFactory<DetailsBloc>(() => DetailsBloc(
         getIt<MediaRepository>(),
         onSessionExpired: () =>
             getIt<AuthBloc>().add(const SessionExpiredEvent()),
-        onProfileLocked: _dispatchProfileLocked,
+        onProfileLocked: dispatchProfileLocked,
       ));
   getIt.registerLazySingleton<PluginBloc>(
     () => PluginBloc(
       getIt<MediaRepository>(),
       onSessionExpired: () =>
           getIt<AuthBloc>().add(const SessionExpiredEvent()),
-      onProfileLocked: _dispatchProfileLocked,
+      onProfileLocked: dispatchProfileLocked,
     ),
     // PluginBloc._pollTimer (30s catalog poll) would otherwise keep firing
     // against a closed repository if a bare getIt.reset() ever tore this
@@ -301,7 +306,7 @@ Future<void> configureDependencies() async {
         getIt<MediaRepository>(),
         onSessionExpired: () =>
             getIt<AuthBloc>().add(const SessionExpiredEvent()),
-        onProfileLocked: _dispatchProfileLocked,
+        onProfileLocked: dispatchProfileLocked,
       ));
   getIt.registerFactory<SettingsCubit>(
       () => SettingsCubit(getIt<SettingsRepository>()));
@@ -313,7 +318,7 @@ Future<void> configureDependencies() async {
     () => ProfileManagementCubit(
       onSessionExpired: () =>
           getIt<AuthBloc>().add(const SessionExpiredEvent()),
-      onProfileLocked: _dispatchProfileLocked,
+      onProfileLocked: dispatchProfileLocked,
       onForgetDevice: (id) => getIt<AuthBloc>().add(ForgetDeviceEvent(id)),
     ),
   );
@@ -408,7 +413,7 @@ Future<void> rebuildGrpcClients(
     final repo = MediaRepository(prefs, getIt<AuthInterceptor>());
     repo.onSessionExpired =
         () => getIt<AuthBloc>().add(const SessionExpiredEvent());
-    repo.onProfileLocked = _dispatchProfileLocked;
+    repo.onProfileLocked = dispatchProfileLocked;
     return repo;
   });
 

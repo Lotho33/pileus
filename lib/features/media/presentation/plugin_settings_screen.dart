@@ -79,6 +79,11 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
 
   // The plugin's own per-profile configuration (null while loading).
   List<PluginSettingField>? _fields;
+  // True only once the configuration actually arrived. Without it an empty
+  // [_fields] would mean "not loaded" as well as "this plugin has no
+  // settings", and the page would tell the user the latter after a failed
+  // GetPluginSettings() — the very thing the user came here to type into.
+  bool _fieldsFailed = false;
   String _note = '';
 
   bool _loading = true;
@@ -124,11 +129,14 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
     try {
       fields = await _repo.getPluginSettings(widget.pluginId, '');
     } catch (_) {
-      fields = const [];
+      // An empty list here would read as "this plugin has no settings".
+      if (mounted) setState(() => _fieldsFailed = true);
+      return;
     }
     if (!mounted) return;
     setState(() {
       _fields = fields;
+      _fieldsFailed = false;
       while (_fieldFns.length < fields.length) {
         _fieldFns.add(FocusNode());
       }
@@ -292,6 +300,24 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
     });
     _load();
   }
+
+  void _reloadFields() {
+    setState(() => _fieldsFailed = false);
+    _loadFields();
+  }
+
+  /// Stands in for the configuration list when GetPluginSettings failed: an
+  /// empty list here means "not loaded", never "this plugin has none".
+  Widget _fieldsLoadFailed() => ErrorRetryView(
+        // Same as [_catalogsLoadFailed]: this screen drives focus itself, so
+        // the retry button must not steal it.
+        autofocus: false,
+        title: 'Impostazioni non caricate',
+        message: 'Le impostazioni di questo plugin non sono arrivate (il '
+            'server non ha risposto): non significa che il plugin non ne '
+            'ha. Riprova prima di modificarle.',
+        onRetry: _reloadFields,
+      );
 
   /// Stands in for the carousel list when [listAllPlugins] failed: an empty
   /// list here means "not loaded", never "this plugin has none".
@@ -568,7 +594,9 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
               ),
           ],
           header('Configurazione'),
-          if (_fields == null)
+          if (_fieldsFailed)
+            _fieldsLoadFailed()
+          else if (_fields == null)
             const Padding(
               padding: EdgeInsets.all(24),
               child: Center(child: CircularProgressIndicator()),
@@ -742,7 +770,9 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
     final pad = EdgeInsets.symmetric(horizontal: AppScale.space(context, 8));
     return [
       const SettingsSectionHeader('Configurazione'),
-      if (fields == null)
+      if (_fieldsFailed)
+        _fieldsLoadFailed()
+      else if (fields == null)
         Padding(
           padding: EdgeInsets.symmetric(vertical: AppScale.space(context, 16)),
           child: Center(
