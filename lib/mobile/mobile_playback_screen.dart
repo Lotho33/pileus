@@ -259,6 +259,11 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   Duration? _optimisticSeekTarget;
   Timer? _optimisticSeekClearTimer;
 
+  // The volume level the PiP window's mute button turned off — null while the
+  // audio is on. This screen has no volume control of its own, so the
+  // remembered level is also what coming back to fullscreen restores.
+  double? _pipMutedVolume;
+
   // Live AND on-demand, like the TV player since its 2026-10 audit: ExoPlayer
   // can report playing=true (or sit buffering forever) with the position
   // frozen and no exception at all — an HLS live-edge blip, or just a slow
@@ -284,6 +289,9 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     _stillWatching.attach();
     _settings = getIt<SettingsRepository>();
     Pip.onAction = _onPipAction;
+    // A mute set from the window has no undo on this screen: coming back to
+    // fullscreen puts the audio on again (see _onPipActive).
+    Pip.active.addListener(_onPipActive);
     // Silence the home's 30s plugin-status poll for the whole playback
     // session (battery + mobile data) — same as the TV player.
     getIt<PluginBloc>().pausePolling();
@@ -430,6 +438,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   void dispose() {
     _stillWatching.detach();
     Pip.setEligible(false);
+    Pip.active.removeListener(_onPipActive);
     if (Pip.onAction == _onPipAction) Pip.onAction = null;
     // Restore portrait + chrome FIRST — if the engine teardown below throws
     // (platform-view races on some devices) the screen must still not leave
@@ -477,13 +486,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
 
     // Leaving the app while a video plays keeps it in a PiP window; a
     // video paused from the window's own button stays in it.
-    final size = _engine.videoSize;
-    Pip.setEligible(
-      (playing || Pip.active.value) && _started && !widget.args.isAudio,
-      width: (size?.width ?? 16).round(),
-      height: (size?.height ?? 9).round(),
-      playing: playing,
-    );
+    _syncPip();
 
     // Wakelock is a platform-channel call — flip it only on an actual
     // play/pause change, not on every 4 Hz engine tick.
@@ -762,7 +765,13 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   /// The PiP window's buttons (see Pip.onAction).
   void _onPipAction(String action) {
     if (!mounted) return;
+    // Only what this stream's window can offer (see Pip.actions): a live one
+    // carries the mute button alone, so a stray −10 s / pause / +10 s press
+    // is ignored, exactly as the fullscreen controls hide them.
+    if (!Pip.actions(live: widget.args.isLive).contains(action)) return;
     switch (action) {
+      case 'mute':
+        _togglePipMute();
       case 'rewind':
         _seekBy(-10);
       case 'forward':
@@ -770,6 +779,46 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       case 'toggle':
         _engine.playOrPause();
     }
+  }
+
+  /// The window's mute button: silences the stream keeping the level it was
+  /// at (a fixed 100 would override a volume the user already lowered), and
+  /// puts that level back on the second press. The window is pushed right
+  /// after so its icon follows the press.
+  void _togglePipMute() {
+    if (_pipMutedVolume == null) {
+      _pipMutedVolume = _engine.volume > 0 ? _engine.volume : _engine.maxVolume;
+      _engine.setVolume(0);
+    } else {
+      final restore = _pipMutedVolume!;
+      _pipMutedVolume = null;
+      _engine.setVolume(restore);
+    }
+    _syncPip();
+  }
+
+  /// Back to the full screen with the audio off: put it back, this screen has
+  /// no button to do it (grep: no volume control here at all).
+  void _onPipActive() {
+    if (!mounted || Pip.active.value || _pipMutedVolume == null) return;
+    final restore = _pipMutedVolume!;
+    _pipMutedVolume = null;
+    _engine.setVolume(restore);
+    _syncPip();
+  }
+
+  // The window's params, in step with the player: the buttons it may show
+  // (live), its middle icon (playing) and its mute icon (muted).
+  void _syncPip() {
+    final size = _engine.videoSize;
+    Pip.setEligible(
+      (_engine.playing || Pip.active.value) && _started && !widget.args.isAudio,
+      width: (size?.width ?? 16).round(),
+      height: (size?.height ?? 9).round(),
+      playing: _engine.playing,
+      live: widget.args.isLive,
+      muted: _pipMutedVolume != null,
+    );
   }
 
   void _seekBy(int secs) {

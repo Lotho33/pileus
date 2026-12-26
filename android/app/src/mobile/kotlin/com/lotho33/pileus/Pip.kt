@@ -25,7 +25,9 @@ import io.flutter.plugin.common.MethodChannel
  * The window carries −10 s, play/pause and +10 s buttons, as YouTube's:
  * each press is a broadcast back to this app, handed to Dart as
  * pipAction("rewind" | "toggle" | "forward"). [playing] picks the middle
- * icon.
+ * icon. A live stream ([live]) has no timeline to seek and no pause worth
+ * making, so its window carries the mute button alone — pipAction("mute") —
+ * with [muted] picking its icon and label.
  *
  * Android 12+: the system enters PiP by itself (auto-enter). Android 8–11:
  * onUserLeaveHint does it. Mobile flavor only — the TV build has a no-op twin.
@@ -38,6 +40,8 @@ object Pip {
     private var receiver: BroadcastReceiver? = null
     private var eligible = false
     private var playing = true
+    private var live = false
+    private var muted = false
     private var aspect = Rational(16, 9)
 
     fun register(engine: FlutterEngine, activity: Activity) {
@@ -47,6 +51,8 @@ object Pip {
                 "setEligible" -> {
                     eligible = call.argument<Boolean>("eligible") ?: false
                     playing = call.argument<Boolean>("playing") ?: true
+                    live = call.argument<Boolean>("live") ?: false
+                    muted = call.argument<Boolean>("muted") ?: false
                     val w = call.argument<Int>("width") ?: 16
                     val h = call.argument<Int>("height") ?: 9
                     aspect = clamp(w, h)
@@ -116,16 +122,32 @@ object Pip {
         return b.build()
     }
 
+    // A live keeps one button only: its own, so the window doesn't fall back
+    // to the system media-session commands (pause, previous, next) that an
+    // empty list may bring with it. Code 4, clear of 1, 2 and 3.
     @RequiresApi(Build.VERSION_CODES.O)
-    private fun actions(context: Context): List<RemoteAction> = listOf(
-        action(context, "rewind", android.R.drawable.ic_media_rew, "Indietro 10 secondi", 1),
-        if (playing) {
-            action(context, "toggle", android.R.drawable.ic_media_pause, "Pausa", 2)
+    private fun actions(context: Context): List<RemoteAction> =
+        if (live) {
+            listOf(
+                action(
+                    context, "mute",
+                    if (muted) android.R.drawable.ic_lock_silent_mode_off
+                    else android.R.drawable.ic_lock_silent_mode,
+                    if (muted) "Attiva audio" else "Disattiva audio",
+                    4,
+                ),
+            )
         } else {
-            action(context, "toggle", android.R.drawable.ic_media_play, "Riproduci", 2)
-        },
-        action(context, "forward", android.R.drawable.ic_media_ff, "Avanti 10 secondi", 3),
-    )
+            listOf(
+                action(context, "rewind", android.R.drawable.ic_media_rew, "Indietro 10 secondi", 1),
+                if (playing) {
+                    action(context, "toggle", android.R.drawable.ic_media_pause, "Pausa", 2)
+                } else {
+                    action(context, "toggle", android.R.drawable.ic_media_play, "Riproduci", 2)
+                },
+                action(context, "forward", android.R.drawable.ic_media_ff, "Avanti 10 secondi", 3),
+            )
+        }
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun action(context: Context, name: String, icon: Int, label: String, code: Int): RemoteAction {
