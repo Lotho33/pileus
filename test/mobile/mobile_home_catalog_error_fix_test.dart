@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:grpc/grpc.dart' show GrpcError;
+import 'package:pileus/core/grpc/auth_interceptor.dart';
 import 'package:pileus/core/di/injection.dart' show getIt;
 import 'package:pileus/core/grpc/clients/media_client.dart'
     show
@@ -26,6 +27,7 @@ import 'package:pileus/features/media/bloc/plugin_bloc.dart';
 import 'package:pileus/features/media/data/continue_watching_item.dart';
 import 'package:pileus/features/media/data/media_repository.dart';
 import 'package:pileus/mobile/mobile_home_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// «rotto» fallisce a ogni chiamata, «ok» risponde (vuoto: la riga si
 /// restringe da sola e non monta nessuna card, quindi nessuna immagine di
@@ -99,8 +101,12 @@ void main() {
 
   late _FakeRepo repo;
 
-  setUp(() {
+  setUp(() async {
     repo = _FakeRepo();
+    SharedPreferences.setMockInitialValues({});
+    getIt.registerSingleton<SharedPreferences>(
+        await SharedPreferences.getInstance());
+    getIt.registerSingleton<AuthInterceptor>(AuthInterceptor());
     getIt.registerSingleton<MediaRepository>(repo);
     getIt.registerLazySingleton<PluginBloc>(() => PluginBloc(repo));
     getIt.registerLazySingleton<ContinueWatchingBloc>(

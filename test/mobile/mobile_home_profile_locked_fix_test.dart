@@ -111,6 +111,9 @@ void main() {
 
   setUp(() async {
     repo = _LockedRepo();
+    SharedPreferences.setMockInitialValues({});
+    getIt.registerSingleton<SharedPreferences>(
+        await SharedPreferences.getInstance());
     getIt.registerSingleton<MediaRepository>(repo);
     getIt.registerLazySingleton<PluginBloc>(() => PluginBloc(repo));
     getIt.registerLazySingleton<ContinueWatchingBloc>(

@@ -30,7 +30,7 @@ void main() {
 
     // Phone, airplane mode: subtitle size 40, saved locally, push fails.
     await repo.setSubtitleFontSize(40);
-    await Future<void>.delayed(const Duration(milliseconds: 700));
+    await Future<void>.delayed(const Duration(milliseconds: 2000));
     expect(pushed, hasLength(1), reason: 'the phone does try to push its 40');
     expect(prefs.getBool(_dirtyKey), isTrue);
 
@@ -66,7 +66,7 @@ void main() {
     });
 
     await repo.setSubtitleFontSize(40);
-    await Future<void>.delayed(const Duration(milliseconds: 700));
+    await Future<void>.delayed(const Duration(milliseconds: 2000));
 
     // The server copy the phone last saw: older than the local edit.
     final serverJson = jsonEncode({

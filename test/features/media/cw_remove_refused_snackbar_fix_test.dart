@@ -13,6 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:grpc/grpc.dart' show GrpcError;
+import 'package:pileus/core/grpc/auth_interceptor.dart';
 import 'package:pileus/core/di/injection.dart' show getIt;
 import 'package:pileus/desktop/desktop_home_screen.dart';
 import 'package:pileus/core/grpc/clients/media_client.dart'
@@ -31,6 +32,7 @@ import 'package:pileus/features/media/data/continue_watching_item.dart';
 import 'package:pileus/features/media/data/media_repository.dart';
 import 'package:pileus/features/player/stream_warmer.dart';
 import 'package:pileus/mobile/mobile_home_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Una sola card in coda, senza poster (nessuna immagine di rete in un test)
 /// e un catalogo vuoto: la riga «Continua a guardare» è l'unica cosa montata.
@@ -108,8 +110,12 @@ void main() {
 
   late _FakeRepo repo;
 
-  setUp(() {
+  setUp(() async {
     repo = _FakeRepo();
+    SharedPreferences.setMockInitialValues({});
+    getIt.registerSingleton<SharedPreferences>(
+        await SharedPreferences.getInstance());
+    getIt.registerSingleton<AuthInterceptor>(AuthInterceptor());
     getIt.registerSingleton<MediaRepository>(repo);
     getIt.registerLazySingleton<PluginBloc>(() => PluginBloc(repo));
     getIt.registerLazySingleton<ContinueWatchingBloc>(
