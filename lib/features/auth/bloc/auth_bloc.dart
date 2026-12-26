@@ -9,6 +9,7 @@ import '../../../core/grpc/auth_interceptor.dart';
 import '../../../core/grpc/grpc_errors.dart' show isUnauthenticated;
 import '../../../core/utils/metrics.dart';
 import '../../../core/watch_next.dart';
+import '../../audio/audio_controller.dart';
 import '../../media/active_plugin_controller.dart';
 import '../../media/bloc/continue_watching_bloc.dart';
 import '../../media/bloc/continue_watching_event.dart';
@@ -409,6 +410,17 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       emit(const DevicePairingRequired());
       return;
     }
+    // A podcast still playing has to be stopped *before* the credentials
+    // move, not after: AudioController's own reaction to the emit below
+    // (stop()) saves progress first, and both save paths take the owner from
+    // AuthInterceptor.profileId at write time — the local
+    // audio_positions:<pid>:<pluginId> row and the updateProgress call's
+    // x-profile-id. Stopping afterwards would file the episode the outgoing
+    // profile listened to under the incoming one (a "Continue watching" row
+    // it never heard), and leave the outgoing profile without its point.
+    // Not awaited: stop() saves synchronously before its first await, and a
+    // profile switch must not wait for the player to close.
+    unawaited(AudioController.instance.stop());
     // Point the interceptor at the picked profile *before* anything reloads
     // — MediaRepository keys the plugin-order preference (and, going
     // forward, per-plugin catalog prefs) by AuthInterceptor.profileId, so a
