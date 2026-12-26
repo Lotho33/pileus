@@ -383,17 +383,25 @@ class MediaRepository {
   // waited on itself and never completed. Every first open of a plugin's
   // search sat on the Filtri spinner (retryNow joined the stuck call); only
   // a later screen, served from _filtersCache, saw the filters.
+  //
+  // `client` is captured for the server-switch guard below: the call may still
+  // be on the wire when _checkSessionClient() drops the caches and the
+  // single-flight maps, and its answer belongs to the server that was left —
+  // caching it would hand the next reader the old server's filters for the
+  // whole TTL, and the `finally` would evict the in-flight entry a fresh call
+  // has taken over. Same guard in the other three _fetchAndCache* below.
   Future<SearchFiltersResponse> _fetchAndCacheFilters(
       String pluginId, String key) async {
+    final client = _client;
     try {
-      final resp = await _client
+      final resp = await client
           .getSearchFilters(SearchFiltersRequest(pluginId: pluginId));
-      if (resp.filters.isNotEmpty) {
+      if (identical(client, _client) && resp.filters.isNotEmpty) {
         _filtersCache[key] = (resp, DateTime.now());
       }
       return resp;
     } finally {
-      _filtersInFlight.remove(key);
+      if (identical(client, _client)) _filtersInFlight.remove(key);
     }
   }
 
@@ -516,15 +524,16 @@ class MediaRepository {
 
   Future<DetailsResponse> _fetchAndCacheDetails(
       String pluginId, String mediaId, String key) async {
+    final client = _client;
     try {
-      final resp = await _client
+      final resp = await client
           .getDetails(DetailsRequest(pluginId: pluginId, mediaId: mediaId));
-      if (_detailsHasPayload(resp)) {
+      if (identical(client, _client) && _detailsHasPayload(resp)) {
         _putCapped(_detailsCache, key, resp, at: _detailsCachedAt(resp));
       }
       return resp;
     } finally {
-      _detailsInFlight.remove(key);
+      if (identical(client, _client)) _detailsInFlight.remove(key);
     }
   }
 
@@ -562,16 +571,18 @@ class MediaRepository {
 
   Future<BrowseResponse> _fetchAndCacheBrowse(
       String pluginId, String parentId, String childId, String key) async {
+    final client = _client;
     try {
-      final resp = await _client.browse(BrowseRequest(
+      final resp = await client.browse(BrowseRequest(
           pluginId: pluginId, parentId: parentId, childId: childId));
       rememberEpisodeKinds(pluginId, resp);
-      if (resp.items.isNotEmpty || resp.episodes.isNotEmpty) {
+      if (identical(client, _client) &&
+          (resp.items.isNotEmpty || resp.episodes.isNotEmpty)) {
         _putCapped(_browseCache, key, resp);
       }
       return resp;
     } finally {
-      _browseInFlight.remove(key);
+      if (identical(client, _client)) _browseInFlight.remove(key);
     }
   }
 
@@ -601,6 +612,16 @@ class MediaRepository {
     _filtersCache.clear();
     _warmUnsupported = false;
     _warmDisabledPlugins.clear();
+    // The single-flight maps too, for the same reason: a call still on the
+    // wire over the old channel is reachable under the very same key, so the
+    // retry a user makes while watching the spinner (Play pressed again, title
+    // reopened) rejoined that future instead of asking the new server — no RPC
+    // reached the new one, and the screen sat on the spinner until the dead
+    // channel's deadline hit, then drew the old server's content.
+    _streamsInFlight.clear();
+    _browseInFlight.clear();
+    _detailsInFlight.clear();
+    _filtersInFlight.clear();
   }
 
   Future<StreamsResponse> getStreams(String pluginId, String mediaId) async {
@@ -621,15 +642,18 @@ class MediaRepository {
   // Plain async/await + try/finally — see _fetchAndCacheDetails.
   Future<StreamsResponse> _fetchAndCacheStreams(
       String pluginId, String mediaId, String key) async {
+    final client = _client;
     try {
-      final resp = await _client
+      final resp = await client
           .getStreams(StreamsRequest(pluginId: pluginId, mediaId: mediaId));
       // An empty list can be a plugin that isn't ready yet — never let it
       // stick (same rule as the search filters).
-      if (resp.sources.isNotEmpty) _putCapped(_streamsCache, key, resp);
+      if (identical(client, _client) && resp.sources.isNotEmpty) {
+        _putCapped(_streamsCache, key, resp);
+      }
       return resp;
     } finally {
-      _streamsInFlight.remove(key);
+      if (identical(client, _client)) _streamsInFlight.remove(key);
     }
   }
 
