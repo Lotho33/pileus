@@ -77,6 +77,17 @@ class DeviceDownloads extends ChangeNotifier {
     ];
   }
 
+  /// This profile already has a playable copy of [pluginId]/[mediaId] here.
+  /// Only that media's records are stat()ed, so a screen full of rows that
+  /// are not downloaded costs no disk I/O at all.
+  bool hasLocalCopy(String pluginId, String mediaId) {
+    if (!supported || mediaId.isEmpty) return false;
+    final pid = getIt<AuthInterceptor>().profileId;
+    return _index
+        .copiesOf(pid, pluginId, mediaId)
+        .any((r) => localFileExists(r.localPath));
+  }
+
   /// Queues a copy of a completed server download ([DownloadInfo.fileUrl]
   /// set). A second tap on one already queued or running does nothing.
   void start(DownloadInfo info) {

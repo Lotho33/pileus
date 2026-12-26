@@ -45,9 +45,7 @@ class DownloadedIndex extends ChangeNotifier {
     if (_profile == _pid && _server.contains(k)) {
       return true;
     }
-    return DeviceDownloads.instance
-        .localCopies()
-        .any((r) => r.pluginId == pluginId && r.mediaId == mediaId);
+    return DeviceDownloads.instance.hasLocalCopy(pluginId, mediaId);
   }
 
   /// Fetches the list unless a fresh one (same profile) is already here.

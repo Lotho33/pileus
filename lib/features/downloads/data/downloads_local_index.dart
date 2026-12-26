@@ -190,6 +190,22 @@ class DownloadsLocalIndex {
     return out;
   }
 
+  /// The device's copies of one media that [profileId] may see: what a single
+  /// "already downloaded?" check needs. Same filter as [localCopies] but
+  /// without its sort — a screen of rows asks this per row, and only the
+  /// matching records ever reach the file stat the caller pays for.
+  List<LocalDownloadRecord> copiesOf(
+      String? profileId, String pluginId, String mediaId) {
+    return [
+      for (final r in _readAll().values)
+        if (r.localPath.isNotEmpty &&
+            r.pluginId == pluginId &&
+            r.mediaId == mediaId &&
+            (r.profileId.isEmpty || r.profileId == profileId))
+          r
+    ];
+  }
+
   /// Called once the device's own copy of a download is verified complete
   /// (contract: "dimensione uguale a file_bytes, file integro") — records it
   /// with acked=false so [syncPendingAcks] picks it up.
