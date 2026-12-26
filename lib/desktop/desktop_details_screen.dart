@@ -28,6 +28,7 @@ import '../features/media/data/media_repository.dart';
 import '../features/player/continue_watching_launch.dart';
 import '../features/player/episode_poster.dart';
 import '../features/player/resolve_and_play.dart';
+import '../features/player/resume_lookup.dart';
 import '../features/player/source_continuity.dart' show defaultPlayStreamId;
 import '../features/player/stream_warmer.dart';
 import '../features/media/episode_kind.dart';
@@ -721,21 +722,18 @@ class _PlayButtonState extends State<_PlayButton> {
 
   Future<void> _checkResume() async {
     try {
-      final repo = getIt<MediaRepository>();
-      final items = widget.isSeries
-          ? await repo.getContinueWatching(
-              pluginId: widget.pluginId, parentId: widget.item.id)
-          : await repo.getContinueWatching(pluginId: widget.pluginId);
+      // Shared with the mobile and TV details pages — see resume_lookup.dart:
+      // a movie row is keyed by the stream id that was playing, not by the
+      // catalog id, and it sits inside a 100-row window.
+      final match = await findResumeEntry(getIt<MediaRepository>(),
+          pluginId: widget.pluginId,
+          itemId: widget.item.id,
+          isSeries: widget.isSeries);
       if (!mounted) return;
-      final match = widget.isSeries
-          ? items.firstOrNull
-          : items
-              .where(
-                  (i) => i.parentID.isEmpty && i.playableID == widget.item.id)
-              .firstOrNull;
       // A "next episode" row parked at ~31s just to clear mycelium's
       // progress_time>=30 filter (see PlaybackProgress.maybeClear) isn't a
       // real resume point — same guard the home Continue Watching card uses.
+      // A movie row already passed it inside findResumeEntry.
       final isRealProgress =
           match != null && !(match.totalTime <= 0 && match.progressTime <= 35);
       if (isRealProgress && mounted) setState(() => _resume = match);
