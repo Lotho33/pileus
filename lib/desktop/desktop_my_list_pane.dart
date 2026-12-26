@@ -58,6 +58,25 @@ class _DesktopMyListPaneState extends State<DesktopMyListPane>
               ],
             ],
           );
+          // A load that failed is not a list with nothing in it: the desktop
+          // loads it once (desktop_shell.dart's initState), so without a retry
+          // here the saved titles stay invisible for the whole session.
+          if (items.isEmpty && list.failed) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('La mia lista non caricata.',
+                      style: TextStyle(color: AppTheme.textMid)),
+                  TextButton.icon(
+                    onPressed: () => list.refresh(),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Riprova'),
+                  ),
+                ],
+              ),
+            );
+          }
           if (items.isEmpty && filterPlugin.isNotEmpty) {
             return Padding(
               padding: EdgeInsets.fromLTRB(bp.gutter, 28, bp.gutter, 16),

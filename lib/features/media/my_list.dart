@@ -24,6 +24,10 @@ class MyList extends ChangeNotifier {
   // The profile _items belong to — a list never shows on another profile.
   String? _owner;
   bool _supported = true;
+  // The last load attempt failed (server unreachable, timeout…): an empty
+  // [items] then means "not loaded", not "nothing saved" — the screens offer
+  // a retry instead of a definitive empty list.
+  bool _failed = false;
   Future<void>? _loading;
   // Local changes a GetMyList answer may not have seen yet: replayed on top of
   // it, so neither the change nor the rest of the list is lost. One stays here
@@ -32,6 +36,9 @@ class MyList extends ChangeNotifier {
   int _loads = 0;
 
   bool get supported => _supported;
+
+  /// Whether the last load failed, so an empty [items] is not "nothing saved".
+  bool get failed => _failed;
 
   static String? get _profile {
     try {
@@ -81,18 +88,19 @@ class MyList extends ChangeNotifier {
       _items = _withChanges(list, profile);
       _owner = profile;
       _supported = true;
+      _failed = false;
     } on GrpcError catch (e) {
       if (e.code == StatusCode.unimplemented) {
         _supported = false;
         _items = const [];
         _owner = profile;
       } else {
+        _failed = true;
         perf('mylist: load failed: $e');
-        return;
       }
     } catch (e) {
+      _failed = true;
       perf('mylist: load failed: $e');
-      return;
     } finally {
       _loads--;
       _dropSettled();
@@ -256,6 +264,7 @@ class MyList extends ChangeNotifier {
     _items = const [];
     _owner = null;
     _supported = true;
+    _failed = false;
     _loading = null;
     _loadingFor = null;
     _changes.clear();
