@@ -216,6 +216,11 @@ class AudioPlaylists extends ChangeNotifier {
 
   bool _bringing = false;
 
+  /// Heads already moved, by profile. The old entries stay in "La mia lista"
+  /// while its reload is refused or its removal fails, and moving them again
+  /// would make a second copy of the playlist.
+  final _moved = <String>{};
+
   /// The first builds with music kept them inside "La mia lista", split in
   /// entries `<prefix><id>`, `<prefix><id>#1`… Each moves to the server and
   /// its entries go away only then.
@@ -230,6 +235,7 @@ class AudioPlaylists extends ChangeNotifier {
       if (old.isEmpty) return;
       for (final head in old.values.where((e) => !e.mediaId.contains('#'))) {
         final key = '${head.pluginId}\n${head.mediaId}';
+        if (_moved.contains('$profile\n$key')) continue;
         final parts = [
           for (final e in old.entries)
             if (e.key == key || e.key.startsWith('$key#')) e.value
@@ -245,6 +251,7 @@ class AudioPlaylists extends ChangeNotifier {
         }
         if (profile != _profile) return;
         if (await create(head.pluginId, head.title, tracks) == null) return;
+        _moved.add('$profile\n$key');
         AudioHistory.forgetList(head.pluginId, head.mediaId);
         for (final e in parts) {
           if (profile != _profile) return;
@@ -264,5 +271,6 @@ class AudioPlaylists extends ChangeNotifier {
     _lists = const [];
     _owner = null;
     _supported = true;
+    _moved.clear();
   }
 }
