@@ -63,6 +63,7 @@ class MobileDetailsScreen extends StatelessWidget {
         getIt<MediaRepository>(),
         onSessionExpired: () =>
             getIt<AuthBloc>().add(const SessionExpiredEvent()),
+        onProfileLocked: dispatchProfileLocked,
       )..add(LoadDetailsEvent(pluginId: pluginId, mediaId: mediaId)),
       child: _View(pluginId: pluginId, mediaId: mediaId, preview: preview),
     );

@@ -72,6 +72,7 @@ class DesktopDetailsScreen extends StatelessWidget {
         refreshLogoMeta: true,
         onSessionExpired: () =>
             getIt<AuthBloc>().add(const SessionExpiredEvent()),
+        onProfileLocked: dispatchProfileLocked,
       )..add(LoadDetailsEvent(pluginId: pluginId, mediaId: mediaId)),
       // Esc goes back on desktop — there's no platform back / didPopRoute
       // there, so without this the only way off this pushed route is the
