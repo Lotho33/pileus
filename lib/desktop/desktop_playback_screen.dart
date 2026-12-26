@@ -367,6 +367,9 @@ class _ViewState extends State<_View> with WindowListener {
         return;
       }
       setState(() {});
+      // After the list: the current season is read off the episode this just
+      // landed on.
+      await _resolveSeasonsIfMissing();
       _progress.args = _currentArgs(seekTo: _progress.args.seekTo);
       // Without the source label the next episode resolves with whatever
       // source comes first (often another language) — source_continuity.dart.
@@ -384,6 +387,42 @@ class _ViewState extends State<_View> with WindowListener {
       }
     } catch (_) {
       // best-effort — no prev/next this session
+    }
+  }
+
+  // One-shot: the season list a crossing needs when the launch didn't carry
+  // one (a Continue Watching resume knows only the episode and its parent —
+  // see continue_watching_launch.dart), the same lookup mobile and TV do.
+  // Without it the rebuilt list is the only thing the player knows and the
+  // series stops dead at its last episode: no "Episodio successivo", and a
+  // crossing requested anyway (auto-advance, the next button) falls out of
+  // stepToAdjacentSeason(allSeasonIds: []) as null.
+  Future<void> _resolveSeasonsIfMissing() async {
+    if (_nav.allSeasonIds.isNotEmpty || _nav.parentId.isEmpty) return;
+    try {
+      final res = await getIt<MediaRepository>()
+          .getDetails(_nav.pluginId, _nav.parentId);
+      final seasons = seasonsOfDetails(res,
+          currentSeasonNumber:
+              numberForEpisode(_nav.seasonNumbers, _nav.episodeIndex));
+      if (!mounted || seasons == null) return;
+      setState(() {
+        // Both lists are final fields over growable lists (EpisodeNavState's
+        // constructor copies args with List.of): filled in place, because a
+        // resume's args carried none.
+        _nav.allSeasonIds
+          ..clear()
+          ..addAll(seasons.ids);
+        _nav.allSeasonLabels
+          ..clear()
+          ..addAll(seasons.labels);
+        // The season the player is in, read off the resumed episode: leaving
+        // it at args' 0 would make "next" from the last episode of season 2
+        // cross back to season 1.
+        _nav.seasonIndex = seasons.seasonIndex;
+      });
+    } catch (_) {
+      // ignore — no season crossing this session
     }
   }
 
