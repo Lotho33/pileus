@@ -159,6 +159,27 @@ class _MobileMyListScreenState extends State<MobileMyListScreen>
             ),
             kinds,
           ]);
+          // A load that failed is not a list with nothing in it: the phone
+          // loads it once (MobileHomeScreen's initState), so without a retry
+          // here the saved titles stay invisible for the whole session.
+          if (items.isEmpty && list.failed) {
+            return Column(children: [
+              title,
+              Expanded(
+                child: Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Text('La mia lista non caricata.',
+                        style: TextStyle(color: AppTheme.textMid)),
+                    TextButton.icon(
+                      onPressed: () => list.refresh(),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Riprova'),
+                    ),
+                  ]),
+                ),
+              ),
+            ]);
+          }
           if (items.isEmpty && filterPlugin.isNotEmpty) {
             return Column(children: [
               title,

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/error_retry_view.dart';
 import '../../../shared/widgets/media_catalog_card.dart';
 import '../../../shared/widgets/open_catalog_item.dart';
 import '../../../shared/widgets/plugin_filter.dart';
@@ -29,12 +30,16 @@ class _MyListScreenState extends State<MyListScreen> with MyListPluginFilter {
   final _backFn = FocusNode();
   final _chipsFn = FocusNode();
   final _firstCardFn = FocusNode();
+  // The «Riprova» of a failed load: handed down to ErrorRetryView so Back's
+  // Down reaches it (the view itself must not autofocus over the header).
+  final _retryFn = FocusNode();
 
   @override
   void dispose() {
     _backFn.dispose();
     _chipsFn.dispose();
     _firstCardFn.dispose();
+    _retryFn.dispose();
     super.dispose();
   }
 
@@ -86,6 +91,10 @@ class _MyListScreenState extends State<MyListScreen> with MyListPluginFilter {
             final items = filterItems(all);
             final choices = filterChoices(all);
             final chips = showsFilter(choices);
+            // A load that failed is not a list with nothing in it: the TV
+            // loads it once (home_view.dart's initState), so without a retry
+            // here the saved titles stay invisible for the whole session.
+            final failed = items.isEmpty && MyList.instance.failed;
             // Above the grid: the chips when there are, else Back.
             final above = chips ? _chipsFn : _backFn;
             _focusHeaderIfEmpty(items.isEmpty, above);
@@ -105,9 +114,11 @@ class _MyListScreenState extends State<MyListScreen> with MyListPluginFilter {
                         onTap: () => context.pop(),
                         onFocusDown: chips
                             ? _chipsFn.requestFocus
-                            : (items.isEmpty
-                                ? null
-                                : _firstCardFn.requestFocus),
+                            : failed
+                                ? _retryFn.requestFocus
+                                : items.isEmpty
+                                    ? null
+                                    : _firstCardFn.requestFocus,
                       ),
                       SizedBox(width: AppScale.space(context, 16)),
                       Text('La mia lista',
@@ -141,7 +152,15 @@ class _MyListScreenState extends State<MyListScreen> with MyListPluginFilter {
                     ),
                   ),
                 Expanded(
-                  child: items.isEmpty
+                  child: failed
+                      ? ErrorRetryView(
+                          title: 'La mia lista non caricata.',
+                          icon: Icons.cloud_off_rounded,
+                          onRetry: () => MyList.instance.refresh(),
+                          autofocus: false,
+                          retryFocusNode: _retryFn,
+                        )
+                      : items.isEmpty
                       ? Center(
                           child: Text(
                             emptyFilterText,
