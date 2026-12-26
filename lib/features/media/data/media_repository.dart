@@ -364,12 +364,17 @@ class MediaRepository {
 
   Future<SearchFiltersResponse> getSearchFilters(String pluginId) {
     _checkSessionClient();
-    final cached = _filtersCache[pluginId];
+    // Keyed by profile like browse/getStreams/details: a profile switch only
+    // swaps the interceptor credentials, so _checkSessionClient clears
+    // nothing — an unscoped key would hand the next profile the previous
+    // one's filters for the whole TTL (the in-flight future included).
+    final key = '${_interceptor.profileId ?? ''}|$pluginId';
+    final cached = _filtersCache[key];
     if (cached != null &&
         DateTime.now().difference(cached.$2) < _filtersCacheTtl) {
       return Future.value(cached.$1);
     }
-    return _filtersInFlight[pluginId] ??= _fetchAndCacheFilters(pluginId);
+    return _filtersInFlight[key] ??= _fetchAndCacheFilters(pluginId, key);
   }
 
   // Not a `.then().whenComplete(() => _filtersInFlight.remove(id))` chain:
@@ -378,16 +383,17 @@ class MediaRepository {
   // waited on itself and never completed. Every first open of a plugin's
   // search sat on the Filtri spinner (retryNow joined the stuck call); only
   // a later screen, served from _filtersCache, saw the filters.
-  Future<SearchFiltersResponse> _fetchAndCacheFilters(String pluginId) async {
+  Future<SearchFiltersResponse> _fetchAndCacheFilters(
+      String pluginId, String key) async {
     try {
       final resp = await _client
           .getSearchFilters(SearchFiltersRequest(pluginId: pluginId));
       if (resp.filters.isNotEmpty) {
-        _filtersCache[pluginId] = (resp, DateTime.now());
+        _filtersCache[key] = (resp, DateTime.now());
       }
       return resp;
     } finally {
-      _filtersInFlight.remove(pluginId);
+      _filtersInFlight.remove(key);
     }
   }
 
