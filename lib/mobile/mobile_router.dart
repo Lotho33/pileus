@@ -50,7 +50,10 @@ final GoRouter mobileRouter = GoRouter(
       path: '/details/:pluginId/:mediaId',
       builder: (_, state) {
         final pluginId = state.pathParameters['pluginId']!;
-        final mediaId = Uri.decodeComponent(state.pathParameters['mediaId']!);
+        // go_router percent-decodes the segment once (match.dart) and the
+        // call sites encodeComponent it: decoding again would corrupt any
+        // id holding a '%' and throw on an invalid escape.
+        final mediaId = state.pathParameters['mediaId']!;
         final preview =
             state.extra is CatalogItem ? state.extra as CatalogItem : null;
         return AudioRoutes.details(pluginId, mediaId, preview) ??
@@ -64,7 +67,7 @@ final GoRouter mobileRouter = GoRouter(
       path: '/browse/:pluginId/:parentId',
       builder: (_, state) {
         final pluginId = state.pathParameters['pluginId']!;
-        final parentId = Uri.decodeComponent(state.pathParameters['parentId']!);
+        final parentId = state.pathParameters['parentId']!;
         final title = state.extra as String? ?? '';
         return AudioRoutes.browse(pluginId, parentId, title) ??
             BrowseScreen(pluginId: pluginId, parentId: parentId, title: title);
@@ -76,7 +79,7 @@ final GoRouter mobileRouter = GoRouter(
         final extra = state.extra as Map<String, dynamic>?;
         return EpisodeDetailScreen(
           pluginId: state.pathParameters['pluginId']!,
-          mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
+          mediaId: state.pathParameters['mediaId']!,
           episodeList:
               (extra?['episodeList'] as List?)?.cast<String>() ?? const [],
           episodeTitles:
@@ -104,11 +107,11 @@ final GoRouter mobileRouter = GoRouter(
       // goes there instead.
       redirect: (_, state) => RemoteCast.instance.redirectPlayer(
           state.pathParameters['pluginId']!,
-          Uri.decodeComponent(state.pathParameters['mediaId']!),
+          state.pathParameters['mediaId']!,
           state.extra),
       builder: (_, state) {
         final pluginId = state.pathParameters['pluginId']!;
-        final mediaId = Uri.decodeComponent(state.pathParameters['mediaId']!);
+        final mediaId = state.pathParameters['mediaId']!;
         final extra = state.extra as Map<String, dynamic>?;
         return AudioRoutes.player(pluginId, mediaId, extra) ??
             MobilePlaybackScreen(

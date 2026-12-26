@@ -37,7 +37,10 @@ final GoRouter desktopRouter = GoRouter(
       path: '/details/:pluginId/:mediaId',
       builder: (_, state) => DesktopDetailsScreen(
         pluginId: state.pathParameters['pluginId']!,
-        mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
+        // go_router percent-decodes the segment once (match.dart) and the
+        // call sites encodeComponent it: decoding again would corrupt any
+        // id holding a '%' and throw on an invalid escape.
+        mediaId: state.pathParameters['mediaId']!,
         preview: state.extra is CatalogItem ? state.extra as CatalogItem : null,
       ),
     ),
@@ -49,7 +52,7 @@ final GoRouter desktopRouter = GoRouter(
       path: '/browse/:pluginId/:parentId',
       builder: (_, state) => DesktopDetailsScreen(
         pluginId: state.pathParameters['pluginId']!,
-        mediaId: Uri.decodeComponent(state.pathParameters['parentId']!),
+        mediaId: state.pathParameters['parentId']!,
       ),
     ),
     GoRoute(
@@ -57,7 +60,7 @@ final GoRouter desktopRouter = GoRouter(
       name: 'player',
       builder: (_, state) => DesktopPlaybackScreen(
         pluginId: state.pathParameters['pluginId']!,
-        mediaId: Uri.decodeComponent(state.pathParameters['mediaId']!),
+        mediaId: state.pathParameters['mediaId']!,
         extra: state.extra as Map<String, dynamic>?,
       ),
     ),
