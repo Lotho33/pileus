@@ -27,6 +27,7 @@ import '../shared/widgets/card_badge.dart';
 import '../shared/widgets/rank_number.dart';
 import '../features/media/data/continue_watching_item.dart';
 import '../features/media/data/media_repository.dart';
+import '../features/media/new_episodes.dart';
 import '../features/media/plugin_kinds.dart';
 import '../features/player/continue_watching_launch.dart';
 import '../features/player/episode_poster.dart' show episodeBadge;
@@ -57,7 +58,15 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
 
   CatalogDef? get _heroCatalog {
     for (final c in _catalogs) {
-      if (c.type != 'live' && !c.disableHeroBackground) return c;
+      // The "Nuovi episodi" row rides in as a catalog of its own, but it is
+      // a row: on a live-first plugin it sits ahead of the plugin's own
+      // catalogs, and empty (the usual case) as hero it leaves the tall blank
+      // box instead of that first on-demand item.
+      if (c.type != 'live' &&
+          !isNewEpisodesCatalog(c.id) &&
+          !c.disableHeroBackground) {
+        return c;
+      }
     }
     return null;
   }
