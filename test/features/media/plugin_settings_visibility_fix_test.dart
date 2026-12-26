@@ -14,7 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:grpc/grpc.dart' show GrpcError;
 import 'package:pileus/core/di/injection.dart' show getIt;
 import 'package:pileus/core/grpc/clients/media_client.dart'
-    show CatalogDef, PluginInfo;
+    show CatalogDef, PluginInfo, PluginSettingField;
 import 'package:pileus/core/perf_profile.dart' show tvUi;
 import 'package:pileus/features/media/bloc/plugin_bloc.dart';
 import 'package:pileus/features/media/bloc/plugin_event.dart';
@@ -41,6 +41,14 @@ class _FakeRepo implements MediaRepository {
     if (listFails) throw const GrpcError.unavailable('server down');
     return plugins;
   }
+
+  // The page also fetches the plugin's own settings; this fixture is about
+  // the carousels, so answer that RPC instead of letting it fail (which now
+  // renders its own «Riprova» in the configuration section).
+  @override
+  Future<List<PluginSettingField>> getPluginSettings(
+          String pluginId, String profileId) async =>
+      const [];
 
   @override
   Future<PluginPrefs> loadPluginPrefs() async => stored;
