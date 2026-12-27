@@ -146,11 +146,14 @@ void _say(ScaffoldMessengerState m, String text) => m
 String _downloadError(Object e) =>
     e is AudioDownloadException ? e.reason : '$e';
 
-Future<void> _startDownload(
-        ScaffoldMessengerState m, AudioTrack t) async {
+Future<void> _startDownload(ScaffoldMessengerState m, AudioTrack t) async {
+  _say(m, 'Download avviato');
   try {
+    // Completes when the file is on the phone.
     await AudioDownloads.instance.download(t);
-    _say(m, 'Download avviato');
+    if (AudioDownloads.instance.state(t).isDownloaded) {
+      _say(m, 'Scaricato: ${t.title}');
+    }
   } catch (e) {
     _say(m, _downloadError(e));
   }
@@ -343,17 +346,21 @@ class _DownloadRow extends StatelessWidget {
           subtitle: about == null
               ? null
               : Text(about,
-                  style: const TextStyle(
-                      color: AppTheme.textLow, fontSize: 12.5)),
+                  style:
+                      const TextStyle(color: AppTheme.textLow, fontSize: 12.5)),
           onTap: run,
         );
     switch (s.phase) {
       case AudioDownloadPhase.downloaded:
-        return row(Icons.download_done_rounded, 'Rimuovi download',
+        return row(
+            Icons.download_done_rounded,
+            'Rimuovi download',
             'È su questo telefono, si ascolta senza rete',
             () => _dropDownload(m, track));
       case AudioDownloadPhase.failed:
-        return row(Icons.download_rounded, 'Riprova a scaricare',
+        return row(
+            Icons.download_rounded,
+            'Riprova a scaricare',
             s.error.isEmpty ? 'Download non riuscito' : s.error,
             () => _startDownload(m, track));
       case AudioDownloadPhase.copying:

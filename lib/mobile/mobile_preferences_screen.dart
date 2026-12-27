@@ -144,6 +144,7 @@ class _MobilePreferencesScreenState extends State<MobilePreferencesScreen> {
             // text enlarged the swatches — the only way to pick the colour —
             // used to run off the right edge of the phone.
             child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const Text('Colore testo',
                     style: TextStyle(color: AppTheme.textMid)),
@@ -262,13 +263,17 @@ class _MobilePreferencesScreenState extends State<MobilePreferencesScreen> {
           // fit side by side and the value — the number being adjusted —
           // used to be pushed off the right edge. One line at 100%, exactly
           // as before; below that the value drops to the next line.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(label, style: const TextStyle(color: AppTheme.textHigh)),
-              Text(value, style: const TextStyle(color: AppTheme.textMid)),
-            ],
+          // Full width, or the Wrap shrinks and the value sticks to the label.
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(label, style: const TextStyle(color: AppTheme.textHigh)),
+                Text(value, style: const TextStyle(color: AppTheme.textMid)),
+              ],
+            ),
           ),
           Slider(
             value: v.clamp(min, max),

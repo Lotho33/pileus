@@ -468,8 +468,8 @@ class DownloadAllButton extends StatelessWidget {
           iconSize: 28,
           color: done ? AppTheme.primary : AppTheme.textMid,
           disabledColor: AppTheme.textLow,
-          icon: Icon(
-              done ? Icons.download_done_rounded : Icons.download_rounded),
+          icon:
+              Icon(done ? Icons.download_done_rounded : Icons.download_rounded),
         );
       },
     );

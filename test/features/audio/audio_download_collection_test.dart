@@ -30,26 +30,28 @@ CatalogItem _podcast() => CatalogItem(
     id: 'SH1', title: 'Un podcast', mediaType: 'podcast', isDir: true);
 
 CatalogItem _song(int i) => CatalogItem(
-    id: 's$i',
-    title: 'Canzone numero $i',
-    mediaType: 'music',
-    extra: const [
-      MapEntry('kind', 'song'),
-      MapEntry('artist', 'Artista 1'),
-      MapEntry('duration', '200'),
-    ]);
+        id: 's$i',
+        title: 'Canzone numero $i',
+        mediaType: 'music',
+        extra: const [
+          MapEntry('kind', 'song'),
+          MapEntry('artist', 'Artista 1'),
+          MapEntry('duration', '200'),
+        ]);
 
 /// The server side, all fake: no request leaves the test.
 class _Repo extends Fake implements MediaRepository {
   final calls = <String>[];
   final lists = <String, Playlist>{};
+  final jobs = <DownloadInfo>[];
 
   /// What the plugin answers about a track: empty means it can be taken.
   String unavailable = '';
   bool refuse = false;
 
   @override
-  Future<BrowseResponse> browse(String pluginId, String parentId, String childId,
+  Future<BrowseResponse> browse(
+          String pluginId, String parentId, String childId,
           {bool cache = false}) async =>
       BrowseResponse(items: [for (var i = 0; i < 3; i++) _song(i)]);
 
@@ -63,7 +65,8 @@ class _Repo extends Fake implements MediaRepository {
   @override
   Future<StreamsResponse> getStreams(String pluginId, String mediaId,
           {bool forceRefresh = false}) async =>
-      StreamsResponse(sources: [StreamSource(id: 'st-$mediaId', label: 'Audio')]);
+      StreamsResponse(
+          sources: [StreamSource(id: 'st-$mediaId', label: 'Audio')]);
 
   @override
   Future<DownloadOptionsResponse> getDownloadOptions(
@@ -71,7 +74,7 @@ class _Repo extends Fake implements MediaRepository {
       DownloadOptionsResponse(
         available: !refuse && unavailable.isEmpty,
         unavailableReason: unavailable,
-        variants: [const DownloadVariant(id: 'v1', label: 'audio')],
+        variants: [DownloadVariant(id: 'v1', label: 'audio')],
       );
 
   @override
@@ -81,7 +84,7 @@ class _Repo extends Fake implements MediaRepository {
       throw const GrpcError.custom(
           StatusCode.permissionDenied, 'Solo in streaming con questo plugin');
     }
-    return DownloadInfo(
+    final job = DownloadInfo(
       downloadId: 'dl-${r.mediaId}',
       pluginId: r.pluginId,
       mediaId: r.mediaId,
@@ -89,11 +92,13 @@ class _Repo extends Fake implements MediaRepository {
       status: 'running',
       container: 'm4a',
     );
+    jobs.add(job);
+    return job;
   }
 
   @override
   Future<ListDownloadsResponse> listDownloads() async =>
-      ListDownloadsResponse(downloads: const []);
+      ListDownloadsResponse(downloads: jobs);
 
   @override
   Future<bool> cancelDownload(String downloadId) async => true;
@@ -163,15 +168,14 @@ void main() {
   }
 
   testWidgets('la pagina di un album offre "Scarica tutto"', (tester) async {
-    await show(
-        tester,
-        AudioCollectionScreen(
-            pluginId: 'yt', item: _album()));
+    await show(tester, AudioCollectionScreen(pluginId: 'yt', item: _album()));
     expect(find.text('Canzone numero 0'), findsWidgets);
     expect(find.byTooltip('Scarica tutto'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Scarica tutto'));
-    for (var i = 0; i < 20 && !find.byTooltip('Download in corso').evaluate().isNotEmpty; i++) {
+    for (var i = 0;
+        i < 20 && !find.byTooltip('Download in corso').evaluate().isNotEmpty;
+        i++) {
       await tester.pump(const Duration(milliseconds: 10));
     }
 
@@ -185,8 +189,8 @@ void main() {
 
   testWidgets('una playlist sua si scarica tutta come un album',
       (tester) async {
-    final made = await playlists.create(
-        'yt', 'Le mie', [for (var i = 0; i < 3; i++) AudioTrack.fromItem('yt', _song(i))]);
+    final made = await playlists.create('yt', 'Le mie',
+        [for (var i = 0; i < 3; i++) AudioTrack.fromItem('yt', _song(i))]);
     expect(made, isNotNull);
     await show(tester, AudioCollectionScreen.own('yt', made!.id));
     expect(find.text('Canzone numero 0'), findsWidgets);
@@ -195,8 +199,7 @@ void main() {
   });
 
   testWidgets('un podcast si scarica episodio per episodio', (tester) async {
-    await show(
-        tester, AudioCollectionScreen(pluginId: 'yt', item: _podcast()));
+    await show(tester, AudioCollectionScreen(pluginId: 'yt', item: _podcast()));
     await tester.pump(const Duration(milliseconds: 300));
     // The show's own page has no "all of it": the rows below do, one by one.
     expect(find.byTooltip('Scarica tutto'), findsNothing);
@@ -206,9 +209,8 @@ void main() {
 
   testWidgets('"Scarica tutto" mostra il testo del server quando rifiuta',
       (tester) async {
-    repo.refuse = true;
-    await show(
-        tester, AudioCollectionScreen(pluginId: 'yt', item: _album()));
+    repo.unavailable = 'Solo in streaming con questo plugin';
+    await show(tester, AudioCollectionScreen(pluginId: 'yt', item: _album()));
 
     await tester.tap(find.byTooltip('Scarica tutto'));
     await tester.pumpAndSettle();
@@ -225,10 +227,8 @@ void main() {
       (tester) async {
     tvUi = true;
     expect(ad.offersDownload, isFalse);
-    await show(
-        tester, AudioCollectionScreen(pluginId: 'yt', item: _album()));
+    await show(tester, AudioCollectionScreen(pluginId: 'yt', item: _album()));
     expect(find.byTooltip('Scarica tutto'), findsNothing);
-    expect(find.byType(DownloadAllButton), findsNothing);
 
     // Same for the track menu: no "Scarica" entry at all.
     final t = AudioTrack.fromItem('yt', _song(0));

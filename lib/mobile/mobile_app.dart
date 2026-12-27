@@ -24,10 +24,10 @@ class PileusMobileApp extends StatelessWidget {
   // See PileusDesktopApp's identical field for why this exists.
   static final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
-  // Once per run: a copy the previous run left half-done (the app was closed
+  // Once per run and profile: a copy the previous run left half-done (the app was closed
   // while the server was still preparing the track) is picked up again as
   // soon as the session's profile is known. Nothing on the list, no timer.
-  static bool _pendingResumed = false;
+  static final _pendingResumed = <String>{};
 
   @override
   Widget build(BuildContext context) {
@@ -38,8 +38,7 @@ class PileusMobileApp extends StatelessWidget {
           if (state is AuthenticatedState) {
             getIt<AuthInterceptor>()
                 .setCredentials(state.jwt, state.activeProfileId);
-            if (!_pendingResumed) {
-              _pendingResumed = true;
+            if (_pendingResumed.add(state.activeProfileId)) {
               unawaited(AudioDownloads.instance.resumePending());
             }
           } else if (state is DevicePairingRequired) {

@@ -257,8 +257,7 @@ void main() {
     expect(platform.last.urls, ['http://x/d']);
   });
 
-  test('a timed sleep still stops the music after changing playlist',
-      () async {
+  test('a timed sleep still stops the music after changing playlist', () async {
     await c.play([song('a')]);
     await settle();
     c.sleep(const Duration(milliseconds: 500));

@@ -374,8 +374,8 @@ class AudioDownloads extends ChangeNotifier {
     ]);
   }
 
-  void _forget(String k) {
-    final pid = _pid;
+  void _forget(String k, [String? profileId]) {
+    final pid = profileId ?? _pid;
     if (pid == null || pid.isEmpty) return;
     final rows = _readPending(pid);
     final kept = rows.where((r) => _key(r.track) != k).toList();
@@ -449,7 +449,7 @@ class AudioDownloads extends ChangeNotifier {
     final device = DeviceDownloads.instance;
     if (info == null) {
       // Gone from the server: nothing to pick up again at the next start.
-      _forget(k);
+      _forget(k, p.profileId);
       _fail(k, p, const AudioDownloadException('Il download non c\'è più'));
       return;
     }
@@ -470,7 +470,7 @@ class AudioDownloads extends ChangeNotifier {
         if (path != null) {
           p.state = AudioDownloadState.downloaded;
           _pending.remove(k);
-          _forget(k);
+          _forget(k, p.profileId);
           // Stop the polling before waking whoever is waiting, so a caller
           // that returns here never sees a timer still running.
           _settle();
@@ -491,6 +491,8 @@ class AudioDownloads extends ChangeNotifier {
             ));
       case 'failed':
       case 'canceled':
+        // Final on the server: asking again is up to the user.
+        _forget(k, p.profileId);
         _fail(
           k,
           p,

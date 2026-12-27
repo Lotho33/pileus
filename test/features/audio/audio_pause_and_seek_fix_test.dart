@@ -276,8 +276,7 @@ void main() {
     expect(c.playing, isTrue);
   });
 
-  test('un podcast che riparte da capo durante il caricamento vale',
-      () async {
+  test('un podcast che riparte da capo durante il caricamento vale', () async {
     // Il server dice 40 secondi: chi ha toccato "da capo" intende zero.
     repo.rows = const [
       ContinueWatchingItem(

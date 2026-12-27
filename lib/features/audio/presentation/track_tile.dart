@@ -99,15 +99,15 @@ class TrackTile extends StatelessWidget {
                 t.subtitle,
                 if (t.duration > Duration.zero) formatTrackTime(t.duration),
               ];
-    // What is on this device (and what is on its way) is marked next to the
-    // title; nothing is marked where downloading isn't offered at all.
-    final dl = AudioDownloads.instance.offersDownload
-        ? AudioDownloads.instance.state(t)
-        : AudioDownloadState.absent;
     return ListenableBuilder(
       listenable: Listenable.merge(
           [AudioController.instance.nowPlaying, AudioDownloads.instance]),
       builder: (context, _) {
+        // What is on this device (and what is on its way) is marked next to
+        // the title; nothing where downloading isn't offered at all.
+        final dl = AudioDownloads.instance.offersDownload
+            ? AudioDownloads.instance.state(t)
+            : AudioDownloadState.absent;
         final now = AudioController.instance.track;
         final on = now?.id == t.id && now?.pluginId == t.pluginId;
         return InkWell(

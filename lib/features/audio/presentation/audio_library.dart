@@ -163,18 +163,20 @@ class _OfflineHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Padding(
         padding: EdgeInsets.fromLTRB(16, 24, 16, 6),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min, children: [
-          Text('Scaricati',
-              style: TextStyle(
-                  color: AppTheme.textHigh,
-                  fontSize: 18,
-                  height: 1.2,
-                  fontWeight: FontWeight.w800)),
-          SizedBox(height: 2),
-          Text('Su questo telefono, si ascoltano anche senza rete',
-              style: TextStyle(color: AppTheme.textLow, fontSize: 12)),
-        ]),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Scaricati',
+                  style: TextStyle(
+                      color: AppTheme.textHigh,
+                      fontSize: 18,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800)),
+              SizedBox(height: 2),
+              Text('Su questo telefono, si ascoltano anche senza rete',
+                  style: TextStyle(color: AppTheme.textLow, fontSize: 12)),
+            ]),
       );
 }
 

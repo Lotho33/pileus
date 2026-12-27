@@ -156,8 +156,8 @@ void main() {
 
     expect(repo.deleted, [p.id]);
     expect(playlists.find(p.id), isNull);
-    expect(find.text('Non è stato possibile eliminare la playlist'),
-        findsNothing);
+    expect(
+        find.text('Non è stato possibile eliminare la playlist'), findsNothing);
     expect(find.text('Le mie'), findsNothing,
         reason: 'la pagina della playlist eliminata è rimasta aperta');
     expect(tester.takeException(), isNull);

@@ -41,8 +41,7 @@ class _Repo extends Fake implements MediaRepository {
       String pluginId, String streamId) async {
     calls.add('options:$streamId');
     return DownloadOptionsResponse(
-        available: true,
-        variants: [DownloadVariant(id: 'v1', label: 'audio')]);
+        available: true, variants: [DownloadVariant(id: 'v1', label: 'audio')]);
   }
 
   @override
@@ -73,8 +72,8 @@ class _Repo extends Fake implements MediaRepository {
   Future<bool> cancelDownload(String downloadId) async => true;
 }
 
-AudioTrack song(String id) => AudioTrack(
-    pluginId: 'yt', id: id, title: 'Titolo $id', album: 'Disco');
+AudioTrack song(String id) =>
+    AudioTrack(pluginId: 'yt', id: id, title: 'Titolo $id', album: 'Disco');
 
 /// What one profile asked for and has not got yet, saved for the next start.
 const key = 'audio.downloads.pending:A';
@@ -144,8 +143,7 @@ void main() {
     await getIt.reset();
   });
 
-  test('ciò che il server stava preparando riprende alla riapertura',
-      () async {
+  test('ciò che il server stava preparando riprende alla riapertura', () async {
     final t = song('r1');
     unawaited(ad.download(t));
     await _waitUntil(
@@ -185,28 +183,21 @@ void main() {
     expect(ad.watching, isFalse);
   });
 
-  test('un errore non fa perdere la lista: si ritenta alla riapertura',
+  test('annullato sul server: resta il motivo, e alla riapertura non riparte',
       () async {
     final t = song('r2');
     repo.status = 'canceled';
     await expectLater(ad.download(t), throwsA(isA<AudioDownloadException>()));
     await settle();
 
-    // The reason stays for whoever looks at the track, and the list stays too.
+    // The reason stays for whoever looks at the track; asking again is theirs.
     expect(ad.state(t).error, 'Download non riuscito');
-    expect(jsonDecode(prefs.getString(key)!), hasLength(1));
+    expect(prefs.getString(key), isNull);
 
     ad.resetForTest();
-    final resumed = ad.resumePending();
-    await _waitUntil(() => ad.state(t).isInProgress, 'ripreso in corso');
+    await ad.resumePending();
+    expect(ad.watching, isFalse);
     expect(repo.calls.where((c) => c == 'create:r2'), hasLength(1));
-
-    // It goes again, and this time it lands.
-    repo.downloads.single.status = 'completed';
-    await resumed;
-    await settle();
-    expect(ad.state(t).phase, AudioDownloadPhase.downloaded);
-    expect(prefs.getString(key), isNull);
   });
 
   test('la lista è quella del profilo: per un altro è vuota, nessun timer',

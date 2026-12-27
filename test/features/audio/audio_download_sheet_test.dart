@@ -1,7 +1,7 @@
-// ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'dart:io';
 
 import 'package:fixnum/fixnum.dart' show Int64;
+// ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,8 +20,8 @@ import 'package:pileus/features/media/data/media_repository.dart';
 import 'package:pileus/features/media/my_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const song = AudioTrack(
-    pluginId: 'yt', id: 's1', title: 'Il brano', album: 'Il disco');
+const song =
+    AudioTrack(pluginId: 'yt', id: 's1', title: 'Il brano', album: 'Il disco');
 
 /// The server side of a download. Nothing here touches the internet: the
 /// bytes of a real copy come from a loopback server in the other tests.
@@ -157,8 +157,8 @@ void main() {
   /// until [done] holds.
   Future<void> realIo(WidgetTester tester, bool Function() done) async {
     for (var i = 0; i < 60 && !done(); i++) {
-      await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)));
       await tester.pump(const Duration(milliseconds: 1));
     }
   }

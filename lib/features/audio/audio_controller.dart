@@ -492,8 +492,7 @@ class AudioController extends ChangeNotifier {
     } catch (e) {
       if (gen != _gen) return;
       final until = giveUp ??
-          DateTime.now()
-              .add(auto || resumed ? _patience : _patienceTapped);
+          DateTime.now().add(auto || resumed ? _patience : _patienceTapped);
       if (await _networkGone(e) && DateTime.now().isBefore(until)) {
         // Still this song, from here: skipping on would only go through the
         // list without a sound.

@@ -58,17 +58,15 @@ class _Repo extends MediaRepository {
   }
 }
 
-MyListItem _part(String id, List<int> songs, {String title = ''}) =>
-    MyListItem(
-        pluginId: 'yt',
-        mediaId: '$kPlaylistPrefix$id',
-        title: title,
-        mediaType: 'music',
-        extra: {
-          'tracks': jsonEncode([
-            for (final i in songs) AudioTrack.fromItem('yt', _song(i)).toJson()
-          ])
-        }.entries);
+MyListItem _part(String id, List<int> songs, {String title = ''}) => MyListItem(
+    pluginId: 'yt',
+    mediaId: '$kPlaylistPrefix$id',
+    title: title,
+    mediaType: 'music',
+    extra: {
+      'tracks': jsonEncode(
+          [for (final i in songs) AudioTrack.fromItem('yt', _song(i)).toJson()])
+    }.entries);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -82,8 +80,8 @@ void main() {
     await getIt.reset();
     final prefs = await SharedPreferences.getInstance();
     getIt.registerSingleton<SharedPreferences>(prefs);
-    getIt.registerSingleton<AuthInterceptor>(AuthInterceptor()
-      ..setCredentials('jwt', 'anna'));
+    getIt.registerSingleton<AuthInterceptor>(
+        AuthInterceptor()..setCredentials('jwt', 'anna'));
     repo = _Repo(prefs, getIt<AuthInterceptor>());
     getIt.registerSingleton<MediaRepository>(repo);
     list.resetForTest();
@@ -104,8 +102,7 @@ void main() {
     await list.refresh();
     await playlists.refresh();
 
-    expect(
-        repo.lists.values.single.items.map((i) => i.id),
+    expect(repo.lists.values.single.items.map((i) => i.id),
         ['s1', 's2', 's3', 's4', 's5']);
     expect(repo.stored, isEmpty);
   });
@@ -145,7 +142,10 @@ void main() {
         mediaId: '${kPlaylistPrefix}Mix#1',
         title: '',
         mediaType: 'music');
-    for (final e in [_part('Mix', [1, 2], title: 'Vecchia'), bare]) {
+    for (final e in [
+      _part('Mix', [1, 2], title: 'Vecchia'),
+      bare
+    ]) {
       repo.stored[e.mediaId] = e;
     }
     await list.refresh();

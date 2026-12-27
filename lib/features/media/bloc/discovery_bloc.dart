@@ -193,7 +193,9 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
         ttlSeconds: load.cacheTtlSeconds,
         forceRefresh: load.forceRefresh,
       );
-      if (myGeneration != _catalogGeneration) return;
+      if (myGeneration != _catalogGeneration || state is! DiscoveryError) {
+        return;
+      }
       _disarmErrorRetry();
       emit(DiscoveryLoaded(
         result.catalog.items,

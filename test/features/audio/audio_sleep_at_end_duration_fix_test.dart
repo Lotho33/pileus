@@ -195,8 +195,8 @@ class _Repo extends Fake implements MediaRepository {
   }
 }
 
-AudioTrack song(String id, Duration d) => AudioTrack(
-    pluginId: 'yt', id: id, title: id, duration: d);
+AudioTrack song(String id, Duration d) =>
+    AudioTrack(pluginId: 'yt', id: id, title: id, duration: d);
 
 Future<void> settle() => Future.delayed(const Duration(milliseconds: 120));
 

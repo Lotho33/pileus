@@ -69,9 +69,8 @@ MyListItem _part(String id, List<int> songs, String title) => MyListItem(
     title: title,
     mediaType: 'music',
     extra: {
-      'tracks': jsonEncode([
-        for (final i in songs) AudioTrack.fromItem('yt', _song(i)).toJson()
-      ])
+      'tracks': jsonEncode(
+          [for (final i in songs) AudioTrack.fromItem('yt', _song(i)).toJson()])
     }.entries);
 
 void main() {
@@ -86,8 +85,8 @@ void main() {
     await getIt.reset();
     final prefs = await SharedPreferences.getInstance();
     getIt.registerSingleton<SharedPreferences>(prefs);
-    getIt.registerSingleton<AuthInterceptor>(AuthInterceptor()
-      ..setCredentials('jwt', 'anna'));
+    getIt.registerSingleton<AuthInterceptor>(
+        AuthInterceptor()..setCredentials('jwt', 'anna'));
     repo = _Repo(prefs, getIt<AuthInterceptor>());
     getIt.registerSingleton<MediaRepository>(repo);
     list.resetForTest();
@@ -98,7 +97,10 @@ void main() {
 
   /// Two entries of one old playlist: `a` with two songs, `a#1` with one.
   void keepOldOnes() {
-    for (final e in [_part('a', [1, 2], 'Vecchia'), _part('a#1', [3], '')]) {
+    for (final e in [
+      _part('a', [1, 2], 'Vecchia'),
+      _part('a#1', [3], '')
+    ]) {
       repo.stored[e.mediaId] = e;
     }
   }
