@@ -14,12 +14,14 @@ import '../../core/utils/perf_log.dart';
 import '../auth/bloc/auth_bloc.dart';
 import '../auth/bloc/auth_event.dart';
 import '../auth/bloc/auth_state.dart';
+import '../downloads/device/device_files.dart' show localFileLength;
 import '../media/bloc/continue_watching_bloc.dart';
 import '../media/bloc/continue_watching_event.dart';
 import '../media/data/media_repository.dart';
 import '../media/plugin_kinds.dart';
 import '../player/cw_progress.dart' show bareDeviceLabel;
 import '../player/source_preference.dart';
+import 'audio_downloads.dart';
 import 'audio_history.dart';
 import 'audio_queue.dart';
 import 'audio_session_handler.dart';
@@ -566,6 +568,11 @@ class AudioController extends ChangeNotifier {
   Future<AudioSource> _resolve(QueueEntry entry,
       {bool takeOver = false}) async {
     final t = entry.track;
+    // A track downloaded for offline play is played from the file, with no
+    // server call at all (also for [_preload]): it starts with the phone in
+    // airplane mode.
+    final local = await _localSource(entry);
+    if (local != null) return local;
     final repo = getIt<MediaRepository>();
     final streams = await repo.getStreams(t.pluginId, t.id);
     final id = choosePlaySource(streams.sources, pluginId: t.pluginId)?.id;
@@ -581,6 +588,20 @@ class AudioController extends ChangeNotifier {
           tag: entry);
     }
     throw 'no address';
+  }
+
+  /// This device's copy of the track, ready to play, or null. A file that is
+  /// gone or emptied (a copy that never finished) is not "downloaded": the
+  /// network path is the one that still works.
+  Future<AudioSource?> _localSource(QueueEntry entry) async {
+    final path = AudioDownloads.instance.localPath(entry.track);
+    if (path == null) return null;
+    try {
+      if (await localFileLength(path) <= 0) return null;
+    } catch (_) {
+      return null;
+    }
+    return AudioSource.file(path, tag: entry);
   }
 
   // The next track, resolved and handed to the player early. Not in the
