@@ -154,6 +154,8 @@ class AudioController extends ChangeNotifier {
       String context = ''}) async {
     if (tracks.isEmpty) return;
     _saveProgress();
+    // A new list starts clean: what was set to stop this one doesn't apply.
+    cancelSleep();
     _context = context;
     _extended.clear();
     queue.set(tracks, index: index, shuffle: shuffle);
