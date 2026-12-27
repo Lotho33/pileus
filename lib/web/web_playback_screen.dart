@@ -1730,8 +1730,12 @@ class _ViewState extends State<_View> {
     _errorGrace.cancel();
     _pendingFatalError = null;
     _liveWatchdog?.disarm();
-    final resumePos = _video.currentTime.toInt();
-    _video.pause();
+    // Gated like every other dereference in this State: playback_elsewhere
+    // can be learned from a write that lands before the <video> platform
+    // view exists (see _videoReady), and the prompt must reach the screen
+    // anyway — with no element there is nothing to pause and no position.
+    final resumePos = _videoReady ? _video.currentTime.toInt() : 0;
+    if (_videoReady) _video.pause();
     // Best-effort — records exactly where this device stopped (mainly
     // matters for the 409 path, which never got to save anything; the
     // playback_elsewhere path already saved this same position as part of
