@@ -222,6 +222,12 @@ class AudioPlaylists extends ChangeNotifier {
   /// would make a second copy of the playlist.
   final _moved = <String>{};
 
+  /// 0 for the head, i for `#i`.
+  static int _partNumber(MyListItem e) {
+    final at = e.mediaId.lastIndexOf('#');
+    return at < 0 ? 0 : int.tryParse(e.mediaId.substring(at + 1)) ?? 0;
+  }
+
   /// The first builds with music kept them inside "La mia lista", split in
   /// entries `<prefix><id>`, `<prefix><id>#1`… Each moves to the server and
   /// its entries go away only then.
@@ -240,10 +246,13 @@ class AudioPlaylists extends ChangeNotifier {
         final parts = [
           for (final e in old.entries)
             if (e.key == key || e.key.startsWith('$key#')) e.value
-        ];
+        ]..sort((a, b) => _partNumber(a).compareTo(_partNumber(b)));
+        // Each part is read from its own entry, in the order of its `#i`: the
+        // numbers may have a gap, and a key rebuilt by counting would read
+        // nothing and then drop the entry with its songs.
         final tracks = <AudioTrack>[];
-        for (var i = 0; i < parts.length; i++) {
-          final json = old[i == 0 ? key : '$key#$i']?.extra['tracks'] ?? '[]';
+        for (final e in parts) {
+          final json = e.extra['tracks'] ?? '[]';
           for (final j in jsonDecode(json) as List) {
             if (AudioTrack.fromJson(head.pluginId, j) case final t?) {
               tracks.add(t);

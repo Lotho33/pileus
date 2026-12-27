@@ -419,10 +419,17 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
       ),
     );
     if (sure != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
     if (await AudioPlaylists.instance.delete(own)) {
       AudioHistory.forgetList(own.pluginId, '$kPlaylistPrefix${own.id}');
       nav.pop();
+    } else {
+      // Rifiutato dal server: la playlist è già al suo posto, e chi ha
+      // confermato deve saperlo invece di riprovare da zero.
+      messenger.showSnackBar(const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text('Non è stato possibile eliminare la playlist')));
     }
   }
 }

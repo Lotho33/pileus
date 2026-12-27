@@ -209,8 +209,27 @@ class _Body extends StatelessWidget {
         final browse = await getIt<MediaRepository>()
             .browse(pluginId, season.directoryId, '', cache: true);
         if (!context.mounted) return;
-        if (browse.episodes.isNotEmpty) {
-          _playEpisode(context, season, browse.episodes, 0);
+        // Episodes-first, items-as-fallback — a plugin that does not tag its
+        // season's rows as episodes answers on `items` (the same rule as
+        // episodesOf and mobile's _play): reading `episodes` alone dropped the
+        // tap into the movie branch below, sending the series' own id to the
+        // player («Nessuna sorgente disponibile») even though the episodes
+        // exist.
+        final eps = browse.episodes.isNotEmpty
+            ? browse.episodes
+            : [
+                for (final i in browse.items)
+                  if (!i.isDir)
+                    EpisodeInfo(
+                      id: i.id,
+                      title: i.title,
+                      episodeNumber: i.episodeNumber,
+                      seasonNumber: i.seasonNumber,
+                      thumbnailUrl: i.posterUrl,
+                    )
+              ];
+        if (eps.isNotEmpty) {
+          _playEpisode(context, season, eps, 0);
           return;
         }
       } catch (e) {
