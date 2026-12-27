@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -594,6 +595,9 @@ class _SourceRowsState extends State<_SourceRows> {
   late List<String> _open = groupOf(_paths, 0);
   List<List<String>> get _paths =>
       widget.sources.map((s) => s.path.toList()).toList();
+  List<SourceRow> get _rows => sourceRows(
+      _paths, widget.sources.map((s) => s.label).toList(),
+      open: hasSourceGroups(_paths) ? _open : null);
   final _scroll = ScrollController();
   // One node per row beyond the first (index 0 always reuses widget.
   // firstFocus when the caller supplies one) — without this, Up/Down
@@ -615,6 +619,22 @@ class _SourceRowsState extends State<_SourceRows> {
       n.dispose();
     }
     super.dispose();
+  }
+
+  void _toggleGroup(SourceRow r) {
+    setState(() => _open = toggleGroup(_open, r.group));
+    // Opening a group moves every row around it: the header just activated
+    // drops to a lower index and whatever took its old slot is a source.
+    // The node below is memoized per index and never loses focus, so no
+    // onFocusChange corrects `_focused` — re-anchor on the row's identity and
+    // move the focus onto it, or the next OK plays that source instead.
+    final rows = _rows;
+    final target =
+        rows.indexWhere((x) => x.isGroup && listEquals(x.group, r.group));
+    _focused = (target >= 0 ? target : _focused).clamp(0, rows.length - 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _rowFn(_focused).requestFocus();
+    });
   }
 
   void _scrollToItem(int i) {
@@ -643,10 +663,7 @@ class _SourceRowsState extends State<_SourceRows> {
                 letterSpacing: 1.5)),
         const SizedBox(height: 8),
         ...() {
-          final paths = _paths;
-          final tree = sourceRows(
-              paths, widget.sources.map((s) => s.label).toList(),
-              open: hasSourceGroups(paths) ? _open : null);
+          final tree = _rows;
           return List.generate(tree.length, (i) {
           final r = tree[i];
           final focused = _focused == i;
@@ -662,7 +679,7 @@ class _SourceRowsState extends State<_SourceRows> {
                 }
               },
               onActivate: () => r.isGroup
-                  ? setState(() => _open = toggleGroup(_open, r.group))
+                  ? _toggleGroup(r)
                   : widget.onPlay(widget.sources[r.index!]),
               onUp: i == 0
                   ? () => widget.onNavigateUp?.call()

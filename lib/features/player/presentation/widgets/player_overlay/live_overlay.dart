@@ -471,8 +471,22 @@ class _LiveSourcePanelState extends State<_LiveSourcePanel> {
   void _toggle(SourceRow r, int rowIndex) {
     setState(() {
       _open = toggleGroup(_open, r.group);
-      _focusedRow = rowIndex; // the header stays where it was
+      // Opening a group moves this header down (the rows under the other
+      // group disappear, new ones appear), so `rowIndex` is no longer the
+      // header: it is whatever row took its slot — a source, which the next
+      // OK would play. Re-anchor on the header's own row instead.
+      final rows = _rows;
+      final target =
+          rows.indexWhere((x) => x.isGroup && listEquals(x.group, r.group));
+      _focusedRow = (target >= 0 ? target : rowIndex).clamp(0, rows.length - 1);
       _refocus = anyHasFocus(_fns);
+    });
+    // The node under the old index keeps its focus (same object, so no
+    // onFocusChange corrects `_focusedRow`): move the focus onto the row the
+    // header landed on.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _fns.isEmpty) return;
+      _fns[_focusedRow.clamp(0, _fns.length - 1)].requestFocus();
     });
   }
 
