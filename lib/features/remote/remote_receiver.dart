@@ -10,6 +10,8 @@ import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 import '../../core/di/injection.dart';
 import '../../core/grpc/clients/media_client.dart';
 import '../../core/perf_profile.dart' show isAndroidTv;
+import '../../core/utils/media_type.dart' show MediaKind;
+import '../media/plugin_kinds.dart';
 
 // The TV side of the remote control (telecomando, RemotePlayerState in
 // media.proto): while the TV app is open and paired it long-polls mycelium
@@ -241,6 +243,14 @@ Map<String, dynamic> remotePlayExtra(RemotePlay p) => <String, dynamic>{
       'streamId': p.streamId,
       'takeOver': true,
       'seekTo': p.startAt.round(),
+      // [RemotePlay] carries no media type, so a song sent here would open on
+      // the black video surface and write a Continue Watching row. Same
+      // fallback as a resume (continue_watching_launch.dart): what the plugin
+      // is for, learnt when the plugin list is fetched.
+      if (PluginKinds.isAudio(p.pluginId))
+        'mediaType': PluginKinds.ofId(p.pluginId) == MediaKind.music
+            ? 'music'
+            : 'podcast',
       'poster': p.poster,
       if (p.backdrop.isNotEmpty) 'backdrop': p.backdrop,
       'parentId': p.parentId,
