@@ -151,12 +151,17 @@ class _PluginSettingsBodyState extends State<_PluginSettingsBody> {
 
   Future<void> _saveField(PluginSettingField f, String value) async {
     setState(() => _note = '');
+    bool ok;
     try {
-      await _repo.savePluginSetting(widget.pluginId, '', f.id, value);
-      await _loadFields();
-    } catch (e) {
-      if (mounted) setState(() => _note = 'Salvataggio non riuscito.');
+      ok = await _repo.savePluginSetting(widget.pluginId, '', f.id, value);
+    } catch (_) {
+      ok = false;
     }
+    // ok=false is a refusal that comes back without a gRPC error (locked
+    // profile, key the plugin won't accept, quota): without this the page
+    // would look unchanged and the user would believe the value was saved.
+    if (!ok && mounted) setState(() => _note = 'Salvataggio non riuscito.');
+    await _loadFields();
   }
 
   Future<void> _editField(PluginSettingField f) async {
