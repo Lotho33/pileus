@@ -9,6 +9,7 @@ import '../../../../core/grpc/clients/media_client.dart';
 import '../../../../core/perf_profile.dart';
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/utils/image_sizing.dart';
+import '../../../../core/utils/media_type.dart' show isAudioMediaType;
 import '../../../../shared/sdui/sport_theme.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
@@ -77,6 +78,9 @@ class _HomeHeroBackgroundState extends State<HomeHeroBackground> {
     // For live/sport items skip posterUrl (usually low-quality team logos); let
     // the sport gradient show instead.
     if ((it.extra['sport_cat'] ?? '').isNotEmpty) return '';
+    // A music or podcast cover is a small square: across the screen it is a
+    // blur.
+    if (isAudioMediaType(it.mediaType)) return '';
     return it.posterUrl;
   }
 

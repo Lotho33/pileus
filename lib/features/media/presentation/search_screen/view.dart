@@ -474,8 +474,7 @@ class _SearchViewState extends State<_SearchView> {
                                   barH: barH,
                                   // Only a plugin that answered "no filters"
                                   // dims it; loading/failed stays usable.
-                                  enabled: _filtersLoader.status !=
-                                      FiltersStatus.none,
+                                  enabled: !_filtersLoader.saidNone,
                                   loading: _filtersLoader.isLoading,
                                   activeCount: _activeFilters.length,
                                   onTap: _onFilterBtn,

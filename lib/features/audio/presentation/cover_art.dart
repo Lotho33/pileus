@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
@@ -43,6 +44,14 @@ class FullCover extends StatelessWidget {
   const FullCover(this.url,
       {super.key, required this.size, this.radius = 8, this.podcast = false});
 
+  /// A host that sizes its own covers serves them as they are, on a TV too:
+  /// through the server they would be compressed a second time. The others may
+  /// link originals of several MB, and the web needs the server's CORS.
+  static String _source(String url, int px) {
+    final full = fullCoverUrl(url);
+    return !kIsWeb && full != url ? full : posterSrc(full, px);
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = cacheWidthFor(context, size);
@@ -72,7 +81,7 @@ class FullCover extends StatelessWidget {
         dimension: size,
         child: url.isEmpty
             ? empty
-            : picture(posterSrc(fullCoverUrl(url), w),
+            : picture(_source(url, w),
                 picture(posterSrc(url, small, proxy: true), empty)),
       ),
     );

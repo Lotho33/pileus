@@ -124,4 +124,29 @@ void main() {
     expect(l.filters.single.id, 'year');
     l.dispose();
   });
+
+  testWidgets('a plugin that answered "none" stays off through the retries',
+      (tester) async {
+    final repo = _FakeRepo([
+      <String>[],
+      <String>[],
+      ['genre']
+    ]);
+    final l = SearchFiltersLoader(repo)..setPlugin('p');
+    expect(l.saidNone, isFalse); // not known yet: the button works
+    await tester.pump();
+    final seen = <bool>[];
+    l.addListener(() => seen.add(l.saidNone));
+    expect(l.saidNone, isTrue);
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pump();
+    expect(seen, isNotEmpty);
+    expect(seen, everyElement(isTrue)); // no flicker while it asks again
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump();
+    expect(l.saidNone, isFalse); // they arrived after all
+    l.setPlugin('q');
+    expect(l.saidNone, isFalse);
+    l.dispose();
+  });
 }

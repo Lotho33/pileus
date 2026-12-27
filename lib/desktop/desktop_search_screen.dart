@@ -267,6 +267,11 @@ class _DesktopSearchScreenState extends State<DesktopSearchScreen> {
         final active = _resolve(plugins);
         final hasFilters =
             _filters.any((f) => _supportedFilterTypes.contains(f.type));
+        // Off once the plugin is known to have none (live, music, podcasts);
+        // still on while loading or after an error: a tap retries.
+        final canFilter = active != null &&
+            (hasFilters ||
+                (!_filtersLoader.hasFilters && !_filtersLoader.saidNone));
 
         return ResponsiveBuilder(
           builder: (context, bp, _) {
@@ -305,15 +310,16 @@ class _DesktopSearchScreenState extends State<DesktopSearchScreen> {
                         ),
                       const SizedBox(width: 8),
                       // Always present so the toolbar doesn't reflow between
-                      // plugins, and enabled whenever a plugin is selected:
+                      // plugins, and off for a plugin without filters:
                       // a spinner while the filters load, and a click while
                       // loading/failed retries at once (see _openFilters).
                       Badge(
                         isLabelVisible: _active.isNotEmpty,
                         label: Text('${_active.length}'),
                         child: OutlinedButton.icon(
-                          onPressed: active != null ? _openFilters : null,
-                          icon: _filtersLoader.isLoading
+                          onPressed: canFilter ? _openFilters : null,
+                          icon: _filtersLoader.isLoading &&
+                                  !_filtersLoader.saidNone
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,

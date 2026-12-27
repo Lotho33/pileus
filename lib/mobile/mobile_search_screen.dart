@@ -356,6 +356,11 @@ class _MobileSearchScreenState extends State<MobileSearchScreen> {
         final active = _resolve(plugins);
         final hasFilters =
             _filters.any((f) => _supportedFilterTypes.contains(f.type));
+        // Off once the plugin is known to have none (live, music, podcasts);
+        // still on while loading or after an error: a tap retries.
+        final canFilter = active != null &&
+            (hasFilters ||
+                (!_filtersLoader.hasFilters && !_filtersLoader.saidNone));
 
         return SafeArea(
           bottom: false,
@@ -383,8 +388,8 @@ class _MobileSearchScreenState extends State<MobileSearchScreen> {
                       ),
                     ),
                     // Always rendered so the search bar doesn't reflow when
-                    // switching between plugins, and enabled whenever a
-                    // plugin is selected: while the filters are loading it
+                    // switching between plugins, and off for a plugin
+                    // without filters (canFilter): while the filters are loading it
                     // shows a spinner, and a tap while loading/failed retries
                     // at once (see _openFilters).
                     Padding(
@@ -394,8 +399,9 @@ class _MobileSearchScreenState extends State<MobileSearchScreen> {
                         label: Text('${_active.length}'),
                         child: IconButton(
                           tooltip: 'Filtri',
-                          onPressed: active != null ? _openFilters : null,
-                          icon: _filtersLoader.isLoading
+                          onPressed: canFilter ? _openFilters : null,
+                          icon: _filtersLoader.isLoading &&
+                                  !_filtersLoader.saidNone
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,

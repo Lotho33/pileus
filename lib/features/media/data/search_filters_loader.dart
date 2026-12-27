@@ -57,6 +57,7 @@ class SearchFiltersLoader extends ChangeNotifier {
   bool _visible = true;
   int _attempt = 0;
   int _token = 0;
+  bool _saidNone = false;
   Timer? _retry;
   Future<void>? _inFlight;
   bool _disposed = false;
@@ -67,6 +68,11 @@ class SearchFiltersLoader extends ChangeNotifier {
   bool get hasFilters => _filters.isNotEmpty;
   bool get isLoading => _status == FiltersStatus.loading;
 
+  /// The server answered that this plugin has none (live, music, podcasts…):
+  /// the button is off. Holds through the retries that follow an empty answer,
+  /// until filters arrive or the plugin changes.
+  bool get saidNone => _saidNone && _filters.isEmpty;
+
   /// Switches to [id] (no-op if unchanged): drops the old plugin's filters
   /// and starts loading the new one's.
   void setPlugin(String? id) {
@@ -76,6 +82,7 @@ class SearchFiltersLoader extends ChangeNotifier {
     _inFlight = null;
     _pluginId = id;
     _filters = const [];
+    _saidNone = false;
     _attempt = 0;
     _status = FiltersStatus.idle;
     _notify();
@@ -131,6 +138,7 @@ class SearchFiltersLoader extends ChangeNotifier {
         _status = FiltersStatus.ready; // never wipe what we already have
       } else {
         _status = FiltersStatus.none;
+        _saidNone = true;
         perf('filters: $id empty (attempt ${_attempt + 1})');
         _schedule(error: false);
       }
