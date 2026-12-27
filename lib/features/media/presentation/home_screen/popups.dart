@@ -176,12 +176,24 @@ class _CardContextMenuState extends State<_CardContextMenu> {
         );
         return;
       }
-      final source = res.sources.first;
-      router.push(
+      // La stessa regola di ogni altro Play (source_preference.dart): con
+      // più versioni linguistiche il menu qui prendeva la prima listata dal
+      // plugin e ignorava la lingua preferita del profilo, senza neppure
+      // l'avviso del player. Stessa cosa per il guard: un doppio tap su
+      // «Riproduci» pushava un route player per tap.
+      final source = choosePlaySource(res.sources, pluginId: widget.pluginId)!;
+      final notice = languageNotice(res.sources, source);
+      PlayerLaunchGuard.push(
+        router,
         '/player/${widget.pluginId}/${Uri.encodeComponent(source.id)}',
         extra: {
           'streamId': source.id,
           'title': widget.item.title,
+          // La serie (una puntata) e il poster: senza questi la riga
+          // Continue Watching che il player scrive resta senza serie né
+          // poster, come ogni altro lancio dell'app.
+          'parentId': widget.item.parentId,
+          'poster': widget.item.posterUrl,
           'episodeList': <String>[],
           'episodeTitles': <String>[],
           'episodeIndex': -1,
@@ -190,6 +202,7 @@ class _CardContextMenuState extends State<_CardContextMenu> {
           'seasonIndex': 0,
           'pluginId': widget.pluginId,
           'sourceLabel': source.label,
+          if (notice.isNotEmpty) 'languageNotice': notice,
         },
       );
     } catch (e) {
