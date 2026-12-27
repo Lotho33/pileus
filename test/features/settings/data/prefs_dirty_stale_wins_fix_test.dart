@@ -48,7 +48,10 @@ void main() {
 
     expect(pushed, hasLength(1),
         reason: 'the phone must not overwrite the tablet\'s newer value');
-    expect(prefs.getString(_blobKey), isNot(contains('40')),
+    // The needle has to name the field: the adopted blob carries the server's
+    // own updatedAt, and a plain '40' also matches those digits (~7% of all
+    // wall-clock stamps), which made this check fail on a correct adoption.
+    expect(prefs.getString(_blobKey), isNot(contains('"fontSize":40')),
         reason: 'the stale local copy is not kept around to be re-pushed');
   });
 

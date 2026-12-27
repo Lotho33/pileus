@@ -50,6 +50,20 @@ class _FakeClient implements MediaGrpcClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// The re-read is guarded by a real Timer and the chain around it is real
+/// async work, so a fixed sleep is a budget the machine decides whether to
+/// honour (the catalog re-read measured 29 ms idle and 42 ms loaded): wait
+/// for the result instead of guessing how long it takes.
+Future<void> _waitUntil(bool Function() done, String what) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 3));
+  while (!done()) {
+    if (DateTime.now().isAfter(deadline)) {
+      throw StateError('timeout attendendo: $what');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final measured = LogoMeta(width: 600, height: 200, halo: 'light');
@@ -120,7 +134,10 @@ void main() {
     final bloc = DiscoveryBloc(repo)
       ..add(const LoadCatalogEvent(
           pluginId: 'a', catalogId: 'top', cacheTtlSeconds: -1));
-    await Future<void>.delayed(const Duration(milliseconds: 60));
+    await _waitUntil(() {
+      final s = bloc.state;
+      return s is DiscoveryLoaded && s.items.any((i) => i.hasLogoMeta());
+    }, 'la rilettura del catalogo con il logo misurato');
     final s = bloc.state as DiscoveryLoaded;
     expect(s.items.single.logoMeta.halo, 'light');
     expect(client.calls, 2);
@@ -143,7 +160,10 @@ void main() {
     // Past the short life of an unmeasured answer in the session cache.
     final bloc = DetailsBloc(repo, refreshLogoMeta: true)
       ..add(const LoadDetailsEvent(pluginId: 'a', mediaId: 'x'));
-    await Future<void>.delayed(const Duration(milliseconds: 40));
+    await _waitUntil(() {
+      final s = bloc.state;
+      return s is DetailsLoaded && s.response.series.hasLogoMeta();
+    }, 'la rilettura dei dettagli con il logo misurato');
     expect(client.detailCalls, 2);
     final s = bloc.state as DetailsLoaded;
     expect(s.response.series.logoMeta.halo, 'light');
