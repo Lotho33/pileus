@@ -106,6 +106,7 @@ class MyList extends ChangeNotifier {
       _supported = true;
       _failed = false;
     } on GrpcError catch (e) {
+      if (profile != _profile) return; // switched meanwhile
       if (e.code == StatusCode.unimplemented) {
         _supported = false;
         _items = const [];
@@ -115,6 +116,7 @@ class MyList extends ChangeNotifier {
         perf('mylist: load failed: $e');
       }
     } catch (e) {
+      if (profile != _profile) return; // switched meanwhile
       _failed = true;
       perf('mylist: load failed: $e');
     } finally {

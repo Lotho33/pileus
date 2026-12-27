@@ -99,6 +99,7 @@ class AudioPlaylists extends ChangeNotifier {
       ]);
       await _bringOldOnes(profile);
     } catch (e) {
+      if (profile != _profile) return; // switched meanwhile
       perf('playlists: load failed: $e');
       if (e is GrpcError && e.code == StatusCode.unimplemented) {
         _supported = false;
