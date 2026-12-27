@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/di/injection.dart';
 import '../../core/grpc/auth_interceptor.dart';
 import '../../core/grpc/grpc_errors.dart';
+import '../../core/perf_profile.dart' show tvUi;
 import '../../core/utils/perf_log.dart';
 import '../auth/bloc/auth_bloc.dart';
 import '../auth/bloc/auth_event.dart';
@@ -55,6 +57,19 @@ class AudioController extends ChangeNotifier {
   QueueEntry? _preloadFailed;
   // Address expired mid-listen: asked again once per load.
   bool _reopened = false;
+  Duration _reopenedAt = Duration.zero;
+
+  /// Finds the server again when the network changed (see recoverServer);
+  /// false when it wasn't answering where it was.
+  @visibleForTesting
+  Future<bool> Function() recover = () => recoverServer('audio');
+  @visibleForTesting
+  Duration recoverPause = const Duration(seconds: 2);
+  // How long the network is waited for: a tunnel, or the way from the home
+  // Wi-Fi to the mobile network. Less for who has just tapped a song and is
+  // looking at the page.
+  static const _patience = Duration(minutes: 3);
+  static const _patienceTapped = Duration(seconds: 20);
   int _skipped = 0;
 
   Timer? _heartbeat;
@@ -77,6 +92,24 @@ class AudioController extends ChangeNotifier {
           : null;
 
   AudioTrack? get track => queue.current?.track;
+
+  /// Only what is playing, and from where: for the lists that mark it. The
+  /// controller itself also tells of every pause and buffering, which used to
+  /// redraw whole pages of covers.
+  final nowPlaying = ValueNotifier<(AudioTrack?, String)>((null, ''));
+
+  /// The second playback is at, for the progress bars: the player reports five
+  /// times as often, each a frame of the whole screen for a bar that moved
+  /// less than a pixel.
+  final second = ValueNotifier<int>(0);
+
+  @override
+  void notifyListeners() {
+    nowPlaying.value = (track, _context);
+    second.value = position.inSeconds;
+    super.notifyListeners();
+  }
+
   bool get active => track != null;
   bool get loading => _loading;
   bool get playing => _loading ? _wantPlay : (_player?.playing ?? false);
@@ -137,7 +170,9 @@ class AudioController extends ChangeNotifier {
           stop();
         }
       }));
-    _session = await AudioSessionHandler.start(this);
+    // A TV app has no background playback, so no media session either: the
+    // keys come through TvAudioHost.
+    if (!tvUi) _session = await AudioSessionHandler.start(this);
     return p;
   }
 
@@ -393,7 +428,9 @@ class AudioController extends ChangeNotifier {
       {Duration? from,
       bool takeOver = false,
       bool auto = false,
-      bool play = true}) async {
+      bool play = true,
+      bool resumed = false,
+      DateTime? giveUp}) async {
     final entry = queue.current;
     if (entry == null) return;
     final t = entry.track;
@@ -432,7 +469,41 @@ class AudioController extends ChangeNotifier {
       // Replaced by a newer load.
     } catch (e) {
       if (gen != _gen) return;
+      final until = giveUp ??
+          DateTime.now()
+              .add(auto || resumed ? _patience : _patienceTapped);
+      if (await _networkGone(e) && DateTime.now().isBefore(until)) {
+        // Still this song, from here: skipping on would only go through the
+        // list without a sound.
+        await Future<void>.delayed(recoverPause);
+        if (gen != _gen) return;
+        perf('audio: no network, trying again');
+        return _load(
+            from: _startAt,
+            takeOver: takeOver,
+            auto: auto,
+            play: _wantPlay,
+            resumed: resumed,
+            giveUp: until);
+      }
+      if (gen != _gen) return;
       _fail(e, auto: auto);
+    }
+  }
+
+  /// Whether [e] is about the connection and not the song; looks for the
+  /// server meanwhile.
+  Future<bool> _networkGone(Object e) async {
+    final call = e is TimeoutException ||
+        e is GrpcError &&
+            (e.code == StatusCode.unavailable ||
+                e.code == StatusCode.deadlineExceeded);
+    if (!call && e is! PlayerException) return false;
+    try {
+      final up = await recover();
+      return call || !up;
+    } catch (_) {
+      return call;
     }
   }
 
@@ -597,18 +668,36 @@ class AudioController extends ChangeNotifier {
   }
 
   void _onPosition(Duration _) {
+    second.value = position.inSeconds;
     if (!_loading && _loaded != null && playing) unawaited(_preload());
   }
 
   void _onPlayerError(PlayerException e) {
     if (_loading || _loaded == null) return; // _load reports its own
     perf('audio: player error ${e.code} ${e.message}');
-    if (!_reopened) {
-      _load(from: position, play: _player?.playing ?? false)
-          .then((_) => _reopened = true);
+    final at = position;
+    // Once per spot: on the road the connection drops more than once a song.
+    if (!_reopened || (at - _reopenedAt).abs() > const Duration(seconds: 10)) {
+      unawaited(_reopen(at));
     } else {
       _fail(e, auto: true);
     }
+  }
+
+  Future<void> _reopen(Duration at) async {
+    final gen = ++_gen;
+    final play = _wantPlay = _player?.playing ?? false;
+    _loading = true;
+    _startAt = at;
+    _changed();
+    // The address may be the home one, and the phone not home any more.
+    try {
+      await recover();
+    } catch (_) {}
+    if (gen != _gen) return;
+    await _load(from: _startAt, play: play && _wantPlay, resumed: true);
+    _reopened = true;
+    _reopenedAt = at;
   }
 
   void _changed() {

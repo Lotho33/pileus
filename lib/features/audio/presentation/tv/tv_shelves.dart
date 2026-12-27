@@ -1,0 +1,457 @@
+// ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../../core/grpc/clients/media_client.dart'
+    hide ContinueWatchingItem;
+import '../../../../core/theme/app_scale.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/tv_focusable.dart';
+import '../../audio_track.dart';
+import '../audio_widgets.dart' show ListCover;
+
+/// One row of covers of the TV audio pages.
+class TvShelf {
+  final String id;
+  final String title;
+  final List<CatalogItem> items;
+
+  /// Its content is on the way: a row of grey tiles, skipped by the D-pad.
+  final bool loading;
+
+  /// How far each item was listened to, by id (0..1).
+  final Map<String, double> progress;
+  final void Function(CatalogItem item, List<CatalogItem> among) onOpen;
+  const TvShelf(
+      {required this.id,
+      required this.title,
+      required this.items,
+      required this.onOpen,
+      this.loading = false,
+      this.progress = const {}});
+}
+
+/// Arrows, held down too: a remote's repeats arrive as either kind of event.
+bool isTvArrow(KeyEvent e) => e is KeyDownEvent || e is KeyRepeatEvent;
+
+/// Rows of covers for the D-pad. Each row remembers where it was left; the
+/// focused one stays near the top, its cards slide under the focus.
+class TvShelves extends StatefulWidget {
+  final List<TvShelf> shelves;
+
+  /// Taking focus, it hands it to the card left last (or keeps it while
+  /// nothing is there yet). Owned by the caller.
+  final FocusNode entry;
+  final bool autofocus;
+
+  /// Past the first row, and past the first card of a row.
+  final VoidCallback? onTop;
+  final VoidCallback? onLeftEdge;
+  const TvShelves(
+      {super.key,
+      required this.shelves,
+      required this.entry,
+      this.autofocus = true,
+      this.onTop,
+      this.onLeftEdge});
+
+  @override
+  State<TvShelves> createState() => _TvShelvesState();
+}
+
+class _TvShelvesState extends State<TvShelves> {
+  final _scroll = ScrollController();
+  final _rows = <String, GlobalKey<_ShelfRowState>>{};
+  String _at = '';
+
+  static double rowHeight(BuildContext context) =>
+      AppScale.space(context, 372) +
+      (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0, 1) *
+          AppScale.space(context, 90);
+
+  List<TvShelf> get _shelves => widget.shelves;
+  bool _usable(TvShelf s) => !s.loading && s.items.isNotEmpty;
+  GlobalKey<_ShelfRowState> _key(String id) =>
+      _rows[id] ??= GlobalKey<_ShelfRowState>();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.entry.addListener(_onEntry);
+  }
+
+  @override
+  void didUpdateWidget(TvShelves old) {
+    super.didUpdateWidget(old);
+    if (old.entry != widget.entry) {
+      old.entry.removeListener(_onEntry);
+      widget.entry.addListener(_onEntry);
+    }
+    // The rows arrived, or the one with the focus is gone.
+    _onEntry();
+  }
+
+  @override
+  void dispose() {
+    widget.entry.removeListener(_onEntry);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onEntry() {
+    if (!widget.entry.hasPrimaryFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.entry.hasPrimaryFocus) return;
+      var i = _shelves.indexWhere((s) => s.id == _at && _usable(s));
+      if (i < 0) i = _shelves.indexWhere(_usable);
+      if (i >= 0) _go(i);
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  void _go(int i) {
+    _at = _shelves[i].id;
+    if (_scroll.hasClients) {
+      final to =
+          (i * rowHeight(context)).clamp(0.0, _scroll.position.maxScrollExtent);
+      final d = AppScale.motion(const Duration(milliseconds: 220));
+      d == Duration.zero
+          ? _scroll.jumpTo(to)
+          : _scroll.animateTo(to, duration: d, curve: Curves.easeOutCubic);
+    }
+    final row = _key(_at).currentState;
+    if (row != null) {
+      row.focus();
+      return;
+    }
+    // Not laid out yet (a jump over several rows still loading).
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _rows[_at]?.currentState?.focus());
+  }
+
+  KeyEventResult _onKey(FocusNode _, KeyEvent e) {
+    if (!isTvArrow(e)) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    final fresh = e is KeyDownEvent;
+    final i = _shelves.indexWhere((s) => s.id == _at);
+    final row = _rows[_at]?.currentState;
+    if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp) {
+      final step = k == LogicalKeyboardKey.arrowDown ? 1 : -1;
+      var to = i + step;
+      while (to >= 0 && to < _shelves.length && !_usable(_shelves[to])) {
+        to += step;
+      }
+      if (to >= 0 && to < _shelves.length && i >= 0) {
+        _go(to);
+      } else if (step < 0 && fresh) {
+        widget.onTop?.call();
+      }
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowRight) {
+      row?.move(1);
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowLeft) {
+      // Only a press of its own leaves the row: held, it stops there.
+      if (!(row?.move(-1) ?? false) && fresh) widget.onLeftEdge?.call();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = rowHeight(context);
+    return Focus(
+      focusNode: widget.entry,
+      autofocus: widget.autofocus,
+      skipTraversal: true,
+      onKeyEvent: _onKey,
+      child: ListView.builder(
+        controller: _scroll,
+        physics: const NeverScrollableScrollPhysics(),
+        itemExtent: h,
+        // The rows next to the one on screen are there before the focus is.
+        scrollCacheExtent: ScrollCacheExtent.pixels(h),
+        padding: EdgeInsets.only(bottom: AppScale.space(context, 60)),
+        itemCount: _shelves.length,
+        itemBuilder: (_, i) => _ShelfRow(
+          key: _key(_shelves[i].id),
+          shelf: _shelves[i],
+          onFocused: () => _at = _shelves[i].id,
+        ),
+      ),
+    );
+  }
+}
+
+class _ShelfRow extends StatefulWidget {
+  final TvShelf shelf;
+  final VoidCallback onFocused;
+  const _ShelfRow({super.key, required this.shelf, required this.onFocused});
+
+  @override
+  State<_ShelfRow> createState() => _ShelfRowState();
+}
+
+class _ShelfRowState extends State<_ShelfRow>
+    with AutomaticKeepAliveClientMixin {
+  final _scroll = ScrollController();
+  final _nodes = <int, FocusNode>{};
+  int _col = 0;
+
+  // Where it was left is worth more than the few widgets it holds.
+  @override
+  bool get wantKeepAlive => true;
+
+  FocusNode _node(int i) => _nodes[i] ??= FocusNode();
+  int get _last => widget.shelf.items.length - 1;
+
+  static double cover(BuildContext context) => AppScale.space(context, 224);
+  static double gap(BuildContext context) => AppScale.space(context, 26);
+
+  @override
+  void didUpdateWidget(_ShelfRow old) {
+    super.didUpdateWidget(old);
+    if (_col > _last) {
+      final had = _nodes[_col]?.hasFocus ?? false;
+      _col = _last < 0 ? 0 : _last;
+      if (had && _last >= 0) focus();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    for (final n in _nodes.values) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
+  /// false: there is no card on that side.
+  bool move(int by) {
+    final to = _col + by;
+    if (to < 0 || to > _last) return false;
+    _col = to;
+    focus();
+    return true;
+  }
+
+  void focus() {
+    if (_scroll.hasClients) {
+      final step = cover(context) + gap(context);
+      final to =
+          ((_col - 1) * step).clamp(0.0, _scroll.position.maxScrollExtent);
+      final d = AppScale.motion(const Duration(milliseconds: 180));
+      // Far behind (a key held down): catch up, or the card isn't built.
+      if (d == Duration.zero || (to - _scroll.offset).abs() > step * 2.5) {
+        _scroll.jumpTo(to);
+      } else {
+        _scroll.animateTo(to, duration: d, curve: Curves.easeOutCubic);
+      }
+    }
+    final n = _node(_col);
+    if (n.context != null) {
+      n.requestFocus();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _node(_col).requestFocus();
+      });
+      WidgetsBinding.instance.scheduleFrame();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final s = widget.shelf;
+    final size = cover(context), pad = AppScale.space(context, 56);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: EdgeInsets.fromLTRB(pad, AppScale.space(context, 8), pad, 0),
+        child: Text(s.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                color: AppTheme.textHigh,
+                fontSize: AppScale.space(context, 28),
+                fontWeight: FontWeight.w800)),
+      ),
+      Expanded(
+        child: s.loading
+            ? ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.symmetric(
+                    horizontal: pad, vertical: AppScale.space(context, 14)),
+                itemCount: 7,
+                separatorBuilder: (_, __) => SizedBox(width: gap(context)),
+                itemBuilder: (_, __) => Align(
+                  alignment: Alignment.topCenter,
+                  child: Container(
+                      width: size,
+                      height: size,
+                      decoration: BoxDecoration(
+                          color: AppTheme.surface,
+                          borderRadius: BorderRadius.circular(8))),
+                ),
+              )
+            : ListView.builder(
+                controller: _scroll,
+                scrollDirection: Axis.horizontal,
+                physics: const NeverScrollableScrollPhysics(),
+                itemExtent: size + gap(context),
+                scrollCacheExtent:
+                    ScrollCacheExtent.pixels((size + gap(context)) * 2),
+                padding: EdgeInsets.symmetric(
+                    horizontal: pad, vertical: AppScale.space(context, 14)),
+                itemCount: s.items.length,
+                itemBuilder: (_, i) => _card(context, s, i, size),
+              ),
+      ),
+    ]);
+  }
+
+  Widget _card(BuildContext context, TvShelf s, int i, double size) {
+    final item = s.items[i];
+    final artist = isArtistItem(item);
+    final sub = item.isDir
+        ? artist
+            ? 'Artista'
+            : item.extra['plot'] ?? ''
+        : AudioTrack.fromItem('', item).subtitle;
+    return Align(
+      alignment: Alignment.topLeft,
+      child: TvFocusable(
+        focusNode: _node(i),
+        semanticLabel: sub.isEmpty ? item.title : '${item.title}, $sub',
+        onActivate: () => s.onOpen(item, s.items),
+        onFocusChange: (on) {
+          if (!on) return;
+          _col = i;
+          widget.onFocused();
+        },
+        builder: (context, focused) => SizedBox(
+          width: size,
+          child: Column(
+              crossAxisAlignment:
+                  artist ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+              children: [
+                AnimatedScale(
+                  scale: focused ? AppScale.zoom(1.05) : 1,
+                  duration: AppScale.focusDuration,
+                  curve: AppScale.focusCurve,
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      borderRadius:
+                          BorderRadius.circular(artist ? size / 2 : 8),
+                      border: Border.all(
+                          color:
+                              focused ? AppTheme.textHigh : Colors.transparent,
+                          width: AppScale.space(context, 5)),
+                    ),
+                    child: ListCover(item, size: size),
+                  ),
+                ),
+                if (s.progress[item.id] case final p?)
+                  Padding(
+                    padding: EdgeInsets.only(top: AppScale.space(context, 6)),
+                    child: LinearProgressIndicator(
+                        value: p,
+                        minHeight: AppScale.space(context, 5),
+                        backgroundColor: AppTheme.surface2,
+                        color: AppTheme.primary),
+                  ),
+                SizedBox(height: AppScale.space(context, 12)),
+                Text(item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: focused ? AppTheme.textHigh : AppTheme.textMid,
+                        fontSize: AppScale.space(context, 22),
+                        height: 1.2,
+                        fontWeight: FontWeight.w700)),
+                Text(sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: AppTheme.textLow,
+                        height: 1.2,
+                        fontSize: AppScale.space(context, 19))),
+              ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A labelled or round button of the TV audio pages.
+class TvAudioButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  /// Only the icon is drawn; [label] is read out.
+  final bool round;
+  final bool on;
+  final bool enabled;
+  final bool autofocus;
+  final double size;
+  final FocusNode? focusNode;
+  final VoidCallback onTap;
+  const TvAudioButton(
+      {super.key,
+      required this.icon,
+      required this.label,
+      required this.onTap,
+      this.round = false,
+      this.on = false,
+      this.enabled = true,
+      this.autofocus = false,
+      this.size = 34,
+      this.focusNode});
+
+  @override
+  Widget build(BuildContext context) {
+    double u(double px) => AppScale.space(context, px);
+    return TvFocusable(
+      focusNode: focusNode,
+      autofocus: autofocus,
+      semanticLabel: label,
+      onActivate: enabled ? onTap : () {},
+      builder: (context, focused) {
+        final fg = focused
+            ? AppTheme.bg
+            : !enabled
+                ? AppTheme.textLow
+                : on
+                    ? AppTheme.primary
+                    : AppTheme.textHigh;
+        return AnimatedContainer(
+          duration: AppScale.focusDuration,
+          curve: AppScale.focusCurve,
+          padding: round
+              ? EdgeInsets.all(u(14))
+              : EdgeInsets.symmetric(horizontal: u(26), vertical: u(13)),
+          decoration: BoxDecoration(
+            color: focused
+                ? AppTheme.textHigh
+                : Colors.white.withValues(alpha: round ? 0 : .1),
+            borderRadius: BorderRadius.circular(u(60)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: u(size), color: fg),
+            if (!round) ...[
+              SizedBox(width: u(10)),
+              Text(label,
+                  style: TextStyle(
+                      color: fg, fontSize: u(23), fontWeight: FontWeight.w700)),
+            ],
+          ]),
+        );
+      },
+    );
+  }
+}

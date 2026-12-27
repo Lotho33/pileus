@@ -8,6 +8,8 @@ import '../utils/perf_probes.dart';
 import '../../shared/utils/back_dispatch.dart';
 import 'auth_guard.dart';
 
+import '../../features/audio/presentation/tv/tv_audio_pages.dart'
+    show TvAudioRoutes;
 import '../../features/auth/presentation/device_pairing_screen.dart';
 import '../../features/auth/presentation/server_discovery_screen.dart';
 import '../../features/auth/presentation/profile_selection_screen.dart';
@@ -93,23 +95,29 @@ final GoRouter appRouter = GoRouter(
       path: '/details/:pluginId/:mediaId',
       pageBuilder: (_, state) => _fadePage(
           state,
-          DetailsScreen(
-            pluginId: state.pathParameters['pluginId']!,
-            // go_router percent-decodes the segment once (match.dart) and the
-            // call sites encodeComponent it: decoding again would corrupt any
-            // id holding a '%' and throw on an invalid escape.
-            mediaId: state.pathParameters['mediaId']!,
-          )),
+          TvAudioRoutes.details(state.pathParameters['pluginId']!,
+                  state.pathParameters['mediaId']!, state.extra) ??
+              DetailsScreen(
+                pluginId: state.pathParameters['pluginId']!,
+                // go_router percent-decodes the segment once (match.dart) and the
+                // call sites encodeComponent it: decoding again would corrupt any
+                // id holding a '%' and throw on an invalid escape.
+                mediaId: state.pathParameters['mediaId']!,
+              )),
     ),
     GoRoute(
       path: '/browse/:pluginId/:parentId',
       pageBuilder: (_, state) => _fadePage(
           state,
-          BrowseScreen(
-            pluginId: state.pathParameters['pluginId']!,
-            parentId: state.pathParameters['parentId']!,
-            title: state.extra as String? ?? '',
-          )),
+          TvAudioRoutes.browse(
+                  state.pathParameters['pluginId']!,
+                  state.pathParameters['parentId']!,
+                  state.extra as String? ?? '') ??
+              BrowseScreen(
+                pluginId: state.pathParameters['pluginId']!,
+                parentId: state.pathParameters['parentId']!,
+                title: state.extra as String? ?? '',
+              )),
     ),
     GoRoute(
       path: '/episode/:pluginId/:mediaId',
@@ -147,10 +155,12 @@ final GoRouter appRouter = GoRouter(
       path: '/player/:pluginId/:mediaId',
       pageBuilder: (_, state) => _fadePage(
           state,
-          PlaybackScreen(
-            pluginId: state.pathParameters['pluginId']!,
-            mediaId: state.pathParameters['mediaId']!,
-          )),
+          TvAudioRoutes.player(state.pathParameters['pluginId']!,
+                  state.pathParameters['mediaId']!, state.extra) ??
+              PlaybackScreen(
+                pluginId: state.pathParameters['pluginId']!,
+                mediaId: state.pathParameters['mediaId']!,
+              )),
     ),
     GoRoute(
       path: '/search/:pluginId',

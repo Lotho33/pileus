@@ -14,6 +14,9 @@ import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/utils/time_format.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
+import '../../../audio/audio_controller.dart';
+import '../../../audio/presentation/tv/tv_audio_pages.dart'
+    show openTvNowPlaying;
 import '../../bloc/plugin_bloc.dart';
 import '../../bloc/plugin_event.dart';
 import '../../my_list.dart';
@@ -211,16 +214,29 @@ class PluginNav extends StatefulWidget {
 class _PluginNavState extends State<PluginNav> {
   final FocusNode _settingsFn = FocusNode();
   final FocusNode _myListFn = FocusNode();
+  final FocusNode _audioFn = FocusNode();
   final FocusNode _calendarFn = FocusNode();
 
   // The entries under the plugin list: "La mia lista" (absent on a server
   // without the feature), "Calendario", "Impostazioni".
-  void _focusBelowPlugins() =>
+  void _focusBelowPlugins() => AudioController.instance.active
+      ? _audioFn.requestFocus()
+      : _focusBelowAudio();
+
+  void _focusBelowAudio() =>
       (MyList.instance.supported ? _myListFn : _calendarFn).requestFocus();
 
   void _focusAboveCalendar() {
     if (MyList.instance.supported) {
       _myListFn.requestFocus();
+    } else {
+      _focusAboveMyList();
+    }
+  }
+
+  void _focusAboveMyList() {
+    if (AudioController.instance.active) {
+      _audioFn.requestFocus();
     } else if (widget.pluginFocusNodes.isNotEmpty) {
       widget.pluginFocusNodes.last.requestFocus();
     }
@@ -232,6 +248,7 @@ class _PluginNavState extends State<PluginNav> {
   void dispose() {
     _settingsFn.dispose();
     _myListFn.dispose();
+    _audioFn.dispose();
     _calendarFn.dispose();
     super.dispose();
   }
@@ -334,6 +351,23 @@ class _PluginNavState extends State<PluginNav> {
           ),
         ),
         const Divider(color: AppTheme.border, height: 1),
+        ValueListenableBuilder(
+          valueListenable: AudioController.instance.nowPlaying,
+          builder: (context, now, _) => now.$1 == null
+              ? const SizedBox.shrink()
+              : _NavAction(
+                  icon: Icons.graphic_eq_rounded,
+                  label: 'In riproduzione',
+                  focusNode: _audioFn,
+                  onTap: () => openTvNowPlaying(context),
+                  onFocusUp: widget.pluginFocusNodes.isNotEmpty
+                      ? () => widget.pluginFocusNodes.last.requestFocus()
+                      : null,
+                  onFocusDown: _focusBelowAudio,
+                  onNavigateRight: widget.onClose,
+                  onEsc: widget.onClose,
+                ),
+        ),
         // Profilo folded into Impostazioni; "Esci" moved there too, so this
         // panel is now just plugin switching + one way into settings.
         ListenableBuilder(
@@ -345,9 +379,7 @@ class _PluginNavState extends State<PluginNav> {
                   label: 'La mia lista',
                   focusNode: _myListFn,
                   onTap: () => context.push('/mylist'),
-                  onFocusUp: widget.pluginFocusNodes.isNotEmpty
-                      ? () => widget.pluginFocusNodes.last.requestFocus()
-                      : null,
+                  onFocusUp: _focusAboveMyList,
                   onFocusDown: () => _calendarFn.requestFocus(),
                   onNavigateRight: widget.onClose,
                   onEsc: widget.onClose,

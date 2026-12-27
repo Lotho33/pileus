@@ -38,11 +38,11 @@ import '../features/media/bloc/plugin_state.dart';
 import '../features/media/data/continue_watching_item.dart';
 import '../features/media/data/media_repository.dart';
 import '../features/media/plugin_kinds.dart';
-import '../features/media/presentation/widgets/plugin_nav.dart' show PluginIcon;
 import '../features/player/continue_watching_launch.dart';
 import '../features/player/episode_poster.dart' show episodeBadge;
 import '../features/player/resolve_and_play.dart' show PlayerLaunchGuard;
 import '../features/player/stream_warmer.dart';
+import 'widgets/kind_selector.dart';
 import 'widgets/mobile_hero.dart';
 import 'widgets/mobile_poster_card.dart';
 import 'widgets/plugin_switcher_pill.dart';
@@ -419,9 +419,14 @@ class _HomeTopBar extends StatelessWidget {
                   ],
                 ),
                 if (kinds.length > 1)
-                  _KindSelector(
-                      plugins: plugins,
-                      kinds: kinds,
+                  KindSelector(
+                      plugins: {
+                        for (final k in kinds)
+                          k: [
+                            for (final p in plugins)
+                              if (PluginKinds.of(p) == k) p.pluginId
+                          ]
+                      },
                       active: kind,
                       onSelect: onKind),
               ],
@@ -432,67 +437,6 @@ class _HomeTopBar extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Video · Musica · Podcast, only those the server has plugins for.
-class _KindSelector extends StatelessWidget {
-  final List<PluginInfo> plugins;
-  final Set<MediaKind> kinds;
-  final MediaKind? active;
-  final ValueChanged<MediaKind> onSelect;
-  const _KindSelector(
-      {required this.plugins,
-      required this.kinds,
-      required this.active,
-      required this.onSelect});
-
-  static const _all = [
-    (MediaKind.standard, 'Video'),
-    (MediaKind.music, 'Musica'),
-    (MediaKind.podcast, 'Podcast'),
-  ];
-
-  // The plugin's own, when it is the only one of its kind (the pill, which
-  // shows it otherwise, isn't there).
-  Widget? _icon(MediaKind kind) {
-    final of = plugins.where((p) => PluginKinds.of(p) == kind).toList();
-    return kind == MediaKind.standard || of.length != 1
-        ? null
-        : PluginIcon(
-            pluginId: of.first.pluginId,
-            size: 18,
-            color: kind == active ? AppTheme.bg : AppTheme.textHigh);
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-        child: Row(children: [
-          for (final (kind, label) in _all)
-            if (kinds.contains(kind))
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  avatar: _icon(kind),
-                  label: Text(label),
-                  selected: kind == active,
-                  showCheckmark: false,
-                  onSelected: (_) {
-                    if (kind != active) onSelect(kind);
-                  },
-                  labelStyle: TextStyle(
-                      color:
-                          kind == active ? AppTheme.bg : AppTheme.textHigh,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600),
-                  backgroundColor: AppTheme.surface,
-                  selectedColor: AppTheme.textHigh,
-                  side: BorderSide.none,
-                  shape: const StadiumBorder(),
-                ),
-              ),
-        ]),
-      );
 }
 
 class _PluginContent extends StatefulWidget {

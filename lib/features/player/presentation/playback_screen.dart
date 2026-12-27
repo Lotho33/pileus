@@ -38,6 +38,7 @@ import '../bloc/playback_event.dart';
 import '../bloc/playback_state.dart';
 import '../bloc/player_ui_cubit.dart';
 import '../bloc/player_ui_state.dart';
+import '../../audio/audio_controller.dart';
 import '../audio_lang_pref.dart';
 import '../forced_subtitles.dart';
 import '../content_view_mode.dart';

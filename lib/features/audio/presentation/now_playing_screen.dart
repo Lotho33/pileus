@@ -88,44 +88,44 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     if (t == null) return const Scaffold(backgroundColor: AppTheme.bg);
     return CoverTint(
       url: t.cover,
-      builder: (context, tint) => Scaffold(
-        backgroundColor: Color.lerp(tint, AppTheme.bg, .8),
-        body: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [tint, Color.lerp(tint, AppTheme.bg, .8)!],
-            ),
+      builder: (context, tint, child) => DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [tint, Color.lerp(tint, AppTheme.bg, .8)!],
           ),
-          child: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: LayoutBuilder(
-                  builder: (context, box) =>
-                      NotificationListener<ScrollNotification>(
-                    onNotification: _onScroll,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(
-                          parent: ClampingScrollPhysics()),
-                      children: [
-                        SizedBox(
-                          // The top of the lyrics card peeks from below.
-                          height: math.max(
-                              box.maxHeight - (t.isPodcast ? 0 : 26), 420),
-                          child: _main(t),
-                        ),
-                        if (!t.isPodcast) ...[
-                          _LyricsCard(
-                              key: ValueKey('l${t.id}'), track: t, tint: tint),
-                          if (t.artistId.isNotEmpty)
-                            _ArtistCard(key: ValueKey(t.artistId), track: t),
-                          const SizedBox(height: 24),
-                        ] else if (t.notes.isNotEmpty)
-                          _NotesCard(t.notes),
-                      ],
-                    ),
+        ),
+        child: child,
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: LayoutBuilder(
+                builder: (context, box) =>
+                    NotificationListener<ScrollNotification>(
+                  onNotification: _onScroll,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(
+                        parent: ClampingScrollPhysics()),
+                    children: [
+                      SizedBox(
+                        // The top of the lyrics card peeks from below.
+                        height: math.max(
+                            box.maxHeight - (t.isPodcast ? 0 : 26), 420),
+                        child: _main(t),
+                      ),
+                      if (!t.isPodcast) ...[
+                        _LyricsCard(key: ValueKey('l${t.id}'), track: t),
+                        if (t.artistId.isNotEmpty)
+                          _ArtistCard(key: ValueKey(t.artistId), track: t),
+                        const SizedBox(height: 24),
+                      ] else if (t.notes.isNotEmpty)
+                        _NotesCard(t.notes),
+                    ],
                   ),
                 ),
               ),
@@ -536,8 +536,7 @@ const _cardTitle = TextStyle(
 /// there for a song without lyrics.
 class _LyricsCard extends StatefulWidget {
   final AudioTrack track;
-  final Color tint;
-  const _LyricsCard({super.key, required this.track, required this.tint});
+  const _LyricsCard({super.key, required this.track});
 
   @override
   State<_LyricsCard> createState() => _LyricsCardState();
@@ -578,9 +577,12 @@ class _LyricsCardState extends State<_LyricsCard> {
     final l = _lyrics;
     if (l == null) return const SizedBox.shrink();
     final first = math.max(0, math.min(_line, l.lines.length - 5));
-    return _Card(
-      color: HSLColor.fromColor(widget.tint).withLightness(.34).toColor(),
-      onTap: () => _openLyrics(context, widget.track),
+    return CoverTint(
+      url: widget.track.cover,
+      builder: (context, tint, child) => _Card(
+          color: HSLColor.fromColor(tint).withLightness(.34).toColor(),
+          onTap: () => _openLyrics(context, widget.track),
+          child: child!),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -741,9 +743,12 @@ class _LyricsPage extends StatelessWidget {
         if (t == null) return const Scaffold(backgroundColor: AppTheme.bg);
         return CoverTint(
           url: t.cover,
-          builder: (context, tint) => Scaffold(
-            backgroundColor:
-                HSLColor.fromColor(tint).withLightness(.3).toColor(),
+          builder: (context, tint, child) => ColoredBox(
+            color: HSLColor.fromColor(tint).withLightness(.3).toColor(),
+            child: child,
+          ),
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
             body: SafeArea(
               child: Column(children: [
                 Row(children: [
@@ -797,8 +802,9 @@ class _SeekRowState extends State<_SeekRow> {
   @override
   Widget build(BuildContext context) {
     final c = AudioController.instance;
-    return StreamBuilder<Duration>(
-      stream: c.positionStream,
+    return RepaintBoundary(
+        child: ListenableBuilder(
+      listenable: c.second,
       builder: (context, _) {
         final total = c.duration;
         final max = total.inMilliseconds.toDouble();
@@ -840,7 +846,7 @@ class _SeekRowState extends State<_SeekRow> {
           ]),
         );
       },
-    );
+    ));
   }
 }
 

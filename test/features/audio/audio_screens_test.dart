@@ -338,6 +338,46 @@ void main() {
     expect(playlists.all('yt'), isEmpty);
   });
 
+  testWidgets('a song played moves its tile, without reloading the covers',
+      (tester) async {
+    for (var i = 0; i < 4; i++) {
+      AudioHistory.addRecent(AudioTrack.fromItem('ytmusic', _song(i)));
+    }
+    await show(
+        tester,
+        Scaffold(
+            body: AudioHome(
+                plugin:
+                    PluginInfo(pluginId: 'ytmusic', capabilities: ['music']),
+                blocs: const {},
+                onRefresh: () async {})));
+    await tester.pump();
+    final tile = find.byKey(const ValueKey('s0'));
+    final before = tester.element(tile);
+    final at = tester.getTopLeft(tile);
+    AudioHistory.addRecent(AudioTrack.fromItem('ytmusic', _song(0)));
+    await tester.pump();
+    expect(tester.getTopLeft(tile), isNot(at));
+    expect(tester.element(tile), same(before));
+  });
+
+  testWidgets('the fade of the tint leaves the page alone', (tester) async {
+    var built = 0;
+    final child = Builder(builder: (_) {
+      built++;
+      return const SizedBox();
+    });
+    Widget page(String url) => MaterialApp(
+        home: CoverTint(
+            url: url,
+            builder: (_, tint, child) => ColoredBox(color: tint, child: child),
+            child: child));
+    await tester.pumpWidget(page(''));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(built, 1);
+  });
+
   testWidgets('library', (tester) async {
     await playlists.create('yt', 'Le mie');
     await MyList.instance.toggle(MyList.itemFrom('yt', _song(1)));

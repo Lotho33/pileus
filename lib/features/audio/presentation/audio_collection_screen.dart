@@ -164,7 +164,7 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
         backgroundColor: AppTheme.bg,
         body: CoverTint(
           url: cover,
-          builder: (context, tint) {
+          builder: (context, tint, _) {
             final top = item.id == kLikedId ? const Color(0xFF46359E) : tint;
             return CustomScrollView(slivers: [
               SliverAppBar(
