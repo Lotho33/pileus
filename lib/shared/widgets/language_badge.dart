@@ -7,6 +7,11 @@ typedef LangBadge = ({String label, Color color});
 /// its own colour.
 const kMaxLanguageBadges = 5;
 
+// Compiled once, at load: `languageBadges` runs inside every poster card's
+// build, and a home row rebuilds every time it scrolls into view or pages in —
+// a `RegExp` built per call re-parses the pattern on each of those.
+final _langSep = RegExp(r'[,;|/\s]+');
+
 /// Which language versions a catalog card can play, from the plugin's
 /// `extra['lang']` (and `extra['subs']`) — so "only in English" is known
 /// before opening the title, not discovered at Play.
@@ -18,14 +23,36 @@ const kMaxLanguageBadges = 5;
 /// dropped, the rest kept in order up to [kMaxLanguageBadges].
 /// subs: 'ita' when Italian subtitles exist for the original version.
 List<LangBadge> languageBadges(String lang, {String subs = ''}) {
+  // Nothing to split: the common case on a catalog whose plugin reports no
+  // language, and the one `MobilePosterCard` gates on.
+  if (lang.isEmpty) return const [];
   final out = <LangBadge>[];
-  for (final part in lang.split(RegExp(r'[,;|/\s]+'))) {
+  for (final part in lang.split(_langSep)) {
     final b = languageBadge(part.trim().toLowerCase(), subs: subs);
     if (b == null || out.any((o) => o.label == b.label)) continue;
     out.add(b);
     if (out.length == kMaxLanguageBadges) break;
   }
   return out;
+}
+
+/// `[LanguageBadgePill]` placed in a card's Stack corner — or nothing at all
+/// when the item carries no language worth flagging.
+///
+/// [LanguageBadgePill] already collapses to an empty box when there's nothing
+/// to show, but the card's Stack still pays for the `Positioned` and the pill
+/// element, and a home row rebuilds every time it scrolls into view or pages
+/// in. Same shape as `cardBadgeOverlay`: decide here, build nothing there.
+List<Widget> languageBadgeOverlay(String lang,
+    {String subs = '', Axis direction = Axis.vertical}) {
+  if (languageBadges(lang, subs: subs).isEmpty) return const [];
+  return [
+    Positioned(
+      top: 6,
+      right: 6,
+      child: LanguageBadgePill(lang: lang, subs: subs, direction: direction),
+    ),
+  ];
 }
 
 /// One language value (see [languageBadges]); null when there's nothing to

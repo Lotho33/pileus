@@ -100,14 +100,8 @@ class MobilePosterCard extends StatelessWidget {
                         : _Fallback(live: isLive),
                     if (liveCardPill(item) case final pill?)
                       Positioned(top: 6, left: 6, child: pill),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: LanguageBadgePill(
-                          lang: item.extra['lang'] ?? '',
-                          subs: item.extra['subs'] ?? '',
-                          direction: Axis.vertical),
-                    ),
+                    ...languageBadgeOverlay(item.extra['lang'] ?? '',
+                        subs: item.extra['subs'] ?? ''),
                     ...cardBadgeOverlay(catalogItemBadge(item), fontSize: 10),
                   ],
                 ),
