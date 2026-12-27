@@ -875,7 +875,23 @@ class _SeasonsState extends State<_Seasons> {
     try {
       final b = await getIt<MediaRepository>()
           .browse(widget.pluginId, s.directoryId, '', cache: true);
-      _cache[s.directoryId] = b.episodes;
+      // Episodes first, items as fallback — a plugin that does not tag its
+      // season's rows as episodes answers on `items` (the same rule as the
+      // TV series page's _loadSeason and episodesOf): reading `episodes`
+      // alone left the grid on «Nessun episodio.» with nothing to tap.
+      _cache[s.directoryId] = b.episodes.isNotEmpty
+          ? b.episodes
+          : [
+              for (final i in b.items)
+                if (!i.isDir)
+                  EpisodeInfo(
+                    id: i.id,
+                    title: i.title,
+                    episodeNumber: i.episodeNumber,
+                    seasonNumber: i.seasonNumber,
+                    thumbnailUrl: i.posterUrl,
+                  )
+            ];
     } catch (_) {
       _failed.add(s.directoryId);
     } finally {
