@@ -10,6 +10,7 @@ import '../features/media/my_list.dart';
 import '../features/media/plugin_filter.dart';
 import '../features/media/plugin_kinds.dart';
 import '../shared/widgets/plugin_filter.dart';
+import 'widgets/kind_selector.dart';
 import 'widgets/mobile_poster_card.dart';
 
 /// "La mia lista" tab: every saved title of the profile, whatever the
@@ -106,22 +107,17 @@ class _MobileMyListScreenState extends State<MobileMyListScreen>
           final podcasts = _audioOf(MediaKind.podcast);
           final kinds = music.isEmpty && podcasts.isEmpty
               ? const SizedBox.shrink()
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
-                  child: Row(children: [
-                    for (final (kind, label, there) in [
-                      (MediaKind.standard, 'Video', true),
-                      (MediaKind.music, 'Musica', music.isNotEmpty),
-                      (MediaKind.podcast, 'Podcast', podcasts.isNotEmpty),
-                    ])
-                      if (there)
-                        AudioChip(
-                            label: label,
-                            on: _kind == kind,
-                            onTap: () => setState(() => _kind = kind)),
-                  ]),
-                );
+              : KindSelector(
+                  plugins: {
+                    MediaKind.standard: [
+                      for (final id in pluginDir.order)
+                        if (!PluginKinds.isAudio(id)) id
+                    ],
+                    MediaKind.music: music,
+                    MediaKind.podcast: podcasts,
+                  },
+                  active: _kind,
+                  onSelect: (k) => setState(() => _kind = k));
           if (_kind == MediaKind.music && music.isNotEmpty) {
             return _library(_kind, music, kinds);
           }

@@ -75,6 +75,17 @@ class _PluginPage extends StatelessWidget {
       );
     }
 
+    // Music and podcasts have a home of their own, whatever the catalogs.
+    if (PluginKinds.isAudio(plugin.pluginId)) {
+      return TvAudioHome(
+        key: ValueKey(plugin.pluginId),
+        plugin: plugin,
+        focusNode: notReadyFocusNode,
+        onOpenNav: onOpenNav,
+        onSearch: onNavigateToSearch,
+      );
+    }
+
     if (plugin.catalogs.isEmpty) {
       return _PluginNotReadyPage(
         focusNode: notReadyFocusNode,

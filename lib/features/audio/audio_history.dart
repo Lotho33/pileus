@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/di/injection.dart';
@@ -14,6 +15,9 @@ import 'audio_track.dart';
 /// episode list needs one per episode.
 class AudioHistory {
   AudioHistory._();
+
+  /// Bumped when the songs or the lists played last change.
+  static final changes = ValueNotifier<int>(0);
 
   static const maxRecent = 30;
   static const maxPositions = 300;
@@ -70,6 +74,7 @@ class AudioHistory {
     ];
     _write('recent', t.pluginId,
         [for (final x in next.take(maxRecent)) x.toJson()]);
+    changes.value++;
   }
 
   /// Albums, playlists and artists played from, last first.
@@ -109,11 +114,13 @@ class AudioHistory {
           'plot': x.extra['plot'] ?? '',
         }
     ]);
+    changes.value++;
   }
 
   static void forgetList(String pluginId, String id) {
     final left = recentLists(pluginId).where((i) => i.id != id).toList();
     _write('lists', pluginId, const []);
+    changes.value++;
     for (final i in left.reversed) {
       addRecentList(pluginId, i);
     }

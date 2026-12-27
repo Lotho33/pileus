@@ -20,6 +20,11 @@ if (hasReleaseSigning) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+// -PpileusSideBySide=true: a release build with the profile build's id and
+// debug signature, so it installs beside the store app (and over the profile
+// one, keeping its pairing). For trying release performance on a device.
+val sideBySide = project.findProperty("pileusSideBySide") == "true"
+
 android {
     namespace = "com.lotho33.pileus"
     compileSdk = 36
@@ -133,6 +138,12 @@ android {
                 }
                 signingConfig = signingConfigs.getByName("debug")
             }
+            // Try a real release on a phone without touching the store app
+            // (see androidComponents below); never set by CI.
+            if (sideBySide) {
+                signingConfig = signingConfigs.getByName("debug")
+                manifestPlaceholders["appLabel"] = "Pileus Prova"
+            }
             // R8 code + resource shrinking. OFF by default (a mis-strip only
             // shows up at runtime); the store pipeline opts in with
             // -PpileusR8=true and must run a real playback + gRPC + SVG
@@ -177,6 +188,14 @@ kotlin {
 }
 
 androidComponents {
+    if (sideBySide) {
+        onVariants(selector().withBuildType("release")) { variant ->
+            variant.applicationId.set(variant.applicationId.get() + ".profile")
+            variant.outputs.forEach { output ->
+                output.versionName.set(output.versionName.get() + "-prova")
+            }
+        }
+    }
     onVariants(selector().withBuildType("profile")) { variant ->
         variant.applicationId.set(variant.applicationId.get() + ".profile")
         variant.outputs.forEach { output ->

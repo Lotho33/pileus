@@ -32,7 +32,15 @@ class MiniPlayer extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
             child: CoverTint(
-                url: t.cover, builder: (_, tint) => _card(context, t, tint)),
+              url: t.cover,
+              builder: (_, tint, child) => Material(
+                color: tint,
+                borderRadius: BorderRadius.circular(10),
+                clipBehavior: Clip.antiAlias,
+                child: child,
+              ),
+              child: _card(context, t),
+            ),
           ),
         );
         return ColoredBox(
@@ -43,91 +51,87 @@ class MiniPlayer extends StatelessWidget {
     );
   }
 
-  Widget _card(BuildContext context, AudioTrack t, Color tint) {
+  Widget _card(BuildContext context, AudioTrack t) {
     final c = AudioController.instance;
-    return Material(
-      color: tint,
-      borderRadius: BorderRadius.circular(10),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => openNowPlaying(context),
-        child: GestureDetector(
-          onHorizontalDragEnd: t.isPodcast
-              ? null
-              : (d) {
-                  final v = d.primaryVelocity ?? 0;
-                  if (v < -250) c.next();
-                  if (v > 250) c.previousTrack();
-                },
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 7, 2, 6),
-              child: Row(children: [
-                AudioCover(t.cover, size: 42, radius: 5, podcast: t.isPodcast),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(t.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700)),
-                      Text(c.error ?? t.subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: c.error == null
-                                  ? Colors.white70
-                                  : const Color(0xFFFFB4AB),
-                              fontSize: 12)),
-                    ],
-                  ),
+    return InkWell(
+      onTap: () => openNowPlaying(context),
+      child: GestureDetector(
+        onHorizontalDragEnd: t.isPodcast
+            ? null
+            : (d) {
+                final v = d.primaryVelocity ?? 0;
+                if (v < -250) c.next();
+                if (v > 250) c.previousTrack();
+              },
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 7, 2, 6),
+            child: Row(children: [
+              AudioCover(t.cover, size: 42, radius: 5, podcast: t.isPodcast),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(t.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700)),
+                    Text(c.error ?? t.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: c.error == null
+                                ? Colors.white70
+                                : const Color(0xFFFFB4AB),
+                            fontSize: 12)),
+                  ],
                 ),
-                if (t.isPodcast)
-                  IconButton(
-                    onPressed: () => c.seekBy(const Duration(seconds: 30)),
-                    tooltip: 'Avanti di 30 secondi',
-                    icon: const Icon(Icons.forward_30_rounded,
-                        color: Colors.white),
-                  )
-                else
-                  FavouriteButton(track: t, size: 23),
-                const PlayPauseButton(size: 30),
-                if (!t.isPodcast)
-                  IconButton(
-                    onPressed: c.canSkipNext ? c.next : null,
-                    tooltip: 'Successivo',
-                    disabledColor: Colors.white38,
-                    color: Colors.white,
-                    icon: const Icon(Icons.skip_next_rounded),
-                  ),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: StreamBuilder<Duration>(
-                stream: c.positionStream,
-                builder: (_, __) {
-                  final total = c.duration.inMilliseconds;
-                  return LinearProgressIndicator(
-                    value: total > 0
-                        ? (c.position.inMilliseconds / total).clamp(0.0, 1.0)
-                        : 0,
-                    minHeight: 2,
-                    borderRadius: BorderRadius.circular(2),
-                    backgroundColor: Colors.white24,
-                    color: Colors.white,
-                  );
-                },
               ),
-            ),
-          ]),
-        ),
+              if (t.isPodcast)
+                IconButton(
+                  onPressed: () => c.seekBy(const Duration(seconds: 30)),
+                  tooltip: 'Avanti di 30 secondi',
+                  icon:
+                      const Icon(Icons.forward_30_rounded, color: Colors.white),
+                )
+              else
+                FavouriteButton(track: t, size: 23),
+              const PlayPauseButton(size: 30),
+              if (!t.isPodcast)
+                IconButton(
+                  onPressed: c.canSkipNext ? c.next : null,
+                  tooltip: 'Successivo',
+                  disabledColor: Colors.white38,
+                  color: Colors.white,
+                  icon: const Icon(Icons.skip_next_rounded),
+                ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: RepaintBoundary(
+                child: ListenableBuilder(
+              listenable: c.second,
+              builder: (_, __) {
+                final total = c.duration.inMilliseconds;
+                return LinearProgressIndicator(
+                  value: total > 0
+                      ? (c.position.inMilliseconds / total).clamp(0.0, 1.0)
+                      : 0,
+                  minHeight: 2,
+                  borderRadius: BorderRadius.circular(2),
+                  backgroundColor: Colors.white24,
+                  color: Colors.white,
+                );
+              },
+            )),
+          ),
+        ]),
       ),
     );
   }
@@ -183,7 +187,7 @@ class WithMiniPlayer extends StatelessWidget {
         child: Column(children: [
           Expanded(
             child: ListenableBuilder(
-              listenable: AudioController.instance,
+              listenable: AudioController.instance.nowPlaying,
               builder: (context, child) => MediaQuery.removePadding(
                 context: context,
                 removeBottom: AudioController.instance.active,

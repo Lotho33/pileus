@@ -81,7 +81,7 @@ class AudioHome extends StatelessWidget {
             _Followed(id, title: 'I tuoi podcast', podcast: true),
           ] else ...[
             _RecentGrid(id),
-            _Mixes(id),
+            AudioMixes(id),
             _Followed(id, title: 'I tuoi artisti'),
           ],
           for (final c in plugin.catalogs)
@@ -312,8 +312,11 @@ class _RecentGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable:
-            Listenable.merge([AudioController.instance, MyList.instance]),
+        listenable: Listenable.merge([
+          AudioController.instance.nowPlaying,
+          AudioHistory.changes,
+          MyList.instance,
+        ]),
         builder: (context, _) {
           final lists = AudioHistory.recentLists(pluginId)
               .where((i) => i.id != kLikedId)
@@ -330,7 +333,7 @@ class _RecentGrid extends StatelessWidget {
           if (tiles.isEmpty) return const SizedBox.shrink();
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: GridView.builder(
+            child: GridView(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
@@ -339,8 +342,7 @@ class _RecentGrid extends StatelessWidget {
                   mainAxisExtent: 56,
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8),
-              itemCount: tiles.length,
-              itemBuilder: (context, i) => _tile(context, tiles[i]),
+              children: [for (final t in tiles) _tile(context, t)],
             ),
           );
         },
@@ -351,6 +353,9 @@ class _RecentGrid extends StatelessWidget {
     final on = now.active &&
         (i.isDir ? now.context == i.title : now.track!.id == i.id);
     return Material(
+      // A song played moves to the front: its cover moves with it, instead of
+      // every tile loading another one.
+      key: ValueKey(i.id),
       color: AppTheme.surface2,
       borderRadius: BorderRadius.circular(6),
       clipBehavior: Clip.antiAlias,
@@ -383,9 +388,9 @@ class _RecentGrid extends StatelessWidget {
 }
 
 /// "Fatti per te": the radio of songs liked or played last, one per artist.
-class _Mixes extends StatelessWidget {
+class AudioMixes extends StatelessWidget {
   final String pluginId;
-  const _Mixes(this.pluginId);
+  const AudioMixes(this.pluginId, {super.key});
 
   static List<CatalogItem> of(String pluginId) {
     final songs = [
@@ -416,8 +421,7 @@ class _Mixes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable:
-            Listenable.merge([AudioController.instance, MyList.instance]),
+        listenable: Listenable.merge([AudioHistory.changes, MyList.instance]),
         builder: (context, _) {
           final mixes = of(pluginId);
           if (mixes.isEmpty) return const SizedBox.shrink();
@@ -453,6 +457,31 @@ class _Followed extends StatelessWidget {
       );
 }
 
+/// The podcasts followed whose new episodes are looked for.
+List<CatalogItem> followedShows(String pluginId) => [
+      for (final i in MyList.instance.forPlugin(pluginId))
+        if (i.extra['is_dir'] == '1') MyList.toCatalogItem(i)
+    ].take(10).toList();
+
+/// The latest episode of each of [shows] out in the last two weeks.
+Future<List<AudioTrack>> newEpisodesOf(
+    String pluginId, List<CatalogItem> shows) async {
+  final since = DateTime.now().subtract(const Duration(days: 14));
+  final found = await Future.wait([
+    for (final s in shows)
+      getIt<MediaRepository>()
+          .browse(pluginId, s.id, '', cache: true)
+          .then((r) => tracksOf(pluginId, r.items, show: s)
+              .take(3)
+              .where(
+                  (t) => DateTime.tryParse(t.airDate)?.isAfter(since) ?? false)
+              .firstOrNull)
+          .catchError((Object _) => null)
+  ]);
+  return found.nonNulls.toList()
+    ..sort((a, b) => b.airDate.compareTo(a.airDate));
+}
+
 /// The latest episode of each followed show, if recent and not listened to.
 class _NewEpisodes extends StatefulWidget {
   final String pluginId;
@@ -463,8 +492,6 @@ class _NewEpisodes extends StatefulWidget {
 }
 
 class _NewEpisodesState extends State<_NewEpisodes> {
-  static const _shows = 10;
-  static const _recent = Duration(days: 14);
   List<AudioTrack> _episodes = const [];
   String _asked = '';
 
@@ -482,28 +509,13 @@ class _NewEpisodesState extends State<_NewEpisodes> {
   }
 
   Future<void> _load() async {
-    final shows = [
-      for (final i in MyList.instance.forPlugin(widget.pluginId))
-        if (i.extra['is_dir'] == '1') MyList.toCatalogItem(i)
-    ].take(_shows).toList();
+    final shows = followedShows(widget.pluginId);
     final key = shows.map((s) => s.id).join('|');
     if (key == _asked) return;
     _asked = key;
-    final since = DateTime.now().subtract(_recent);
-    final found = await Future.wait([
-      for (final s in shows)
-        getIt<MediaRepository>()
-            .browse(widget.pluginId, s.id, '', cache: true)
-            .then((r) => tracksOf(widget.pluginId, r.items, show: s)
-                .take(3)
-                .where((t) =>
-                    DateTime.tryParse(t.airDate)?.isAfter(since) ?? false)
-                .firstOrNull)
-            .catchError((Object _) => null)
-    ]);
+    final found = await newEpisodesOf(widget.pluginId, shows);
     if (!mounted || key != _asked) return;
-    setState(() => _episodes = found.nonNulls.toList()
-      ..sort((a, b) => b.airDate.compareTo(a.airDate)));
+    setState(() => _episodes = found);
   }
 
   @override

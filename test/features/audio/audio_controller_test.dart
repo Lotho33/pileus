@@ -259,6 +259,8 @@ void main() {
     });
   });
   setUp(() async {
+    c.recover = () async => true;
+    c.recoverPause = const Duration(milliseconds: 5);
     SharedPreferences.setMockInitialValues({});
     await getIt.reset();
     getIt
@@ -407,6 +409,48 @@ void main() {
     expect(repo.resolved, ['a', 'a']);
     expect(c.error, isNull);
     expect(platform.last.at.inSeconds, inInclusiveRange(89, 91));
+  });
+
+  test('leaving home: finds the server and goes on from the same point',
+      () async {
+    await c.play([song('a'), song('b')]);
+    await settle();
+    platform.last.moveTo(const Duration(seconds: 90));
+    await settle();
+    repo.failing['a'] = const GrpcError.unavailable('no route');
+    var tries = 0;
+    c.recover = () async {
+      if (++tries == 3) repo.failing.clear();
+      return false;
+    };
+    platform.last.emit(error: 2001);
+    await settle();
+    await settle();
+    expect(tries, greaterThanOrEqualTo(3));
+    expect(c.track!.id, 'a', reason: 'not skipped');
+    expect(c.error, isNull);
+    expect(c.playing, isTrue);
+    expect(platform.last.at.inSeconds, inInclusiveRange(89, 91));
+  });
+
+  test('no network: the wait ends with pause, or another song', () async {
+    await c.play([song('a')]);
+    await settle();
+    repo.failing['a'] = const GrpcError.unavailable('no route');
+    platform.last.emit(error: 2001);
+    await settle();
+    expect(c.playing, isTrue, reason: 'still trying');
+    c.pause();
+    expect(c.playing, isFalse);
+    repo.failing.clear();
+    await settle();
+    expect(c.playing, isFalse, reason: 'ready, but not started by itself');
+    repo.failing['a'] = const GrpcError.unavailable('no route');
+    platform.last.emit(error: 2001);
+    await c.play([song('b')]);
+    await settle();
+    expect(c.track!.id, 'b');
+    expect(platform.last.urls, ['http://x/b']);
   });
 
   test('the last tap wins', () async {

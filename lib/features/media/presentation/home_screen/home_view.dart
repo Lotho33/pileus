@@ -582,6 +582,14 @@ class _HomeViewState extends State<_HomeView> {
                           body?._resetToFirstCatalog();
                           body?._transition(_HomeFsm.browsing);
                           body?._focusFirstCard();
+                          if (body == null) {
+                            // The audio homes: the page may be a new one.
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted && !_navVisibleVN.value) {
+                                _notReadyFocusNodes[i].requestFocus();
+                              }
+                            });
+                          }
                         },
                         onPluginFocused: (_) {},
                         onClose: _closeNav,
@@ -626,4 +634,4 @@ bool _isPluginReady(PluginInfo p) =>
     !p.needsConfig &&
     p.statusLabel != 'syncing' &&
     p.statusLabel != 'error' &&
-    p.catalogs.isNotEmpty;
+    (p.catalogs.isNotEmpty || PluginKinds.isAudio(p.pluginId));

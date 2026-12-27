@@ -63,6 +63,30 @@ void reconnectGrpcChannel(String reason) {
   unawaited(_rediscoverIfUnreachable(reason));
 }
 
+/// For who can't wait for a call to time out — the music, on leaving home:
+/// looks for the server now, throttle aside, and moves the clients to where it
+/// answers. True when it did answer at the address in use.
+Future<bool> recoverServer(String reason) async {
+  if (kIsWeb || _currentChannel == null) return true;
+  final session = DeviceSession.readFrom(getIt<SharedPreferences>());
+  final host = session?.grpcHost ?? '';
+  if (host.isEmpty) return true;
+  final port = session!.remote
+      ? session.remotePort ?? ServerPorts.remoteHttps
+      : (session.grpcPort ?? 0) > 0
+          ? session.grpcPort!
+          : ServerPorts.grpc;
+  final up = await grpcPortProbe(host, port);
+  // A connection opened on the network just left is dead even when the
+  // address is still good.
+  _currentChannel?.reconnect(reason);
+  if (!up) {
+    lastRediscoverCheck = null;
+    await _rediscoverIfUnreachable(reason);
+  }
+  return up;
+}
+
 // Test seams for _rediscoverIfUnreachable: the real probe and resolver both
 // do network I/O (raw TCP socket, UDP broadcast) a unit test can't run.
 // Production leaves all three at their defaults.

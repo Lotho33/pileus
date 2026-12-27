@@ -290,6 +290,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
   void initState() {
     super.initState();
     _stillWatching.attach();
+    AudioController.instance.pauseForVideo();
     RemoteReceiver.instance.attachPlayer(_remote);
     final args = widget.args;
     perf('screen: initState (live=${args.isLive}, lowPower=$lowPowerUi)');

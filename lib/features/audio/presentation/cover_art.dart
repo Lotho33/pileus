@@ -110,8 +110,13 @@ Color tintOf(Iterable<Color> pixels) {
 /// Rebuilds [builder] with the tint of [url], fading from the last one.
 class CoverTint extends StatefulWidget {
   final String url;
-  final Widget Function(BuildContext context, Color tint) builder;
-  const CoverTint({super.key, required this.url, required this.builder});
+  final Widget Function(BuildContext context, Color tint, Widget? child)
+      builder;
+
+  /// What doesn't depend on the tint: not rebuilt at each step of the fade.
+  final Widget? child;
+  const CoverTint(
+      {super.key, required this.url, required this.builder, this.child});
 
   @override
   State<CoverTint> createState() => _CoverTintState();
@@ -187,6 +192,8 @@ class _CoverTintState extends State<CoverTint> {
   Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
         tween: ColorTween(end: _tint),
         duration: motionDuration(const Duration(milliseconds: 450)),
-        builder: (context, c, _) => widget.builder(context, c ?? _tint),
+        builder: (context, c, child) =>
+            widget.builder(context, c ?? _tint, child),
+        child: widget.child,
       );
 }

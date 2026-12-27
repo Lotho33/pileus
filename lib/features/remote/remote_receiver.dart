@@ -54,6 +54,14 @@ class RemoteReceiver {
   Int64 _afterSeq = Int64.ZERO;
   RemotePlayerControl? _player;
 
+  // Music goes on behind the other pages; a film on top of it is what the
+  // phone drives.
+  RemotePlayerControl? _background;
+  RemotePlayerControl? get _driven => _player ?? _background;
+
+  /// A film is on screen.
+  bool get playerOpen => _player != null;
+
   /// Search fields open, newest last: a phone types into the top one (the
   /// full search opened over the quick one, not the quick one under it).
   final List<RemoteTextSink> _texts = [];
@@ -94,16 +102,31 @@ class RemoteReceiver {
 
   void attachPlayer(RemotePlayerControl c) {
     _player = c;
-    _positionTick?.cancel();
-    _positionTick = Timer.periodic(_positionEvery, (_) => _report());
+    _tick();
     changed();
+  }
+
+  /// What plays without a page of its own (music, podcasts); null: nothing.
+  void setBackgroundPlayer(RemotePlayerControl? c) {
+    if (c == null && _background == null) return;
+    if (!identical(c, _background)) {
+      _background = c;
+      _tick();
+    }
+    changed();
+  }
+
+  void _tick() {
+    _positionTick?.cancel();
+    _positionTick = _driven == null
+        ? null
+        : Timer.periodic(_positionEvery, (_) => _report());
   }
 
   void detachPlayer(RemotePlayerControl c) {
     if (!identical(_player, c)) return;
     _player = null;
-    _positionTick?.cancel();
-    _positionTick = null;
+    _tick();
     changed();
   }
 
@@ -131,7 +154,7 @@ class RemoteReceiver {
   }
 
   RemotePlayerState _state() {
-    final s = _player?.state() ?? RemotePlayerState();
+    final s = _driven?.state() ?? RemotePlayerState();
     // The search is behind the player while one is open: no typing then.
     s.textInput = _text != null && _player == null;
     return s;
@@ -232,7 +255,7 @@ class RemoteReceiver {
         return;
       }
     }
-    _player?.handle(c);
+    _driven?.handle(c);
     changed();
   }
 }

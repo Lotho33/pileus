@@ -18,6 +18,7 @@ import 'core/theme/app_scale.dart';
 import 'core/theme/app_theme.dart';
 import 'shared/utils/back_dispatch.dart';
 import 'core/grpc/clients/media_client.dart' show RemoteCommand, RemotePlay;
+import 'features/audio/presentation/tv/tv_audio_host.dart';
 import 'features/remote/remote_access_dialog.dart';
 import 'features/remote/remote_receiver.dart';
 import 'features/auth/bloc/auth_bloc.dart';
@@ -298,6 +299,7 @@ class _PileusAppState extends State<PileusApp> with WidgetsBindingObserver {
     // key event the focus tree already handled — so a single press
     // otherwise pops twice (only on Android; Linux has no platform back).
     WidgetsBinding.instance.addObserver(this);
+    TvAudioHost.instance.attach();
     RemoteReceiver.instance.goHome = () => appRouter.go('/home');
     // A phone's "Guarda su TV": like resuming from Continue Watching (the
     // player rebuilds the episode list itself), over whatever was open — a
