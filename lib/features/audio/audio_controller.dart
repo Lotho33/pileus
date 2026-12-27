@@ -190,8 +190,9 @@ class AudioController extends ChangeNotifier {
       String context = ''}) async {
     if (tracks.isEmpty) return;
     _saveProgress();
-    // A new list starts clean: what was set to stop this one doesn't apply.
-    cancelSleep();
+    // "At the end of this track" was about the track being left. A timer set
+    // for a time stays: who falls asleep to music may still change the album.
+    _sleepAtEnd = false;
     _context = context;
     _extended.clear();
     queue.set(tracks, index: index, shuffle: shuffle);

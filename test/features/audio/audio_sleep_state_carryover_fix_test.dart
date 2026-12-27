@@ -257,7 +257,7 @@ void main() {
     expect(platform.last.urls, ['http://x/d']);
   });
 
-  test('a timed sleep set in the old session does not pause the new one',
+  test('a timed sleep still stops the music after changing playlist',
       () async {
     await c.play([song('a')]);
     await settle();
@@ -266,12 +266,13 @@ void main() {
 
     await c.play([song('b')]);
     await settle();
-    expect(c.sleepAt, isNull);
+    expect(c.sleepAt, isNotNull);
     expect(c.playing, isTrue);
 
-    // Well past when the timer set on 'a' would have fired.
+    // Well past when the timer set on 'a' fires.
     await Future.delayed(const Duration(milliseconds: 700));
-    expect(c.playing, isTrue);
+    expect(c.playing, isFalse);
+    expect(c.sleepAt, isNull);
     expect(c.track!.id, 'b');
   });
 }
