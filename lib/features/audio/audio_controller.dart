@@ -104,7 +104,8 @@ class AudioController extends ChangeNotifier {
   Duration get position =>
       _loading || _loaded == null ? _startAt : _player?.position ?? _startAt;
   Duration get duration {
-    final d = _loading ? null : _player?.duration;
+    // Nothing on the player yet: it still holds the finished track.
+    final d = _loading || _loaded == null ? null : _player?.duration;
     return d != null && d > Duration.zero
         ? d
         : track?.duration ?? Duration.zero;
