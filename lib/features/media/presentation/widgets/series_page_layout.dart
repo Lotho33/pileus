@@ -11,6 +11,7 @@ import '../../../../core/motion.dart';
 import '../../../auth/bloc/auth_bloc.dart';
 import '../../season_label.dart';
 import '../../../auth/bloc/auth_event.dart';
+import '../../../auth/friendly_error.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/grpc/auth_interceptor.dart';
 import '../../../../core/grpc/clients/media_client.dart'

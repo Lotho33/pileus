@@ -10,6 +10,17 @@ import '../data/media_repository.dart';
 import 'discovery_event.dart';
 import 'discovery_state.dart';
 
+/// The background re-read of a catalog that failed to load (see
+/// [_errorRetry]) — internal to [DiscoveryBloc], never dispatched by a
+/// screen.
+class _RetryCatalogEvent extends DiscoveryEvent {
+  final LoadCatalogEvent load;
+  const _RetryCatalogEvent(this.load);
+
+  @override
+  List<Object?> get props => [load];
+}
+
 class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
   final MediaRepository _repo;
   final void Function()? onSessionExpired;
@@ -55,15 +66,48 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
     });
   }
 
+  // A row whose catalog didn't load keeps asking in the background, so the
+  // home comes back by itself the moment the server does. Without it the row
+  // sits on its error text for the whole session: RefreshCatalogEvent (the
+  // live refresher, the logo re-read) is dropped unless the row is already
+  // DiscoveryLoaded, the plugin poll only redraws the plugin list, and
+  // nothing else re-dispatches a LoadCatalogEvent. PluginBloc — the same
+  // failure one level up, on the plugin list itself — already does exactly
+  // this, at the same 10 s. Cancelled by a newer load, by a success and on
+  // close; a changed certificate is different (PluginBloc's identical rule):
+  // only the error screen can say what to do about it.
+  static const _errorRetry = Duration(seconds: 10);
+  Timer? _errorRetryTimer;
+  LoadCatalogEvent? _retryOf;
+
+  void _armErrorRetry(LoadCatalogEvent event) {
+    _errorRetryTimer?.cancel();
+    _retryOf = event;
+    _errorRetryTimer = Timer(_errorRetry, () {
+      final pending = _retryOf;
+      _errorRetryTimer = null;
+      if (isClosed || pending == null) return;
+      add(_RetryCatalogEvent(pending));
+    });
+  }
+
+  void _disarmErrorRetry() {
+    _errorRetryTimer?.cancel();
+    _errorRetryTimer = null;
+    _retryOf = null;
+  }
+
   @override
   Future<void> close() {
     _logoMetaRetry?.cancel();
+    _disarmErrorRetry();
     return super.close();
   }
 
   DiscoveryBloc(this._repo, {this.onSessionExpired, this.onProfileLocked})
       : super(const DiscoveryInitial()) {
     on<LoadCatalogEvent>(_onLoadCatalog);
+    on<_RetryCatalogEvent>(_onRetryCatalog);
     on<LoadMoreCatalogEvent>(_onLoadMore);
     on<RefreshCatalogEvent>(_onRefreshCatalog);
     on<SearchRequestEvent>(_onSearch);
@@ -82,6 +126,8 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
 
   Future<void> _onLoadCatalog(
       LoadCatalogEvent event, Emitter<DiscoveryState> emit) async {
+    // A load the row itself asked for supersedes whatever retry was waiting.
+    _disarmErrorRetry();
     final myGeneration = ++_catalogGeneration;
     emit(const DiscoveryLoading());
     try {
@@ -127,6 +173,49 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
         return;
       }
       emit(DiscoveryError(e.toString()));
+      if (!looksLikeCertificateMismatch(e)) _armErrorRetry(event);
+    }
+  }
+
+  // The retry re-reads without emitting DiscoveryLoading: the row has to
+  // stay on its error message instead of flickering back to a skeleton on
+  // every attempt. A load dispatched meanwhile wins — the generation guard
+  // drops this answer, exactly as it does for a slow first load.
+  Future<void> _onRetryCatalog(
+      _RetryCatalogEvent event, Emitter<DiscoveryState> emit) async {
+    final load = event.load;
+    final myGeneration = _catalogGeneration;
+    try {
+      final result = await _repo.getCatalog(
+        load.pluginId,
+        load.catalogId,
+        page: load.page,
+        ttlSeconds: load.cacheTtlSeconds,
+        forceRefresh: load.forceRefresh,
+      );
+      if (myGeneration != _catalogGeneration) return;
+      _disarmErrorRetry();
+      emit(DiscoveryLoaded(
+        result.catalog.items,
+        hasMore: result.catalog.hasMore,
+        fromCache: result.fromCache,
+        pluginId: load.pluginId,
+        catalogId: load.catalogId,
+        currentPage: load.page,
+      ));
+    } catch (e) {
+      if (myGeneration != _catalogGeneration) return;
+      if (isUnauthenticated(e)) {
+        onSessionExpired?.call();
+        return;
+      }
+      if (isProfileLocked(e)) {
+        onProfileLocked?.call();
+        return;
+      }
+      if (state is! DiscoveryError) return;
+      emit(DiscoveryError(e.toString()));
+      if (!looksLikeCertificateMismatch(e)) _armErrorRetry(load);
     }
   }
 

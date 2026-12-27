@@ -64,6 +64,13 @@ class _EpisodePopupState extends State<_EpisodePopup> {
   // up waiting", so this path alone gets a Riprova instead of the plain
   // empty-state text.
   bool _timedOut = false;
+  // The getStreams failure itself, when there was one. Its catchError folds
+  // the error into an empty StreamsResponse, which is otherwise
+  // indistinguishable from an episode that genuinely has no sources — so
+  // without this the popup answered "Nessuna fonte disponibile." to a server
+  // that was merely unreachable, a confirmed-sounding wrong answer with no
+  // way out but closing and reopening the popup.
+  Object? _loadError;
   final _scrollCtrl = ScrollController();
   // Close ✕ (top-right) ↔ first play button — Up from the first source lands
   // on the ✕, Down from the ✕ goes back to it. The ✕ also autofocuses
@@ -183,6 +190,7 @@ class _EpisodePopupState extends State<_EpisodePopup> {
     // completing and Future.wait registering it never ran. This narrows
     // down which of the two (or Future.wait itself) is where it actually
     // stalls.
+    Object? streamsError;
     final streamsFuture =
         repo.getStreams(widget.pluginId, widget.item.id).then((v) {
       perf('episode_popup: streamsFuture completed '
@@ -192,6 +200,9 @@ class _EpisodePopupState extends State<_EpisodePopup> {
       if (isUnauthenticated(e)) sessionExpired = true;
       if (isProfileLocked(e)) profileLocked = true;
       perf('episode_popup: getStreams failed: $e');
+      // Kept next to the empty answer it produces, so the empty branch
+      // below can tell "the lookup failed" from "there is nothing here".
+      streamsError = e;
       return StreamsResponse();
     });
     // urgent: true — see the trace this whole diagnostic block was added
@@ -264,6 +275,7 @@ class _EpisodePopupState extends State<_EpisodePopup> {
           pluginId: widget.pluginId, seriesId: widget.parentId);
       _details = detailsResp.hasEpisode() ? detailsResp.episode : null;
       _loading = false;
+      _loadError = streamsError;
     });
     perf('episode_popup: setState done sources=${_sources.length}');
     if (_sources.isEmpty) {
@@ -278,6 +290,15 @@ class _EpisodePopupState extends State<_EpisodePopup> {
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
+    // What the "no sources" branch says. A lookup that failed (server down)
+    // is not a confirmed "there is nothing here" — see _loadError.
+    final String emptySourcesText = _timedOut
+        ? 'Caricamento troppo lento.'
+        : _loadError != null
+            ? friendlyOperationErrorMessage(_loadError.toString())
+            : 'Nessuna fonte disponibile.';
+    // Neither of those two is a final answer, so neither is a dead end.
+    final bool emptyNeedsRetry = _timedOut || _loadError != null;
     // Prefer rich details from GetDetails, fall back to EpisodeInfo fields
     final plot = _details?.plot.isNotEmpty == true ? _details!.plot : item.plot;
     final airDate =
@@ -546,14 +567,17 @@ class _EpisodePopupState extends State<_EpisodePopup> {
                                           // not a confirmed "really nothing
                                           // here", so it gets a Riprova
                                           // instead of a flat dead end.
-                                          _timedOut
-                                              ? 'Caricamento troppo lento.'
-                                              : 'Nessuna fonte disponibile.',
+                                          // _loadError: same reasoning for a
+                                          // lookup that failed outright (a
+                                          // server that is down answers
+                                          // immediately, well inside that
+                                          // timeout).
+                                          emptySourcesText,
                                           style: TextStyle(
                                               color: AppTheme.textLow,
                                               fontSize: sh * (15.0 / 1080.0)),
                                         ),
-                                        if (_timedOut) ...[
+                                        if (emptyNeedsRetry) ...[
                                           SizedBox(height: sh * (8.0 / 1080.0)),
                                           TvFocusable(
                                             focusNode: _retryFn,
@@ -710,7 +734,9 @@ class _EpisodePopupState extends State<_EpisodePopup> {
                         onClose: () => Navigator.of(context).pop(),
                         onDown: _sources.isNotEmpty
                             ? () => _firstPlayFn.requestFocus()
-                            : (_timedOut ? () => _retryFn.requestFocus() : null),
+                            : (emptyNeedsRetry
+                                ? () => _retryFn.requestFocus()
+                                : null),
                       ),
                     ),
                   ],

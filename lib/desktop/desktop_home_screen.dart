@@ -13,6 +13,7 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/image_sizing.dart';
 import '../features/auth/bloc/auth_bloc.dart';
 import '../features/auth/bloc/auth_event.dart';
+import '../features/auth/friendly_error.dart';
 import '../features/media/bloc/continue_watching_bloc.dart';
 import '../features/media/bloc/continue_watching_event.dart';
 import '../features/media/bloc/continue_watching_state.dart';
@@ -296,7 +297,41 @@ class _CatalogRowView extends StatelessWidget {
       bloc: bloc,
       builder: (context, s) {
         if (s is! DiscoveryLoaded) {
-          if (s is DiscoveryError) return const SizedBox.shrink();
+          // A failed load used to render nothing at all: with the server down
+          // the row simply vanished from the home, no message and no way back
+          // (the mobile home says both — _RowErrorBody in
+          // mobile_home_screen.dart). DiscoveryBloc retries on its own now, so
+          // this is what the user reads while the server is still down, and
+          // «Riprova» is what they can do about it.
+          if (s is DiscoveryError) {
+            return Padding(
+              padding: const EdgeInsets.only(top: 22),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline_rounded,
+                      color: AppTheme.textLow, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      friendlyOperationErrorMessage(s.errorCode),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: AppTheme.textMid, fontSize: 13),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => bloc.add(LoadCatalogEvent(
+                      pluginId: pluginId,
+                      catalogId: def.id,
+                      cacheTtlSeconds: def.cacheTtlSeconds,
+                    )),
+                    child: const Text('Riprova'),
+                  ),
+                ],
+              ),
+            );
+          }
           return Padding(
             padding: const EdgeInsets.only(top: 22),
             child: SizedBox(
