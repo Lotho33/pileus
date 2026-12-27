@@ -31,6 +31,11 @@ CatalogDef newEpisodesCatalogDef() => CatalogDef(
 List<PluginInfo> withNewEpisodesRow(List<PluginInfo> plugins) => [
       for (final p in plugins)
         if (p.catalogs.isEmpty ||
+            // The declared kind comes first: the server may leave the
+            // catalogs untyped, and a music plugin then still gets the audio
+            // home, where this row would be a title over nothing.
+            p.capabilities.contains('music') ||
+            p.capabilities.contains('podcast') ||
             p.catalogs.every((c) => c.type == 'live') ||
             p.catalogs.every((c) => isAudioMediaType(c.type)) ||
             p.catalogs.any((c) => isNewEpisodesCatalog(c.id)))
