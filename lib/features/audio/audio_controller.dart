@@ -152,7 +152,18 @@ class AudioController extends ChangeNotifier {
   Future<AudioPlayer> _ensurePlayer() async {
     final existing = _player;
     if (existing != null) return existing;
-    final p = _player = AudioPlayer(useProxyForRequestHeaders: false);
+    final p = _player = AudioPlayer(
+      useProxyForRequestHeaders: false,
+      // Minutes ahead, not the usual 50 s: the whole song is in before the
+      // tunnel, and usually the start of the next. About 1 MB a minute; the
+      // player's own size limit (13 MB) still applies.
+      audioLoadConfiguration: const AudioLoadConfiguration(
+        androidLoadControl: AndroidLoadControl(
+          minBufferDuration: Duration(minutes: 2),
+          maxBufferDuration: Duration(minutes: 5),
+        ),
+      ),
+    );
     // The first two act on the player, which refuses that inside one of its
     // own events: they run right after it.
     _subs
