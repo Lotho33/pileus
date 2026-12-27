@@ -256,7 +256,25 @@ Future<_Next?> _findNext(MediaRepository repo, CwAdvanceRequest r) async {
     if (idx < 0) continue;
     if (idx + 1 < list.length) return _Next.episode(list[idx + 1]);
     // Last of its season: the first episode of the next season with any.
-    for (var n = si + 1; n < seasonIds.length; n++) {
+    // "Next" is the season with the smallest number *above* this one, not the
+    // one after it in the plugin's list: a plugin that lists its seasons
+    // newest-first (or puts a specials season anywhere but the end) would
+    // otherwise move the player back to an earlier season, or claim the series
+    // is over while a later one exists. A season the plugin never numbered
+    // (0) has no order to go by, so it keeps the list-order walk.
+    final curNum = si < seasonNums.length ? seasonNums[si] : 0;
+    final later = <int>[];
+    if (curNum > 0) {
+      for (var k = 0; k < seasonIds.length; k++) {
+        if (k != si && seasonNums[k] > curNum) later.add(k);
+      }
+      later.sort((a, b) => seasonNums[a].compareTo(seasonNums[b]));
+    } else {
+      for (var k = si + 1; k < seasonIds.length; k++) {
+        later.add(k);
+      }
+    }
+    for (final n in later) {
       final next = await loadSeasonEpisodes(repo, r.pluginId, seasonIds[n]);
       if (next == null || next.ids.isEmpty) continue;
       return _Next.episode((
