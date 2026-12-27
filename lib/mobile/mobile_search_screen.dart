@@ -518,23 +518,8 @@ class _MobileSearchScreenState extends State<MobileSearchScreen> {
                                           ? AudioSearchResults(
                                               pluginId: active?.pluginId ?? '',
                                               items: s.items)
-                                      : SliverGrid(
-                                          gridDelegate:
-                                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                                            maxCrossAxisExtent: 118,
-                                            childAspectRatio: 0.48,
-                                            mainAxisSpacing: 20,
-                                            crossAxisSpacing: 14,
-                                          ),
-                                          delegate: SliverChildBuilderDelegate(
-                                            (_, i) => MobilePosterCard(
-                                              pluginId: active?.pluginId ?? '',
-                                              item: s.items[i],
-                                              width: 118,
-                                            ),
-                                            childCount: s.items.length,
-                                          ),
-                                        ),
+                                          : _posterGrid(context,
+                                              active?.pluginId ?? '', s.items),
                                 ),
                                 if (s.hasMore)
                                   SliverToBoxAdapter(
@@ -702,6 +687,38 @@ class _Hint extends StatelessWidget {
   }
 }
 
+/// Tall posters, as many columns as fit at 118 px each (the grid
+/// [PosterGridSkeleton] stands in for). The cell height reserves the card
+/// caption at the active text scale: a fixed childAspectRatio derived the
+/// height from the width alone, so with the system text enlarged the title
+/// ran out of the cell (RenderFlex overflow on the bottom).
+Widget _posterGrid(
+    BuildContext context, String pluginId, List<CatalogItem> items) {
+  return SliverLayoutBuilder(builder: (context, c) {
+    const spacing = 14.0;
+    final w = c.crossAxisExtent;
+    final cols = (w / (118 + spacing)).ceil();
+    final cardW = (w - spacing * (cols - 1)) / cols;
+    final caption = MediaQuery.textScalerOf(context).scale(13) * 1.25 * 2 + 8;
+    return SliverGrid(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: cols,
+        mainAxisExtent: cardW * 3 / 2 + 6 + caption,
+        mainAxisSpacing: 20,
+        crossAxisSpacing: spacing,
+      ),
+      delegate: SliverChildBuilderDelegate(
+        (_, i) => MobilePosterCard(
+          pluginId: pluginId,
+          item: items[i],
+          width: cardW,
+        ),
+        childCount: items.length,
+      ),
+    );
+  });
+}
+
 /// Live events: landscape cards, two (or more, on a tablet) per row — the
 /// same 16:9 card as the home's live rows, instead of tall posters.
 Widget _liveGrid(
@@ -711,8 +728,7 @@ Widget _liveGrid(
     final w = c.crossAxisExtent;
     final cols = ((w + spacing) / (240 + spacing)).floor().clamp(2, 6);
     final cardW = (w - spacing * (cols - 1)) / cols;
-    final caption =
-        MediaQuery.textScalerOf(context).scale(13) * 1.25 * 2 + 8;
+    final caption = MediaQuery.textScalerOf(context).scale(13) * 1.25 * 2 + 8;
     return SliverGrid(
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: cols,

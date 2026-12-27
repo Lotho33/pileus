@@ -140,7 +140,10 @@ class _MobilePreferencesScreenState extends State<MobilePreferencesScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: Row(
+            // Wrap for the same reason as the slider rows: with the system
+            // text enlarged the swatches — the only way to pick the colour —
+            // used to run off the right edge of the phone.
+            child: Wrap(
               children: [
                 const Text('Colore testo',
                     style: TextStyle(color: AppTheme.textMid)),
@@ -255,8 +258,13 @@ class _MobilePreferencesScreenState extends State<MobilePreferencesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Wrap, not Row: at a larger system text scale the two no longer
+          // fit side by side and the value — the number being adjusted —
+          // used to be pushed off the right edge. One line at 100%, exactly
+          // as before; below that the value drops to the next line.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(label, style: const TextStyle(color: AppTheme.textHigh)),
               Text(value, style: const TextStyle(color: AppTheme.textMid)),

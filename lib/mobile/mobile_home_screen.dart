@@ -51,6 +51,7 @@ import 'widgets/plugin_switcher_pill.dart';
 import 'widgets/press_scale.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
+import '../shared/responsive.dart' show captionBoxHeight;
 import '../shared/utils/tap_guard.dart';
 import '../features/media/my_list.dart';
 
@@ -421,16 +422,13 @@ class _HomeTopBar extends StatelessWidget {
                   ],
                 ),
                 if (kinds.length > 1)
-                  KindSelector(
-                      plugins: {
-                        for (final k in kinds)
-                          k: [
-                            for (final p in plugins)
-                              if (PluginKinds.of(p) == k) p.pluginId
-                          ]
-                      },
-                      active: kind,
-                      onSelect: onKind),
+                  KindSelector(plugins: {
+                    for (final k in kinds)
+                      k: [
+                        for (final p in plugins)
+                          if (PluginKinds.of(p) == k) p.pluginId
+                      ]
+                  }, active: kind, onSelect: onKind),
               ],
             ),
           ),
@@ -663,7 +661,12 @@ class _CatalogRow extends StatelessWidget {
     final landscape = def.cardLayout == 'landscape' || def.type == 'live';
     final cardW = landscape ? 240.0 : 124.0;
     final imgH = landscape ? cardW * 9 / 16 : cardW * 3 / 2;
-    final rowH = imgH + 44;
+    // The card's caption is two lines at fontSize 13 plus a 6 px gap: 44 px
+    // covers it at 100%, but with the system text enlarged the title runs
+    // out of the row (RenderFlex overflow), so the reserve follows the
+    // scale instead of staying fixed.
+    final caption = captionBoxHeight(context, 13);
+    final rowH = imgH + (caption > 44.0 ? caption : 44.0);
     // A Top 10: the first kRankedMaxItems, each beside its number, no more
     // pages — and its #1 stays even when the hero shows it too.
     final ranked = isRankedCatalog(def);
