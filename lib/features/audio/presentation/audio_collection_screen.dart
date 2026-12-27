@@ -10,6 +10,7 @@ import '../../../shared/utils/tap_guard.dart';
 import '../../media/data/media_repository.dart';
 import '../../media/my_list.dart';
 import '../audio_controller.dart';
+import '../audio_downloads.dart';
 import '../audio_history.dart';
 import '../audio_playlists.dart';
 import '../audio_track.dart';
@@ -259,6 +260,10 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
           Row(children: [
             if (_remote) SaveButton(pluginId: widget.pluginId, item: item),
             const Spacer(),
+            // An album and a playlist can be taken whole; a podcast is taken
+            // episode by episode, from its own rows.
+            DownloadAllButton(tracks: list),
+            const SizedBox(width: 6),
             ShuffleButton(tracks: list, source: item),
             const SizedBox(width: 6),
             BigPlayButton(tracks: list, source: item),
@@ -431,5 +436,60 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
           behavior: SnackBarBehavior.floating,
           content: Text('Non è stato possibile eliminare la playlist')));
     }
+  }
+}
+
+/// "Scarica tutto" for an album or a playlist: nothing at all where the
+/// device cannot keep files or on the TV/desktop UIs, "Già scaricato" (and
+/// not offered again) once every track is here, and the server's own reason
+/// when it refuses.
+class DownloadAllButton extends StatelessWidget {
+  final List<AudioTrack> tracks;
+
+  const DownloadAllButton({super.key, required this.tracks});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = AudioDownloads.instance;
+    if (!d.offersDownload || tracks.isEmpty) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: d,
+      builder: (context, _) {
+        final states = [for (final t in tracks) d.state(t)];
+        final done = states.every((s) => s.isDownloaded);
+        final busy = states.any((s) => s.isInProgress);
+        return IconButton(
+          onPressed: done || busy ? null : () => _all(context, tracks),
+          tooltip: done
+              ? 'Già scaricato'
+              : busy
+                  ? 'Download in corso'
+                  : 'Scarica tutto',
+          iconSize: 28,
+          color: done ? AppTheme.primary : AppTheme.textMid,
+          disabledColor: AppTheme.textLow,
+          icon: Icon(
+              done ? Icons.download_done_rounded : Icons.download_rounded),
+        );
+      },
+    );
+  }
+
+  Future<void> _all(BuildContext context, List<AudioTrack> tracks) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final d = AudioDownloads.instance;
+    await d.downloadAll(tracks);
+    if (!context.mounted) return;
+    final ok = tracks.where((t) => d.state(t).isDownloaded).length;
+    final bad = tracks
+        .map(d.state)
+        .where((s) => s.phase == AudioDownloadPhase.failed)
+        .toList();
+    final text = bad.isEmpty
+        ? (ok == 1 ? 'Un brano sul telefono' : '$ok brani sul telefono')
+        : bad.first.error;
+    messenger.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(text.isEmpty ? 'Download non riuscito' : text)));
   }
 }

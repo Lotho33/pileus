@@ -8,6 +8,7 @@ import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/image_sizing.dart';
 import '../audio_controller.dart';
+import '../audio_downloads.dart';
 import '../audio_history.dart';
 import '../audio_track.dart';
 
@@ -98,8 +99,14 @@ class TrackTile extends StatelessWidget {
                 t.subtitle,
                 if (t.duration > Duration.zero) formatTrackTime(t.duration),
               ];
+    // What is on this device (and what is on its way) is marked next to the
+    // title; nothing is marked where downloading isn't offered at all.
+    final dl = AudioDownloads.instance.offersDownload
+        ? AudioDownloads.instance.state(t)
+        : AudioDownloadState.absent;
     return ListenableBuilder(
-      listenable: AudioController.instance.nowPlaying,
+      listenable: Listenable.merge(
+          [AudioController.instance.nowPlaying, AudioDownloads.instance]),
       builder: (context, _) {
         final now = AudioController.instance.track;
         final on = now?.id == t.id && now?.pluginId == t.pluginId;
@@ -127,14 +134,31 @@ class TrackTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(t.title,
-                        maxLines: t.isPodcast ? 2 : 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: on ? AppTheme.primary : AppTheme.textHigh,
-                            fontSize: 14,
-                            height: 1.25,
-                            fontWeight: FontWeight.w600)),
+                    Row(children: [
+                      Expanded(
+                        child: Text(t.title,
+                            maxLines: t.isPodcast ? 2 : 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color:
+                                    on ? AppTheme.primary : AppTheme.textHigh,
+                                fontSize: 14,
+                                height: 1.25,
+                                fontWeight: FontWeight.w600)),
+                      ),
+                      if (dl.isDownloaded)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 5),
+                          child: Icon(Icons.download_done_rounded,
+                              size: 14, color: AppTheme.primary),
+                        )
+                      else if (dl.isInProgress)
+                        const Padding(
+                          padding: EdgeInsets.only(left: 5),
+                          child: Icon(Icons.download_rounded,
+                              size: 14, color: AppTheme.textMid),
+                        ),
+                    ]),
                     const SizedBox(height: 2),
                     Text(meta.where((s) => s.isNotEmpty).join(' · '),
                         maxLines: 1,

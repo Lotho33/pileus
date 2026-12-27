@@ -10,6 +10,7 @@ import '../../media/my_list.dart';
 import '../../player/resolve_and_play.dart' show PlayerLaunchGuard;
 import '../../remote/remote_cast.dart';
 import '../audio_controller.dart';
+import '../audio_downloads.dart';
 import '../audio_history.dart';
 import '../audio_playlists.dart';
 import '../audio_track.dart';
@@ -139,6 +140,27 @@ void _say(ScaffoldMessengerState m, String text) => m
       duration: const Duration(seconds: 2),
       behavior: SnackBarBehavior.floating));
 
+/// The server's own words when a track could not be downloaded ("Solo in
+/// streaming", a refused CreateDownload, a copy that broke), so the sheet and
+/// the SnackBar show the reason instead of a generic error.
+String _downloadError(Object e) =>
+    e is AudioDownloadException ? e.reason : '$e';
+
+Future<void> _startDownload(
+        ScaffoldMessengerState m, AudioTrack t) async {
+  try {
+    await AudioDownloads.instance.download(t);
+    _say(m, 'Download avviato');
+  } catch (e) {
+    _say(m, _downloadError(e));
+  }
+}
+
+Future<void> _dropDownload(ScaffoldMessengerState m, AudioTrack t) async {
+  await AudioDownloads.instance.remove(t);
+  _say(m, 'Download tolto dal telefono');
+}
+
 /// Long press / ⋮ on a track. [remove]: "Togli da questa playlist".
 Future<void> showTrackSheet(BuildContext context, AudioTrack t,
     {VoidCallback? remove}) async {
@@ -198,6 +220,13 @@ Future<void> showTrackSheet(BuildContext context, AudioTrack t,
                             ? 'Salva l\'episodio'
                             : 'Aggiungi ai brani che ti piacciono',
                     () => toggleFavourite(messenger, t.pluginId, t.toItem())),
+              // Offline: only where this device can keep files (and only on
+              // the phone's sheet — the TV/desktop UIs offer nothing here).
+              if (AudioDownloads.instance.offersDownload)
+                ListenableBuilder(
+                  listenable: AudioDownloads.instance,
+                  builder: (_, __) => _DownloadRow(track: t),
+                ),
               if (!t.isPodcast && AudioPlaylists.instance.supported)
                 action(Icons.playlist_add_rounded, 'Aggiungi a una playlist',
                     () {
@@ -291,6 +320,57 @@ Future<void> showTrackSheet(BuildContext context, AudioTrack t,
       );
     },
   );
+}
+
+/// The sheet's offline entry for one track: "Scarica", how far the download
+/// has got, or "Rimuovi download". The sheet stays open while it runs, so the
+/// progress can be watched here; when the plugin or the server refuses, the
+/// refusal is the row's own subtitle.
+class _DownloadRow extends StatelessWidget {
+  final AudioTrack track;
+
+  const _DownloadRow({required this.track});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = AudioDownloads.instance;
+    final s = d.state(track);
+    final m = ScaffoldMessenger.of(context);
+    Widget row(IconData icon, String title, String? about, VoidCallback? run) =>
+        ListTile(
+          leading: Icon(icon, color: AppTheme.textMid),
+          title: Text(title, style: const TextStyle(color: AppTheme.textHigh)),
+          subtitle: about == null
+              ? null
+              : Text(about,
+                  style: const TextStyle(
+                      color: AppTheme.textLow, fontSize: 12.5)),
+          onTap: run,
+        );
+    switch (s.phase) {
+      case AudioDownloadPhase.downloaded:
+        return row(Icons.download_done_rounded, 'Rimuovi download',
+            'È su questo telefono, si ascolta senza rete',
+            () => _dropDownload(m, track));
+      case AudioDownloadPhase.failed:
+        return row(Icons.download_rounded, 'Riprova a scaricare',
+            s.error.isEmpty ? 'Download non riuscito' : s.error,
+            () => _startDownload(m, track));
+      case AudioDownloadPhase.copying:
+      case AudioDownloadPhase.onServer:
+        final pct = (s.progress * 100).clamp(0, 100).round();
+        return row(
+            Icons.download_rounded,
+            s.phase == AudioDownloadPhase.copying
+                ? 'Copia sul telefono'
+                : 'In preparazione sul server',
+            pct > 0 ? '$pct%' : 'tra poco',
+            null);
+      case AudioDownloadPhase.absent:
+        return row(Icons.download_rounded, 'Scarica',
+            'Si ascolta anche senza rete', () => _startDownload(m, track));
+    }
+  }
 }
 
 /// The user's playlists, and a new one, to put [t] in.

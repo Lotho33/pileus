@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
@@ -9,6 +10,7 @@ import '../core/grpc/auth_interceptor.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/bloc/auth_bloc.dart';
 import '../features/auth/bloc/auth_state.dart';
+import '../features/audio/audio_downloads.dart';
 import '../features/remote/remote_cast.dart';
 import 'mobile_router.dart';
 
@@ -22,6 +24,11 @@ class PileusMobileApp extends StatelessWidget {
   // See PileusDesktopApp's identical field for why this exists.
   static final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
+  // Once per run: a copy the previous run left half-done (the app was closed
+  // while the server was still preparing the track) is picked up again as
+  // soon as the session's profile is known. Nothing on the list, no timer.
+  static bool _pendingResumed = false;
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider<AuthBloc>.value(
@@ -31,6 +38,10 @@ class PileusMobileApp extends StatelessWidget {
           if (state is AuthenticatedState) {
             getIt<AuthInterceptor>()
                 .setCredentials(state.jwt, state.activeProfileId);
+            if (!_pendingResumed) {
+              _pendingResumed = true;
+              unawaited(AudioDownloads.instance.resumePending());
+            }
           } else if (state is DevicePairingRequired) {
             getIt<AuthInterceptor>().clear();
           }

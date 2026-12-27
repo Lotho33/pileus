@@ -5,11 +5,13 @@ import '../../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/media_type.dart';
 import '../../media/my_list.dart';
+import '../audio_downloads.dart';
 import '../audio_playlists.dart';
 import '../audio_track.dart';
 import 'audio_actions.dart';
 import 'audio_widgets.dart';
 import 'mini_player.dart';
+import 'track_tile.dart';
 
 /// "La tua libreria" of one plugin: liked songs, own playlists, saved albums
 /// and playlists, artists followed. For podcasts, the shows followed and the
@@ -66,10 +68,16 @@ class _AudioLibraryState extends State<AudioLibrary> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable:
-            Listenable.merge([MyList.instance, AudioPlaylists.instance]),
+        listenable: Listenable.merge([
+          MyList.instance,
+          AudioPlaylists.instance,
+          AudioDownloads.instance
+        ]),
         builder: (context, _) {
           final id = widget.pluginId;
+          // What this device already has: songs and episodes that play with
+          // no network at all, in the audio player (never the video one).
+          final offline = AudioDownloads.instance.onDevice(pluginId: id);
           final saved = [
             for (final i in MyList.instance.forPlugin(id))
               if (isAudioMediaType(i.mediaType)) MyList.toCatalogItem(i)
@@ -129,9 +137,44 @@ class _AudioLibraryState extends State<AudioLibrary> {
               itemBuilder: (context, i) => AudioListRow(
                   pluginId: id, item: shown[i], caption: _caption(shown[i])),
             ),
+            if (offline.isNotEmpty) ...[
+              const SliverToBoxAdapter(child: _OfflineHeader()),
+              SliverList.builder(
+                itemCount: offline.length,
+                itemBuilder: (context, i) => TrackTile(
+                  track: offline[i],
+                  onTap: () => playAudio(context, offline, index: i),
+                  onMenu: () => showTrackSheet(context, offline[i]),
+                ),
+              ),
+            ],
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ]);
         },
+      );
+}
+
+/// The title of the "Scaricati" section: what is on this device and plays
+/// with no network. Nothing here is a movie, so the rows are the audio ones
+/// (square cover, audio player).
+class _OfflineHeader extends StatelessWidget {
+  const _OfflineHeader();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsets.fromLTRB(16, 24, 16, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min, children: [
+          Text('Scaricati',
+              style: TextStyle(
+                  color: AppTheme.textHigh,
+                  fontSize: 18,
+                  height: 1.2,
+                  fontWeight: FontWeight.w800)),
+          SizedBox(height: 2),
+          Text('Su questo telefono, si ascoltano anche senza rete',
+              style: TextStyle(color: AppTheme.textLow, fontSize: 12)),
+        ]),
       );
 }
 

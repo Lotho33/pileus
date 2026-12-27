@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,11 +10,15 @@ import '../../core/grpc/clients/media_client.dart'
     show CreateDownloadRequest, DownloadInfo;
 import '../../core/grpc/episode_numbering.dart' show EpisodeNumberings;
 import '../../core/grpc/grpc_errors.dart' show grpcMessage;
+import '../../core/perf_profile.dart' show tvUi;
+import '../../core/utils/media_type.dart' show MediaKind;
 import '../downloads/data/downloaded_index.dart';
-import '../downloads/data/downloads_local_index.dart' show DownloadsLocalIndex;
+import '../downloads/data/downloads_local_index.dart'
+    show DownloadsLocalIndex, LocalDownloadRecord;
 import '../downloads/device/device_downloads.dart';
 import '../downloads/device/device_files.dart' show localFileExists;
 import '../media/data/media_repository.dart';
+import '../media/plugin_kinds.dart';
 import '../player/source_preference.dart' show choosePlaySource;
 import 'audio_track.dart';
 
@@ -94,10 +99,30 @@ class AudioDownloads extends ChangeNotifier {
   /// This device can keep files for later (false in a web build).
   bool get supported => DeviceDownloads.instance.supported;
 
+  /// Whether the "Scarica" entries are offered at all: the device can keep
+  /// files, and the screens that offer it are the phone's — the TV and
+  /// desktop audio UIs have none, so there the entries don't show up.
+  bool get offersDownload => supported && !tvUi;
+
   /// True while a poll timer is running — no timer at all when nothing is
   /// in progress.
   @visibleForTesting
   bool get watching => _timer != null;
+
+  /// For tests only: drops what is in memory, the way a new run of the app
+  /// does. The device's files and the saved list are left alone, so
+  /// [resumePending] has something to pick up.
+  @visibleForTesting
+  void resetForTest() {
+    _timer?.cancel();
+    _timer = null;
+    _pending.clear();
+    _starting.clear();
+    _failed.clear();
+    _polling = false;
+    _pollFailures = 0;
+    notifyListeners();
+  }
 
   static String _key(AudioTrack t) => '${t.pluginId}\u0000${t.id}';
 
@@ -139,6 +164,24 @@ class AudioDownloads extends ChangeNotifier {
     return _failed[k] ?? AudioDownloadState.absent;
   }
 
+  /// The songs and episodes copied onto this device for the active profile
+  /// (only [pluginId]'s when one is given), newest first the way the local
+  /// index lists them. What is here plays with no network at all.
+  List<AudioTrack> onDevice({String pluginId = ''}) {
+    if (!supported) return const [];
+    try {
+      return [
+        for (final r in DeviceDownloads.instance.localCopies())
+          if (PluginKinds.isAudio(r.pluginId) &&
+              (pluginId.isEmpty || r.pluginId == pluginId))
+            audioTrackOf(r)
+      ];
+    } catch (_) {
+      // No prefs/index yet: nothing is on the device as far as we know.
+      return const [];
+    }
+  }
+
   /// Queues this track on the server and, when it is ready, copies it onto
   /// this device; completes when the file is here, throws when any step
   /// fails. Already on the device (or already in flight): returns at once.
@@ -149,7 +192,10 @@ class AudioDownloads extends ChangeNotifier {
     });
   }
 
-  Future<void> _download(AudioTrack t) async {
+  /// [knownId] skips the server round trip: it is a track a previous run of
+  /// the app had already asked for, so the download is polled as it is
+  /// instead of being asked for again ([resumePending]).
+  Future<void> _download(AudioTrack t, {String? knownId}) async {
     if (!supported) return;
     final k = _key(t);
     final running = _pending[k];
@@ -158,13 +204,14 @@ class AudioDownloads extends ChangeNotifier {
     _failed.remove(k);
 
     try {
-      final info = await _request(t);
       final p = _Pending(
-        info.downloadId,
+        knownId ?? (await _request(t)).downloadId,
+        track: t,
         profileId: _pid ?? '',
         state: const AudioDownloadState(AudioDownloadPhase.onServer),
       );
       _pending[k] = p;
+      if (knownId == null) _remember(t, p.downloadId);
       DownloadedIndex.instance.markRequested(t.pluginId, [t.id]);
       _watch();
       notifyListeners();
@@ -198,6 +245,33 @@ class AudioDownloads extends ChangeNotifier {
     }
   }
 
+  /// Picks up by itself what an earlier run of the app had asked for and had
+  /// not copied yet — the app was closed while the server was still
+  /// preparing it. The list is that profile's only, and with nothing on it
+  /// no timer is started at all.
+  Future<void> resumePending() async {
+    if (!supported) return;
+    final pid = _pid;
+    if (pid == null || pid.isEmpty) return;
+    final rows = _readPending(pid);
+    if (rows.isEmpty) return;
+    // One at a time, like [downloadAll], and a track that fails leaves its
+    // reason in [state] for whoever looks at it.
+    for (final r in rows) {
+      final k = _key(r.track);
+      if (localPath(r.track) != null) {
+        _forget(k); // it is here already: nothing to pick up
+        continue;
+      }
+      if (_pending.containsKey(k)) continue;
+      try {
+        await _download(r.track, knownId: r.downloadId);
+      } catch (_) {
+        // Nothing is waiting on this future: the sheet shows the reason.
+      }
+    }
+  }
+
   /// Drops this device's copy of the track (and stops a copy in progress)
   /// and gives up on a server download that is still going. The server's
   /// copy of a completed download is left alone, like
@@ -223,6 +297,7 @@ class AudioDownloads extends ChangeNotifier {
         }
       }
     }
+    _forget(k);
     _settle();
     unawaited(DownloadedIndex.instance.refresh(force: true));
     notifyListeners();
@@ -258,6 +333,76 @@ class AudioDownloads extends ChangeNotifier {
       ));
     } catch (e) {
       throw AudioDownloadException(grpcMessage(e));
+    }
+  }
+
+  /// What one profile asked for and does not have yet, so the copy resumes
+  /// at the next start: the server's download id (polled as it is, instead of
+  /// asked for again) and the track, to list, play and remove it.
+  static String _pendingKey(String profileId) =>
+      'audio.downloads.pending:$profileId';
+
+  static SharedPreferences get _prefs => getIt<SharedPreferences>();
+
+  List<_ResumeRow> _readPending(String profileId) {
+    try {
+      final list = jsonDecode(_prefs.getString(_pendingKey(profileId)) ?? '');
+      if (list is! List) return const [];
+      final rows = <_ResumeRow>[];
+      for (final e in list) {
+        if (e is! Map || e['download'] is! String) continue;
+        final t = AudioTrack.fromJson(e['plugin'] as String? ?? '', e['track']);
+        if (t != null && t.id.isNotEmpty) {
+          rows.add(_ResumeRow(e['download'] as String, t));
+        }
+      }
+      return rows;
+    } catch (_) {
+      // Unreadable: nothing to resume, and no reason to fail the start-up.
+      return const [];
+    }
+  }
+
+  void _remember(AudioTrack t, String downloadId) {
+    final pid = _pid;
+    if (pid == null || pid.isEmpty) return;
+    final k = _key(t);
+    _writePending(pid, [
+      for (final r in _readPending(pid))
+        if (_key(r.track) != k) r,
+      _ResumeRow(downloadId, t),
+    ]);
+  }
+
+  void _forget(String k) {
+    final pid = _pid;
+    if (pid == null || pid.isEmpty) return;
+    final rows = _readPending(pid);
+    final kept = rows.where((r) => _key(r.track) != k).toList();
+    if (kept.length == rows.length) return;
+    _writePending(pid, kept);
+  }
+
+  void _writePending(String profileId, List<_ResumeRow> rows) {
+    final key = _pendingKey(profileId);
+    try {
+      if (rows.isEmpty) {
+        unawaited(_prefs.remove(key));
+        return;
+      }
+      unawaited(_prefs.setString(
+        key,
+        jsonEncode([
+          for (final r in rows)
+            {
+              'download': r.downloadId,
+              'plugin': r.track.pluginId,
+              'track': r.track.toJson(),
+            }
+        ]),
+      ));
+    } catch (_) {
+      // No prefs to write to: only the resume is lost, not the download.
     }
   }
 
@@ -303,6 +448,8 @@ class AudioDownloads extends ChangeNotifier {
   Future<void> _advance(String k, _Pending p, DownloadInfo? info) async {
     final device = DeviceDownloads.instance;
     if (info == null) {
+      // Gone from the server: nothing to pick up again at the next start.
+      _forget(k);
       _fail(k, p, const AudioDownloadException('Il download non c\'è più'));
       return;
     }
@@ -323,6 +470,7 @@ class AudioDownloads extends ChangeNotifier {
         if (path != null) {
           p.state = AudioDownloadState.downloaded;
           _pending.remove(k);
+          _forget(k);
           // Stop the polling before waking whoever is waiting, so a caller
           // that returns here never sees a timer still running.
           _settle();
@@ -376,13 +524,40 @@ class _Removed implements Exception {
   const _Removed();
 }
 
+/// A track a previous run asked for and this one has not copied yet.
+class _ResumeRow {
+  final String downloadId;
+  final AudioTrack track;
+
+  const _ResumeRow(this.downloadId, this.track);
+}
+
 class _Pending {
   final String downloadId;
+  final AudioTrack track;
 
   /// The profile that asked for it: only that profile's device gets the copy.
   final String profileId;
   final Completer<void> done = Completer<void>();
   AudioDownloadState state;
 
-  _Pending(this.downloadId, {required this.profileId, required this.state});
+  _Pending(this.downloadId,
+      {required this.track, required this.profileId, required this.state});
 }
+
+/// The track a copy on the device stands for. The record carries no media
+/// type, so a podcast plugin's episodes are told apart by the plugin's kind.
+AudioTrack audioTrackOf(LocalDownloadRecord r) => AudioTrack(
+      pluginId: r.pluginId,
+      id: r.mediaId,
+      title: r.title,
+      subtitle: r.seriesTitle,
+      cover: r.poster,
+      mediaType: PluginKinds.ofId(r.pluginId) == MediaKind.podcast
+          ? 'podcast'
+          : 'music',
+      duration: Duration(seconds: r.durationSec.round()),
+      showId: r.parentId,
+      albumId: r.parentId,
+      album: r.seriesTitle,
+    );
