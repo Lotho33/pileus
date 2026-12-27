@@ -52,6 +52,9 @@ class AudioController extends ChangeNotifier {
   String? _error;
   bool _elsewhere = false;
   Duration _startAt = Duration.zero;
+  // A seek asked for while the track loads: it wins over the resume point,
+  // even at zero.
+  bool _seeked = false;
 
   QueueEntry? _loaded; // what the player is on
   QueueEntry? _preloaded; // what it holds after that
@@ -329,6 +332,7 @@ class AudioController extends ChangeNotifier {
     if (d > Duration.zero && to > d) to = d;
     if (_loading || _loaded == null) {
       _startAt = to;
+      _seeked = true;
       notifyListeners();
     } else {
       unawaited(_player!.seek(to));
@@ -460,6 +464,7 @@ class AudioController extends ChangeNotifier {
     _loaded = _preloaded = _preloading = _preloadFailed = null;
     _finishedEpisode = false;
     _startAt = from ?? Duration.zero;
+    _seeked = false;
     if (!auto) _skipped = 0;
     _changed();
     try {
@@ -470,8 +475,8 @@ class AudioController extends ChangeNotifier {
       if (from == null && t.isPodcast) {
         final resume = await _resumePoint(t);
         if (gen != _gen) return;
-        // A seek made on the page meanwhile wins.
-        if (_startAt == Duration.zero) _startAt = resume;
+        // A seek made on the page meanwhile wins, also back to zero.
+        if (!_seeked && _startAt == Duration.zero) _startAt = resume;
         notifyListeners();
       }
       final source = await _resolve(entry, takeOver: takeOver);
@@ -554,7 +559,9 @@ class AudioController extends ChangeNotifier {
     if (auto && !isPlayingElsewhere(e) && queue.next != null && _skipped < 3) {
       _skipped++;
       queue.moveTo(queue.next!);
-      _load(auto: true);
+      // Passing to the next one isn't a request to play: whoever paused
+      // stays paused.
+      _load(auto: true, play: _wantPlay);
       return;
     }
     _loading = _wantPlay = false;
@@ -761,10 +768,14 @@ class AudioController extends ChangeNotifier {
             .getContinueWatching(pluginId: t.pluginId, parentId: t.showId)
             .timeout(const Duration(seconds: 3));
         for (final r in rows) {
-          if (r.playableID == t.id && r.progressTime > 0) {
-            at = EpisodeProgress(Duration(seconds: r.progressTime.round()),
-                Duration(seconds: r.totalTime.round()));
-          }
+          if (r.playableID != t.id || r.progressTime <= 0) continue;
+          final other = EpisodeProgress(
+              Duration(seconds: r.progressTime.round()),
+              Duration(seconds: r.totalTime.round()));
+          // Neither one has seen what the other saw: the one further on
+          // wins, so a save that never reached the server doesn't rewind
+          // anyone, and an episode finished here stays finished.
+          if (at == null || other.position > at.position) at = other;
         }
       } catch (_) {}
     }
