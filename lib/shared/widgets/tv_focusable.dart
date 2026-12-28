@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +28,10 @@ class TvFocusable extends StatefulWidget {
   /// Select/Enter.
   final VoidCallback? onActivate;
 
+  /// Select/Enter held down. With it, [onActivate] waits for the release; a
+  /// null one leaves a slow press what it was.
+  final VoidCallback? onHold;
+
   /// Escape/Back.
   final VoidCallback? onEsc;
   final VoidCallback? onUp;
@@ -50,6 +56,7 @@ class TvFocusable extends StatefulWidget {
     super.key,
     required this.builder,
     this.onActivate,
+    this.onHold,
     this.onEsc,
     this.onUp,
     this.onDown,
@@ -69,6 +76,40 @@ class TvFocusable extends StatefulWidget {
 class _TvFocusableState extends State<TvFocusable> {
   FocusNode? _ownNode;
   bool _focused = false;
+  // An OK that is down, and whether its hold was told already.
+  Timer? _hold;
+  bool _okDown = false, _held = false;
+
+  void _dropHold() {
+    _hold?.cancel();
+    _okDown = _held = false;
+  }
+
+  void _tellHold() {
+    _hold?.cancel();
+    if (!mounted || !_okDown || _held) return;
+    _held = true;
+    widget.onHold?.call();
+  }
+
+  // A held OK: by the clock where the remote sends no repeats (HDMI-CEC),
+  // at the first repeat where it does (as the film cards).
+  KeyEventResult _onOk(KeyEvent event) {
+    if (event is KeyDownEvent) {
+      if (!_okDown) {
+        _okDown = true;
+        _held = false;
+        _hold = Timer(const Duration(milliseconds: 500), _tellHold);
+      }
+    } else if (event is KeyRepeatEvent) {
+      _tellHold();
+    } else if (event is KeyUpEvent && _okDown) {
+      final tap = !_held;
+      _dropHold();
+      if (tap) widget.onActivate?.call();
+    }
+    return KeyEventResult.handled;
+  }
 
   FocusNode get _node => widget.focusNode ?? (_ownNode ??= FocusNode());
 
@@ -99,6 +140,7 @@ class _TvFocusableState extends State<TvFocusable> {
 
   @override
   void dispose() {
+    _hold?.cancel();
     _ownNode?.dispose();
     super.dispose();
   }
@@ -117,8 +159,12 @@ class _TvFocusableState extends State<TvFocusable> {
   // since that needs to survive focus moving to a *different* widget as
   // the hold advances — state this single-widget dispatcher can't hold.
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    if ((widget.onHold != null || _okDown) &&
+        (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter)) {
+      return _onOk(event);
+    }
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
       return _dispatch(widget.onActivate);
     }
@@ -144,12 +190,15 @@ class _TvFocusableState extends State<TvFocusable> {
       autofocus: widget.autofocus,
       canRequestFocus: widget.canRequestFocus,
       onFocusChange: (v) {
+        // Its release goes to whoever has the focus then.
+        if (!v) _dropHold();
         setState(() => _focused = v);
         widget.onFocusChange?.call(v);
       },
       onKeyEvent: _onKeyEvent,
       child: _semantics(GestureDetector(
         onTap: widget.onActivate,
+        onLongPress: widget.onHold,
         child: Builder(
           builder: (context) => widget.builder(context, _focused),
         ),

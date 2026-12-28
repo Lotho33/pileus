@@ -25,11 +25,16 @@ class TvShelf {
   /// How far each item was listened to, by id (0..1).
   final Map<String, double> progress;
   final void Function(CatalogItem item, List<CatalogItem> among) onOpen;
+
+  /// OK held down (or the menu key) on a card: what opens its menu, null
+  /// where there is nothing to do with it.
+  final VoidCallback? Function(CatalogItem item)? menuOf;
   const TvShelf(
       {required this.id,
       required this.title,
       required this.items,
       required this.onOpen,
+      this.menuOf,
       this.loading = false,
       this.progress = const {}});
 }
@@ -215,6 +220,10 @@ class _TvShelvesState extends State<TvShelves> {
       if (!(row?.move(-1) ?? false) && fresh) widget.onLeftEdge?.call();
       return KeyEventResult.handled;
     }
+    if (k == LogicalKeyboardKey.contextMenu && e is KeyDownEvent) {
+      row?.menu();
+      return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
   }
 
@@ -288,6 +297,10 @@ class _ShelfRowState extends State<_ShelfRow>
       n.dispose();
     }
     super.dispose();
+  }
+
+  void menu() {
+    if (_last >= 0) widget.shelf.menuOf?.call(widget.shelf.items[_col])?.call();
   }
 
   /// false: there is no card on that side.
@@ -398,6 +411,7 @@ class _ShelfRowState extends State<_ShelfRow>
         focusNode: _node(i),
         semanticLabel: sub.isEmpty ? item.title : '${item.title}, $sub',
         onActivate: () => s.onOpen(item, s.items),
+        onHold: s.menuOf?.call(item),
         onFocusChange: (on) {
           if (!on) return;
           _col = i;

@@ -95,6 +95,15 @@ class AudioHistory {
     changes.value++;
   }
 
+  /// Out of the songs played last; where an episode was left stays.
+  static void forgetRecent(AudioTrack t) {
+    _write('recent', t.pluginId, [
+      for (final x in recent(t.pluginId))
+        if (x.id != t.id) x.toJson()
+    ]);
+    changes.value++;
+  }
+
   /// Albums, playlists and artists played from, last first.
   static List<CatalogItem> recentLists(String pluginId) {
     final list = _read('lists', pluginId);

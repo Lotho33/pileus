@@ -338,6 +338,56 @@ void main() {
     expect(playlists.all('yt'), isEmpty);
   });
 
+  testWidgets('a long press takes a tile out of the ones played last',
+      (tester) async {
+    AudioHistory.addRecent(AudioTrack.fromItem('yt', _song(1)));
+    AudioHistory.addRecentList('yt', _item('PL1', 'Playlist rock', dir: true));
+    await show(
+        tester,
+        Scaffold(
+          body: AudioHome(
+            plugin: PluginInfo(
+                pluginId: 'yt', name: 'Musica', capabilities: ['music']),
+            blocs: const {},
+            onRefresh: () async {},
+          ),
+        ));
+    const forget = 'Rimuovi dagli ascoltati di recente';
+    Future<void> menu(Finder tile) async {
+      // TapGuard goes by the real clock.
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 360)));
+      await tester.longPress(tile);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+
+    Future<void> remove(Finder tile) async {
+      await menu(tile);
+      await tester.scrollUntilVisible(find.text(forget), 100,
+          scrollable: find.byType(Scrollable).last);
+      await tester.tap(find.text(forget));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+
+    await menu(find.text('Brani che ti piacciono'));
+    expect(find.text(forget), findsNothing);
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    await remove(find.text('Playlist rock'));
+    expect(AudioHistory.recentLists('yt'), isEmpty);
+    expect(AudioHistory.recent('yt'), hasLength(1));
+    await remove(find.text(_song(1).title).first);
+    expect(AudioHistory.recent('yt'), isEmpty);
+    expect(find.text('Fatti per te'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 360)));
+  });
+
   testWidgets('a song played moves its tile, without reloading the covers',
       (tester) async {
     for (var i = 0; i < 4; i++) {

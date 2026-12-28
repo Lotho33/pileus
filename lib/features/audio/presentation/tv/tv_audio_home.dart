@@ -23,11 +23,13 @@ import '../../audio_controller.dart';
 import '../../audio_history.dart';
 import '../../audio_playlists.dart';
 import '../../audio_track.dart';
-import '../audio_actions.dart' show kLikedId, likedItem, ownPlaylistItem;
+import '../audio_actions.dart'
+    show forgetPlayed, kLikedId, likedItem, ownPlaylistItem;
 import '../audio_home.dart'
     show AudioMixes, followedShows, greetingAt, newEpisodesOf;
 import 'tv_audio_pages.dart';
 import 'tv_shelves.dart';
+import 'tv_track_menu.dart';
 
 /// The home of a music or podcast plugin on a TV: the same content as the
 /// phone's (audio_home.dart), as rows.
@@ -138,12 +140,15 @@ class _TvAudioHomeState extends State<TvAudioHome> {
       openTvAudio(context, _id, item, among: among);
 
   TvShelf _shelf(String id, String title, List<CatalogItem> items,
-          {Map<String, double> progress = const {}}) =>
+          {Map<String, double> progress = const {},
+          void Function(CatalogItem)? forget}) =>
       TvShelf(
           id: id,
           title: title,
           items: items,
           progress: progress,
+          menuOf: (i) => tvItemMenu(context, _id, i,
+              forget: forget == null ? null : () => forget(i)),
           onOpen: _open);
 
   List<TvShelf> _music() {
@@ -153,11 +158,15 @@ class _TvAudioHomeState extends State<TvAudioHome> {
         .toList();
     final saved = MyList.instance.forPlugin(_id).map(MyList.toCatalogItem);
     return [
-      _shelf('recent', 'Ascoltati di recente', [
-        if (MyList.instance.supported) likedItem(),
-        ...lists,
-        for (final t in AudioHistory.recent(_id).take(12)) t.toItem(),
-      ]),
+      _shelf(
+          'recent',
+          'Ascoltati di recente',
+          [
+            if (MyList.instance.supported) likedItem(),
+            ...lists,
+            for (final t in AudioHistory.recent(_id).take(12)) t.toItem(),
+          ],
+          forget: (i) => forgetPlayed(_id, i)),
       _shelf('own', 'Le tue playlist', [
         for (final p in AudioPlaylists.instance.all(_id)) ownPlaylistItem(p)
       ]),
@@ -184,6 +193,7 @@ class _TvAudioHomeState extends State<TvAudioHome> {
         title: 'Continua ad ascoltare',
         items: [for (final i in left) AudioTrack.fromContinue(i).toItem()],
         progress: {for (final i in left) i.playableID: i.progressFraction},
+        menuOf: (i) => tvItemMenu(context, _id, i),
         onOpen: (item, _) {
           final i = left.firstWhere((i) => i.playableID == item.id);
           playTvAudio(context, [AudioTrack.fromContinue(i)],

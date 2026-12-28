@@ -249,9 +249,15 @@ Widget audioPageOf(String pluginId, CatalogItem item) {
       : AudioCollectionScreen(pluginId: pluginId, item: item);
 }
 
+/// "Rimuovi dagli ascoltati di recente": a song or a list, only from there.
+void forgetPlayed(String pluginId, CatalogItem i) => i.isDir
+    ? AudioHistory.forgetList(pluginId, i.id)
+    : AudioHistory.forgetRecent(AudioTrack.fromItem(pluginId, i));
+
 /// Long press or ⋮ on an album, artist, playlist or podcast.
 Future<void> showListSheet(
-    BuildContext context, String pluginId, CatalogItem item) async {
+    BuildContext context, String pluginId, CatalogItem item,
+    {VoidCallback? forget}) async {
   if (!TapGuard.acquire()) return;
   final messenger = ScaffoldMessenger.of(context);
   final podcast = item.mediaType == 'podcast';
@@ -358,6 +364,9 @@ Future<void> showListSheet(
                           ? 'Togli dalla libreria'
                           : 'Aggiungi alla libreria',
                   () => toggleFavourite(messenger, pluginId, item)),
+            if (forget != null)
+              action(Icons.close_rounded, 'Rimuovi dagli ascoltati di recente',
+                  forget),
             const SizedBox(height: 8),
           ]),
         ),
@@ -396,7 +405,7 @@ void _say(ScaffoldMessengerState m, String text, {VoidCallback? undo}) => m
 
 /// Long press / ⋮ on a track. [remove]: "Togli da questa playlist".
 Future<void> showTrackSheet(BuildContext context, AudioTrack t,
-    {VoidCallback? remove}) async {
+    {VoidCallback? remove, VoidCallback? forget}) async {
   if (!TapGuard.acquire()) return;
   final messenger = ScaffoldMessenger.of(context);
   final c = AudioController.instance;
@@ -551,6 +560,9 @@ Future<void> showTrackSheet(BuildContext context, AudioTrack t,
                   await Clipboard.setData(ClipboardData(text: t.shareUrl));
                   _say(messenger, 'Link copiato');
                 }, about: 'Per mandarlo a qualcuno'),
+              if (forget != null)
+                action(Icons.close_rounded,
+                    'Rimuovi dagli ascoltati di recente', forget),
               const SizedBox(height: 8),
             ]),
           ),

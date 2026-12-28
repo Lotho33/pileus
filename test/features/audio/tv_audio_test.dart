@@ -239,6 +239,108 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('home: OK held down', () {
+    const okKey = LogicalKeyboardKey.select;
+    const forget = 'Rimuovi dagli ascoltati di recente';
+    setUp(() {
+      for (var i = 0; i < 2; i++) {
+        AudioHistory.addRecent(AudioTrack.fromItem('yt', _song(i)));
+      }
+      AudioHistory.addRecentList('yt', _album(7));
+    });
+    List<String> played() => [
+          for (final i in AudioHistory.recentLists('yt')) i.id,
+          for (final t in AudioHistory.recent('yt')) t.id,
+        ];
+
+    // Down, held by the clock, released over the menu.
+    Future<void> hold(WidgetTester tester, {bool repeats = false}) async {
+      await tester.sendKeyDownEvent(okKey);
+      await tester.pump(const Duration(milliseconds: 520));
+      await tester.pump(const Duration(milliseconds: 100));
+      for (var i = 0; repeats && i < 6; i++) {
+        await tester.sendKeyRepeatEvent(okKey);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.sendKeyUpEvent(okKey);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    Future<void> choose(WidgetTester tester, String label) async {
+      for (var i = 0; i < 9 && !focused().contains(label); i++) {
+        await press(tester, down);
+      }
+      expect(focused(), contains(label));
+      await press(tester, okKey);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    testWidgets('a song, a list, one after the other: the focus stays there',
+        (tester) async {
+      final (_, calls) = await home(tester);
+      // Always there, and nothing to do with it.
+      expect(focused(), contains('Brani che ti piacciono'));
+      await press(tester, LogicalKeyboardKey.contextMenu);
+      expect(find.text(forget), findsNothing);
+
+      await press(tester, right, 2);
+      expect(focused(), contains('Canzone numero 1'));
+      await hold(tester, repeats: true);
+      expect(find.text(forget), findsOneWidget);
+      expect(played(), ['MPRE7', 's1', 's0'], reason: 'the release chose');
+      await choose(tester, forget);
+      expect(played(), ['MPRE7', 's0']);
+      expect(focused(), contains('Canzone numero 0'));
+
+      await hold(tester);
+      await choose(tester, forget);
+      expect(played(), ['MPRE7']);
+      expect(focused(), contains('Album 7'));
+
+      await hold(tester);
+      await choose(tester, forget);
+      expect(played(), isEmpty);
+      expect(focused(), contains('Brani che ti piacciono'));
+      expect(calls, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a box that sends a held OK as many presses', (tester) async {
+      await home(tester);
+      await press(tester, right, 2);
+      await tester.sendKeyDownEvent(okKey);
+      await tester.pump(const Duration(milliseconds: 520));
+      await tester.pump(const Duration(milliseconds: 60));
+      for (var i = 0; i < 8; i++) {
+        await tester.sendKeyUpEvent(okKey);
+        await tester.sendKeyDownEvent(okKey);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.sendKeyUpEvent(okKey);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(forget), findsOneWidget, reason: 'the menu is open');
+    });
+
+    testWidgets('elsewhere: the usual actions, a short press still opens',
+        (tester) async {
+      await home(tester);
+      // The row that isn't "Ascoltati di recente" nor made from it.
+      await press(tester, down, 6);
+      expect(focused(), contains('Album 0'));
+      await hold(tester);
+      expect(find.text('Aggiungi alla libreria'), findsOneWidget);
+      expect(find.text(forget), findsNothing);
+      await press(tester, left);
+      expect(focused(), contains('Album 0'));
+      await press(tester, okKey);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Riproduci'), findsOneWidget);
+      // TapGuard goes by the real clock: the next test opens a page too.
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 360)));
+    });
+  });
+
   testWidgets('home: OK on an album opens its songs; right and back left',
       (tester) async {
     await home(tester);

@@ -1,6 +1,11 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../../../core/grpc/clients/media_client.dart'
+    hide ContinueWatchingItem;
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
@@ -9,14 +14,16 @@ import '../../audio_controller.dart';
 import '../../audio_history.dart';
 import '../../audio_track.dart';
 import '../audio_actions.dart'
-    show albumOf, artistItem, countSongs, showItem, toggleFavourite;
+    show albumOf, artistItem, countSongs, kLikedId, showItem, toggleFavourite;
+import '../audio_widgets.dart' show ListCover;
 import '../track_tile.dart' show AudioCover;
 import 'tv_audio_pages.dart' show openTvAudio;
 
 /// What can be done with a song or an episode, from the right of the screen:
-/// → on its row, or "Altro" in the player. [remove]: it is in the queue.
+/// → on its row, or "Altro" in the player. [remove]: it is in the queue;
+/// [forget]: it is among the ones played last.
 Future<void> showTvTrackMenu(BuildContext context, AudioTrack t,
-    {VoidCallback? remove}) {
+    {VoidCallback? remove, VoidCallback? forget}) {
   final c = AudioController.instance;
   final messenger = ScaffoldMessenger.maybeOf(context);
   void say(String text) => messenger
@@ -115,7 +122,73 @@ Future<void> showTvTrackMenu(BuildContext context, AudioTrack t,
         'Vai al podcast',
         () => openTvAudio(context, t.pluginId, showItem(t))
       ),
+    if (forget != null) _forget(forget),
   ];
+  return _show(context, actions,
+      cover: AudioCover(t.cover,
+          size: AppScale.space(context, 96),
+          radius: AppScale.space(context, 8),
+          podcast: t.isPodcast),
+      title: t.title,
+      subtitle: t.subtitle);
+}
+
+typedef _Action = (IconData, String, VoidCallback);
+
+_Action _forget(VoidCallback run) =>
+    (Icons.close_rounded, 'Rimuovi dagli ascoltati di recente', run);
+
+/// What opens the menu of a cover of the home, null where there is nothing to
+/// do with it. [forget]: takes it out of the ones played last.
+VoidCallback? tvItemMenu(
+    BuildContext context, String pluginId, CatalogItem item,
+    {VoidCallback? forget}) {
+  if (item.id == kLikedId) return null;
+  final t = item.isDir ? null : AudioTrack.fromItem(pluginId, item);
+  if (t != null) {
+    final any = forget != null ||
+        MyList.instance.supported ||
+        t.isPodcast ||
+        t.radioId.isNotEmpty ||
+        t.albumId.isNotEmpty ||
+        t.artistId.isNotEmpty ||
+        AudioController.instance.active &&
+            AudioController.instance.track?.id != t.id;
+    return any ? () => showTvTrackMenu(context, t, forget: forget) : null;
+  }
+  final follow = item.mediaType == 'podcast' || isArtistItem(item);
+  final saved = MyList.instance.contains(pluginId, item.id);
+  final actions = <_Action>[
+    if (MyList.instance.supported &&
+        !item.id.startsWith(kPlaylistPrefix) &&
+        audioKindOf(item) != 'genre')
+      (
+        saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+        follow
+            ? saved
+                ? 'Smetti di seguire'
+                : 'Segui'
+            : saved
+                ? 'Togli dalla libreria'
+                : 'Aggiungi alla libreria',
+        () {
+          final m = ScaffoldMessenger.maybeOf(context);
+          if (m != null) toggleFavourite(m, pluginId, item);
+        }
+      ),
+    if (forget != null) _forget(forget),
+  ];
+  if (actions.isEmpty) return null;
+  return () => _show(context, actions,
+      cover: ListCover(item,
+          size: AppScale.space(context, 96),
+          radius: AppScale.space(context, 8)),
+      title: item.title,
+      subtitle: item.extra['plot'] ?? '');
+}
+
+Future<void> _show(BuildContext context, List<_Action> actions,
+    {required Widget cover, required String title, required String subtitle}) {
   if (actions.isEmpty) return Future.value();
   final back = FocusManager.instance.primaryFocus;
   return showGeneralDialog<VoidCallback>(
@@ -128,7 +201,8 @@ Future<void> showTvTrackMenu(BuildContext context, AudioTrack t,
         position: Tween(begin: const Offset(.12, 0), end: Offset.zero)
             .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
         child: FadeTransition(opacity: a, child: child)),
-    pageBuilder: (_, __, ___) => _Menu(track: t, actions: actions),
+    pageBuilder: (_, __, ___) =>
+        _Menu(cover: cover, title: title, subtitle: subtitle, actions: actions),
   ).then((run) {
     // Back on the row first: a page opened from here returns there.
     back?.requestFocus();
@@ -136,10 +210,50 @@ Future<void> showTvTrackMenu(BuildContext context, AudioTrack t,
   });
 }
 
-class _Menu extends StatelessWidget {
-  final AudioTrack track;
-  final List<(IconData, String, VoidCallback)> actions;
-  const _Menu({required this.track, required this.actions});
+class _Menu extends StatefulWidget {
+  final Widget cover;
+  final String title, subtitle;
+  final List<_Action> actions;
+  const _Menu(
+      {required this.cover,
+      required this.title,
+      required this.subtitle,
+      required this.actions});
+
+  @override
+  State<_Menu> createState() => _MenuState();
+}
+
+class _MenuState extends State<_Menu> {
+  // Opened with OK still down: some boxes go on reporting it as one press
+  // after the other, and the first row must not take them for its own.
+  static const _cascade = Duration(milliseconds: 220);
+  late Timer _quiet = Timer(_cascade, () {});
+  bool _stray = true;
+
+  bool _onKey(KeyEvent e) {
+    if (e.logicalKey == LogicalKeyboardKey.select ||
+        e.logicalKey == LogicalKeyboardKey.enter) {
+      if (e is KeyDownEvent && !_quiet.isActive) _stray = false;
+      _quiet.cancel();
+      _quiet = Timer(_cascade, () {});
+    }
+    return false;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _quiet; // from the moment it opens
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    _quiet.cancel();
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -164,14 +278,13 @@ class _Menu extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.fromLTRB(u(14), 0, 0, u(26)),
                 child: Row(children: [
-                  AudioCover(track.cover,
-                      size: u(96), radius: u(8), podcast: track.isPodcast),
+                  widget.cover,
                   SizedBox(width: u(20)),
                   Expanded(
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(track.title,
+                          Text(widget.title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -179,7 +292,7 @@ class _Menu extends StatelessWidget {
                                   fontSize: u(26),
                                   height: 1.2,
                                   fontWeight: FontWeight.w800)),
-                          Text(track.subtitle,
+                          Text(widget.subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -188,10 +301,12 @@ class _Menu extends StatelessWidget {
                   ),
                 ]),
               ),
-              for (final (i, (icon, label, run)) in actions.indexed)
+              for (final (i, (icon, label, run)) in widget.actions.indexed)
                 TvFocusable(
                   autofocus: i == 0,
-                  onActivate: () => close(run),
+                  onActivate: () {
+                    if (!_stray) close(run);
+                  },
                   onEsc: close,
                   onLeft: close,
                   onRight: () {},

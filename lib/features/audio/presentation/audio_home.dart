@@ -364,8 +364,11 @@ class _RecentGrid extends StatelessWidget {
         // A song alone, not as a list: it goes on with its radio.
         onTap: () => openAudioItem(context, pluginId, i),
         onLongPress: () => i.isDir
-            ? showListSheet(context, pluginId, i)
-            : showTrackSheet(context, AudioTrack.fromItem(pluginId, i)),
+            ? showListSheet(context, pluginId, i,
+                forget:
+                    i.id == kLikedId ? null : () => forgetPlayed(pluginId, i))
+            : showTrackSheet(context, AudioTrack.fromItem(pluginId, i),
+                forget: () => forgetPlayed(pluginId, i)),
         child: Row(children: [
           ListCover(i, size: 56, radius: 0),
           const SizedBox(width: 9),
