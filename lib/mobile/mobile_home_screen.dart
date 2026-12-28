@@ -49,6 +49,7 @@ import 'widgets/mobile_hero.dart';
 import 'widgets/mobile_poster_card.dart';
 import 'widgets/plugin_switcher_pill.dart';
 import 'widgets/press_scale.dart';
+import 'widgets/staggered_card.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
 import '../shared/responsive.dart' show captionBoxHeight;
@@ -446,6 +447,12 @@ class _HomeTopBar extends StatelessWidget {
   }
 }
 
+/// How far beyond the screen the home keeps its rows built: three or four of
+/// them, against the one of Flutter's 250 px. Most of a row's cost (cards,
+/// pictures to fetch and decode) is then paid while the page is still, not
+/// in the middle of a scroll, and going back a little finds rows in place.
+const double _rowsAhead = 1000;
+
 class _PluginContent extends StatefulWidget {
   final PluginInfo plugin;
   final bool visible;
@@ -621,6 +628,7 @@ class _PluginContentState extends State<_PluginContent> {
       onRefresh: _refresh,
       child: ListView(
         padding: const EdgeInsets.only(bottom: 28),
+        scrollCacheExtent: const ScrollCacheExtent.pixels(_rowsAhead),
         children: [
           if (hero != null)
             BlocBuilder<DiscoveryBloc, DiscoveryState>(
@@ -685,6 +693,7 @@ class _CatalogRow extends StatelessWidget {
     // A Top 10: the first kRankedMaxItems, each beside its number, no more
     // pages — and its #1 stays even when the hero shows it too.
     final ranked = isRankedCatalog(def);
+    final slotW = ranked ? rankedSlotWidth(cardW) : cardW;
 
     return BlocBuilder<DiscoveryBloc, DiscoveryState>(
       bloc: bloc,
@@ -730,13 +739,18 @@ class _CatalogRow extends StatelessWidget {
                 width: cardW,
                 landscape: landscape,
               );
-              return ranked
-                  ? RankedCardSlot(
-                      rank: rankFor(catalogItemRank(items[i]), i),
-                      cardWidth: cardW,
-                      cardHeight: imgH,
-                      card: card)
-                  : card;
+              return StaggeredCard(
+                width: slotW,
+                imageWidth: cardW,
+                imageHeight: imgH,
+                child: ranked
+                    ? RankedCardSlot(
+                        rank: rankFor(catalogItemRank(items[i]), i),
+                        cardWidth: cardW,
+                        cardHeight: imgH,
+                        card: card)
+                    : card,
+              );
             },
           );
         } else if (s is DiscoveryError) {
