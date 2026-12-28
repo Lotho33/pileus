@@ -70,25 +70,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     super.dispose();
   }
 
-  // At the top the page itself follows the finger down, and closes.
+  // Opened some other way than up from the mini player, a pull closes it.
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical || n.depth != 0) return false;
-    final route = ModalRoute.of(context);
-    if (route is NowPlayingRoute) {
-      final height = MediaQuery.sizeOf(context).height;
-      if (n is OverscrollNotification &&
-          n.overscroll < 0 &&
-          n.dragDetails != null) {
-        route.drag(-n.overscroll, height);
-      } else if (n is ScrollUpdateNotification &&
-          n.dragDetails != null &&
-          route.dragged) {
-        route.drag(-(n.scrollDelta ?? 0), height);
-      } else if (n is ScrollEndNotification) {
-        route.release(n.dragDetails?.primaryVelocity ?? 0);
-      }
-      return false;
-    }
+    if (ModalRoute.of(context) is NowPlayingRoute) return false;
     if (n is ScrollStartNotification) _pulled = 0;
     if (n is OverscrollNotification &&
         n.overscroll < 0 &&
@@ -106,6 +91,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   Widget build(BuildContext context) {
     final t = _c.track;
     if (t == null) return const Scaffold(backgroundColor: AppTheme.bg);
+    final route = ModalRoute.of(context);
     return CoverTint(
       url: t.cover,
       builder: (context, tint, child) => DecoratedBox(
@@ -129,8 +115,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                     NotificationListener<ScrollNotification>(
                   onNotification: _onScroll,
                   child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(
-                        parent: ClampingScrollPhysics()),
+                    // At the top the page itself follows the finger down, and
+                    // closes.
+                    physics: route is NowPlayingRoute
+                        ? PullToClosePhysics(
+                            route: route,
+                            height: MediaQuery.sizeOf(context).height)
+                        : const AlwaysScrollableScrollPhysics(
+                            parent: ClampingScrollPhysics()),
                     children: [
                       SizedBox(
                         // The top of the lyrics card peeks from below.

@@ -8,6 +8,7 @@ import '../../../../core/motion.dart';
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/utils/edge_scroll.dart';
+import '../../../../shared/utils/held_glide.dart';
 import '../../../../shared/utils/row_hold_pacer.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
 import '../../audio_track.dart';
@@ -64,8 +65,15 @@ class HoldPace {
   /// The arrow last asked about is being held down.
   bool get held => _held;
 
-  /// Every key event of the list goes through here, releases too.
-  bool allow(KeyEvent e) {
+  Duration? _interval;
+
+  /// The time between the last two steps of the hold.
+  Duration get interval => _interval ?? step;
+
+  /// Every key event of the list goes through here, releases too. [step]:
+  /// for this one, instead of the list's.
+  bool allow(KeyEvent e, {Duration? step}) {
+    final pace = step ?? this.step;
     final k = e.logicalKey;
     if (e is KeyUpEvent) {
       if (_key == k) _key = null;
@@ -75,7 +83,14 @@ class HoldPace {
     _held = e is KeyRepeatEvent || (_key == k && t - _event < _cascade);
     _key = k;
     _event = t;
-    if (_held && t - _stepped < step) return false;
+    final since = t - _stepped;
+    if (_held && since < pace) return false;
+    // The first repeat comes after the remote's own delay.
+    _interval = !_held
+        ? null
+        : since > pace * 2
+            ? pace
+            : since;
     _stepped = t;
     return true;
   }
@@ -83,13 +98,16 @@ class HoldPace {
 
 /// Glides to [to], or goes there at once when it is more than [far] away
 /// (nothing in between is built). Kept with Hardware modesto, like the film
-/// rows' glide: it only moves what is drawn already.
+/// rows' glide: it only moves what is drawn already. [held]: how often an
+/// arrow held down steps, [stride] px each; it goes on at that speed.
 void glideTo(ScrollController s, double to,
-    {required double far, int ms = 260}) {
+    {required double far, int ms = 260, double stride = 0, Duration? held}) {
   final d = motionDuration(Duration(milliseconds: ms));
   final by = (to - s.offset).abs();
   if (d == Duration.zero || by > far) {
     s.jumpTo(to);
+  } else if (by > .5 && held != null) {
+    holdScrollTo(s, to, stride: stride, interval: held);
   } else if (by > .5) {
     s.animateTo(to, duration: d, curve: Curves.easeOutCubic);
   }
@@ -176,7 +194,10 @@ class _TvShelvesState extends State<TvShelves> {
     if (_scroll.hasClients) {
       final to =
           (i * rowHeight(context)).clamp(0.0, _scroll.position.maxScrollExtent);
-      glideTo(_scroll, to, far: double.infinity);
+      glideTo(_scroll, to,
+          far: double.infinity,
+          stride: rowHeight(context),
+          held: _pace.held ? _pace.interval : null);
     }
     final row = _key(_at).currentState;
     if (row != null) {
@@ -188,8 +209,18 @@ class _TvShelvesState extends State<TvShelves> {
         .addPostFrameCallback((_) => _rows[_at]?.currentState?.focus());
   }
 
+  Duration? get _hold => _pace.held ? _pace.interval : null;
+
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
-    final step = _pace.allow(e);
+    final down = e.logicalKey == LogicalKeyboardKey.arrowDown ||
+        e.logicalKey == LogicalKeyboardKey.arrowUp;
+    // Rows are taller than covers are wide: the same speed both ways.
+    final step = _pace.allow(e,
+        step: RowHoldPacer.paceFor(
+            down
+                ? rowHeight(context)
+                : _ShelfRowState.cover(context) + _ShelfRowState.gap(context),
+            MediaQuery.sizeOf(context).width));
     if (!isTvArrow(e)) return KeyEventResult.ignored;
     final k = e.logicalKey;
     if (!step &&
@@ -216,12 +247,13 @@ class _TvShelvesState extends State<TvShelves> {
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.arrowRight) {
-      row?.move(1);
+      row?.move(1, held: _hold);
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.arrowLeft) {
       // Only a press of its own leaves the row: held, it stops there.
-      if (!(row?.move(-1) ?? false) && fresh) widget.onLeftEdge?.call();
+      final moved = row?.move(-1, held: _hold) ?? false;
+      if (!moved && fresh) widget.onLeftEdge?.call();
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.contextMenu && e is KeyDownEvent) {
@@ -308,15 +340,15 @@ class _ShelfRowState extends State<_ShelfRow>
   }
 
   /// false: there is no card on that side.
-  bool move(int by) {
+  bool move(int by, {Duration? held}) {
     final to = _col + by;
     if (to < 0 || to > _last) return false;
     _col = to;
-    focus();
+    focus(held: held);
     return true;
   }
 
-  void focus() {
+  void focus({Duration? held}) {
     if (_scroll.hasClients) {
       final step = cover(context) + gap(context);
       final p = _scroll.position;
@@ -332,7 +364,7 @@ class _ShelfRowState extends State<_ShelfRow>
           count: _last + 1);
       // Far behind: catch up, or the card isn't built.
       glideTo(_scroll, (_first * step).clamp(0.0, p.maxScrollExtent),
-          far: step * 2.5);
+          far: step * 2.5, stride: step, held: held);
     }
     final n = _node(_col);
     if (n.context != null) {

@@ -640,7 +640,11 @@ class TvTrackListState extends State<TvTrackList> {
     final s = _scroll!;
     if (s.hasClients) {
       final to = _at(i).clamp(0.0, s.position.maxScrollExtent);
-      glideTo(s, to, far: _row * 3, ms: 200);
+      glideTo(s, to,
+          far: _row * 3,
+          ms: 200,
+          stride: _row,
+          held: _pace.held ? _pace.interval : null);
     }
     if (_node(i).context != null) {
       _node(i).requestFocus();

@@ -14,12 +14,12 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/motion.dart';
 import '../../../core/utils/image_sizing.dart';
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../utils/edge_scroll.dart';
 import '../../utils/held_key_gate.dart';
+import '../../utils/held_glide.dart';
 import '../../utils/row_hold_pacer.dart';
 import '../../utils/safe_focus.dart';
 import '../../widgets/card_badge.dart';

@@ -309,11 +309,14 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
     _requestFocusReliable(0);
   }
 
+  bool get _mayStep => RowHoldPacer.mayStep(RowHoldPacer.paceFor(
+      _slotW + _cardGap, MediaQuery.sizeOf(context).width));
+
   // From a fresh Left press: step to the previous card, or open the side nav
   // if already on the first one. The card only routes a *fresh* press here
   // (repeats go to _navigateLeftRepeat), so no timer / heuristic is needed.
   void _navigateLeft(int i) {
-    if (!RowHoldPacer.mayStep) return;
+    if (!_mayStep) return;
     if (i > 0) {
       _fnAt(i - 1).requestFocus();
     } else {
@@ -324,12 +327,12 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
   // From a held Left (repeat): step to the previous card and stop dead at
   // the first one — a hold never opens the side nav.
   void _navigateLeftRepeat(int i) {
-    if (!RowHoldPacer.mayStep) return;
+    if (!_mayStep) return;
     if (i > 0) _fnAt(i - 1).requestFocus();
   }
 
   void _navigateRight(int i) {
-    if (!RowHoldPacer.mayStep) return;
+    if (!_mayStep) return;
     if (i < _slotCount - 1) {
       _fnAt(i + 1).requestFocus();
     } else {
@@ -437,15 +440,8 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
               alignment: Alignment.centerLeft,
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: _scaleOvf),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(end: translateX),
-                  duration: motionDuration(const Duration(milliseconds: 260)),
-                  curve: Curves.easeOutCubic,
-                  builder: (_, tx, __) => Transform.translate(
-                    offset: Offset(-tx, 0),
-                    child: row,
-                  ),
-                ),
+                child: RowGlide(
+                    offset: translateX, stride: _slotW + _cardGap, child: row),
               ),
             ),
           ),

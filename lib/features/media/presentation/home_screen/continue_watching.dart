@@ -178,11 +178,14 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
     _scaleOvf = _cardH * 0.08;
   }
 
+  bool get _mayStep => RowHoldPacer.mayStep(RowHoldPacer.paceFor(
+      _cardW + _cardGap, MediaQuery.sizeOf(context).width));
+
   // Mirrors card_carousel_block_view.dart: a fresh Left press steps back a
   // card or opens the side nav on the first one; a held Left (routed to
   // _navigateLeftRepeat by the card via HeldKeyGate) only ever steps.
   void _navigateLeft(int i) {
-    if (!RowHoldPacer.mayStep) return;
+    if (!_mayStep) return;
     if (i > 0) {
       _fns[i - 1].requestFocus();
     } else {
@@ -191,7 +194,7 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
   }
 
   void _navigateLeftRepeat(int i) {
-    if (!RowHoldPacer.mayStep) return;
+    if (!_mayStep) return;
     if (i > 0) _fns[i - 1].requestFocus();
   }
 
@@ -298,7 +301,7 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
               onLeftRepeat: () => _navigateLeftRepeat(i),
               onRight: i < _fns.length - 1
                   ? () {
-                      if (RowHoldPacer.mayStep) _fns[i + 1].requestFocus();
+                      if (_mayStep) _fns[i + 1].requestFocus();
                     }
                   : null,
               onUp: widget.onNavigateUp,
@@ -328,15 +331,10 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
                 alignment: Alignment.centerLeft,
                 child: Padding(
                   padding: EdgeInsets.symmetric(vertical: _scaleOvf),
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(end: translateX),
-                    duration: motionDuration(const Duration(milliseconds: 260)),
-                    curve: Curves.easeOutCubic,
-                    builder: (_, tx, __) => Transform.translate(
-                      offset: Offset(-tx, 0),
-                      child: row,
-                    ),
-                  ),
+                  child: RowGlide(
+                      offset: translateX,
+                      stride: _cardW + _cardGap,
+                      child: row),
                 ),
               ),
             ),

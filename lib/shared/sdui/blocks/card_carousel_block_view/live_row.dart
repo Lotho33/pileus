@@ -140,11 +140,14 @@ class _LiveRowViewState extends State<_LiveRowView> {
     super.dispose();
   }
 
+  bool get _mayStep => RowHoldPacer.mayStep(RowHoldPacer.paceFor(
+      _cardW + _cardGap, MediaQuery.sizeOf(context).width));
+
   // From a fresh Left press: step to the previous card, or open the side nav
   // if already on the first one. The card only routes a *fresh* press here
   // (repeats go to _navigateLeftRepeat), so no timer / heuristic is needed.
   void _navigateLeft(int i) {
-    if (!RowHoldPacer.mayStep) return;
+    if (!_mayStep) return;
     if (i > 0) {
       _fnAt(i - 1).requestFocus();
     } else {
@@ -155,12 +158,12 @@ class _LiveRowViewState extends State<_LiveRowView> {
   // From a held Left (repeat): step to the previous card and stop dead at
   // the first one — a hold never opens the side nav.
   void _navigateLeftRepeat(int i) {
-    if (!RowHoldPacer.mayStep) return;
+    if (!_mayStep) return;
     if (i > 0) _fnAt(i - 1).requestFocus();
   }
 
   void _navigateRight(int i) {
-    if (!RowHoldPacer.mayStep) return;
+    if (!_mayStep) return;
     if (i < widget.block.items.length - 1) {
       _fnAt(i + 1).requestFocus();
     } else {
@@ -231,15 +234,11 @@ class _LiveRowViewState extends State<_LiveRowView> {
             alignment: Alignment.centerLeft,
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: _scaleOvf),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(end: translateX),
-                duration: motionDuration(const Duration(milliseconds: 220)),
-                curve: Curves.easeOutCubic,
-                builder: (_, tx, __) => Transform.translate(
-                  offset: Offset(-tx, 0),
-                  child: row,
-                ),
-              ),
+              child: RowGlide(
+                  offset: translateX,
+                  stride: _cardW + _cardGap,
+                  duration: const Duration(milliseconds: 220),
+                  child: row),
             ),
           ),
         ),

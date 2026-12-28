@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -210,6 +212,48 @@ class PopIcon extends StatelessWidget {
       );
 }
 
+/// The player's list: at its top the finger takes the whole page down, and up
+/// again before the list scrolls, always as far as it moves. (The scroll
+/// notifications this went by before told of both at once on the way back:
+/// the page went up twice as fast as the finger.)
+class PullToClosePhysics extends ClampingScrollPhysics {
+  const PullToClosePhysics(
+      {required this.route, required this.height, super.parent});
+  final NowPlayingRoute route;
+  final double height;
+
+  @override
+  PullToClosePhysics applyTo(ScrollPhysics? ancestor) => PullToClosePhysics(
+      route: route, height: height, parent: buildParent(ancestor));
+
+  @override
+  bool shouldAcceptUserOffset(ScrollMetrics position) => true;
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    if (offset < 0) {
+      final back = math.min(-offset, route.pulled(height));
+      if (back > 0) route.drag(-back, height);
+      return offset + back;
+    }
+    final room = math.max(0.0, position.pixels - position.minScrollExtent);
+    if (offset <= room) return offset;
+    route.drag(offset - room, height);
+    return room;
+  }
+
+  @override
+  Simulation? createBallisticSimulation(
+      ScrollMetrics position, double velocity) {
+    if (!route.dragged) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+    // The page was what the finger held: the list stays where it is.
+    route.release(-velocity, height);
+    return null;
+  }
+}
+
 /// Up from the mini player and back down into it, by itself or under the
 /// finger ([drag], [release]).
 class NowPlayingRoute extends PageRoute<void> {
@@ -254,16 +298,35 @@ class NowPlayingRoute extends PageRoute<void> {
     controller!.value -= by / height;
   }
 
+  /// How far down the page is, in px.
+  double pulled(double height) =>
+      dragged ? (1 - controller!.value) * height : 0;
+
   bool get dragged => _held && controller!.value < 1;
 
-  void release(double velocity) {
+  /// The finger is gone, moving down at [velocity] px/s on a page [height]
+  /// tall.
+  void release(double velocity, double height) {
     if (!dragged) return;
-    if (velocity > 600 || velocity > -300 && controller!.value < .78) {
-      if (isCurrent) navigator?.pop();
+    final c = controller!;
+    final close = velocity > 600 || velocity > -300 && c.value < .78;
+    if (close && !isCurrent) return;
+    if (!uiAnimations) {
+      close ? navigator?.pop() : c.value = 1;
+      return;
+    }
+    // On at the speed the finger left it, slowing down to a stop: decelerate
+    // starts at twice its average.
+    final left = (close ? c.value : 1 - c.value) * height;
+    final speed = math.max(close ? velocity : -velocity, 1.0);
+    final d =
+        Duration(milliseconds: (2000 * left / speed).clamp(120, 280).round());
+    if (close) {
+      navigator?.pop();
+      // Over the route's own way out, which knows nothing of the finger.
+      c.animateBack(0, duration: d, curve: Curves.decelerate);
     } else {
-      controller!.animateTo(1,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic);
+      c.animateTo(1, duration: d, curve: Curves.decelerate);
     }
   }
 }

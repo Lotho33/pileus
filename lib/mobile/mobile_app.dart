@@ -13,6 +13,7 @@ import '../features/auth/bloc/auth_state.dart';
 import '../features/audio/audio_downloads.dart';
 import '../features/remote/remote_cast.dart';
 import 'mobile_router.dart';
+import 'mobile_transitions.dart';
 
 /// Root of the mobile (phone/tablet) flavor. Deliberately thin: it reuses
 /// the TV app's [AuthBloc] (a `get_it` singleton) and mirrors the same
@@ -77,7 +78,8 @@ class PileusMobileApp extends StatelessWidget {
           title: 'Pileus',
           debugShowCheckedModeBanner: false,
           scaffoldMessengerKey: _scaffoldMessengerKey,
-          theme: AppTheme.dark(),
+          theme: AppTheme.dark()
+              .copyWith(pageTransitionsTheme: PileusPageTransitions.theme),
           routerConfig: mobileRouter,
           // Nudge every text size up ~13% (the base sizes read a touch small
           // on a phone), still honouring the user's own system text-scale on
