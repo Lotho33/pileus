@@ -43,7 +43,10 @@ class AudioHistory {
 
   static Object? _read(String kind, String pluginId) {
     final key = _key(kind, pluginId);
-    final raw = key == null ? null : _prefs?.getString(key);
+    return _decode(key == null ? null : _prefs?.getString(key));
+  }
+
+  static Object? _decode(String? raw) {
     if (raw == null) return null;
     try {
       return jsonDecode(raw);
@@ -132,11 +135,31 @@ class AudioHistory {
     return m is Map<String, dynamic> ? m : {};
   }
 
-  static Map<String, EpisodeProgress> positions(String pluginId) => {
-        for (final e in _positions(pluginId).entries)
-          if (e.value case [final int p, final int d])
-            e.key: EpisodeProgress(Duration(seconds: p), Duration(seconds: d))
-      };
+  // The resume points of one plugin for one profile, already decoded: the
+  // track lists ask for them once per row on every rebuild, and reading the
+  // store per row meant a full jsonDecode of up to maxPositions episodes to
+  // look up a single key. The row's text is kept beside the decoded map, so
+  // a row replaced behind our back is still seen; the key carries the
+  // profile, so a switch never serves another profile's map. The map handed
+  // out is shared: read it, never write to it.
+  static final Map<String, (String?, Map<String, EpisodeProgress>)>
+      _positionsMemo = {};
+
+  static Map<String, EpisodeProgress> positions(String pluginId) {
+    final key = _key('positions', pluginId);
+    final raw = key == null ? null : _prefs?.getString(key);
+    final memo = key == null ? null : _positionsMemo[key];
+    if (memo != null && memo.$1 == raw) return memo.$2;
+    final m = _decode(raw);
+    final src = m is Map<String, dynamic> ? m : const <String, dynamic>{};
+    final out = {
+      for (final e in src.entries)
+        if (e.value case [final int p, final int d])
+          e.key: EpisodeProgress(Duration(seconds: p), Duration(seconds: d))
+    };
+    if (key != null) _positionsMemo[key] = (raw, out);
+    return out;
+  }
 
   static void savePosition(AudioTrack t, Duration position, Duration duration) {
     final m = _positions(t.pluginId)..remove(t.id);
