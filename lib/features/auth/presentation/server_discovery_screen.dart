@@ -39,6 +39,11 @@ class _ServerDiscoveryScreenState extends State<ServerDiscoveryScreen> {
   static const _port = ServerPorts.http;
   static const _timeout = Duration(seconds: 2);
 
+  // An address typed by hand gets longer than one of the scan's guesses: on
+  // a slow TV the first answer came after the 2 s, and a server that was
+  // there read as "non trovato".
+  static const _manualTimeout = Duration(seconds: 8);
+
   // Optionally baked in at build time so a device on a LAN with no other
   // way to auto-detect the server — common on Android TV / Fire TV —
   // still auto-connects instead of forcing manual entry:
@@ -278,7 +283,8 @@ class _ServerDiscoveryScreenState extends State<ServerDiscoveryScreen> {
       }
       return;
     }
-    final result = await _probe(parsed.host, port: parsed.port);
+    final result =
+        await _probe(parsed.host, port: parsed.port, timeout: _manualTimeout);
     if (!mounted) return;
     if (result != null) {
       await useServer(parsed.host, result);
