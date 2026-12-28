@@ -110,8 +110,7 @@ class _SearchCarouselState extends State<_SearchCarousel> {
             // The live row keeps its own (fewer, wider) slots; it has no
             // trailing load-more card, so a live search shows its first
             // page only.
-            visibleCardsOverride:
-                variant == SduiCardVariant.live ? null : 7,
+            visibleCardsOverride: variant == SduiCardVariant.live ? null : 7,
             loadMore: widget.hasMore
                 ? CarouselLoadMore(
                     isLoading: widget.isLoadingMore,
@@ -179,7 +178,9 @@ class _SearchItemInfo extends StatelessWidget {
           .where((g) => g.isNotEmpty)
           .take(4)
           .toList();
-      final typeLabel = _typeLabel(item.mediaType);
+      // A song and its album can have the same title and cover.
+      final audio = audioKindLabel(item);
+      final typeLabel = audio.isNotEmpty ? audio : _typeLabel(item.mediaType);
 
       return Padding(
         padding: EdgeInsets.fromLTRB(hPad, 20, hPad * 2, 16),

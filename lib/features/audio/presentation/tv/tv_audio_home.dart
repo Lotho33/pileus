@@ -141,12 +141,14 @@ class _TvAudioHomeState extends State<TvAudioHome> {
 
   TvShelf _shelf(String id, String title, List<CatalogItem> items,
           {Map<String, double> progress = const {},
+          bool? kinds,
           void Function(CatalogItem)? forget}) =>
       TvShelf(
           id: id,
           title: title,
           items: items,
           progress: progress,
+          kinds: kinds,
           menuOf: (i) => tvItemMenu(context, _id, i,
               forget: forget == null ? null : () => forget(i)),
           onOpen: _open);
@@ -166,6 +168,7 @@ class _TvAudioHomeState extends State<TvAudioHome> {
             ...lists,
             for (final t in AudioHistory.recent(_id).take(12)) t.toItem(),
           ],
+          kinds: true,
           forget: (i) => forgetPlayed(_id, i)),
       _shelf('own', 'Le tue playlist', [
         for (final p in AudioPlaylists.instance.all(_id)) ownPlaylistItem(p)

@@ -7,6 +7,7 @@ import '../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/image_sizing.dart';
 import '../../core/utils/media_type.dart';
+import '../../features/audio/audio_track.dart' show audioCaption;
 import '../../features/player/episode_poster.dart';
 import '../../features/player/resolve_and_play.dart';
 import '../../shared/widgets/open_catalog_item.dart';
@@ -194,8 +195,13 @@ class _DesktopCardState extends State<DesktopCard> {
               const SizedBox(height: 8),
               SizedBox(
                 height: widget.captionHeight,
-                child: Text(
-                  widget.item.title,
+                child: Text.rich(
+                  TextSpan(text: widget.item.title, children: [
+                    if (isAudioMediaType(widget.item.mediaType))
+                      TextSpan(
+                          text: '\n${audioCaption(widget.item, kind: true)}',
+                          style: const TextStyle(color: AppTheme.textLow)),
+                  ]),
                   maxLines: 2,
                   textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,

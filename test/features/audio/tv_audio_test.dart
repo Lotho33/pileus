@@ -239,6 +239,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a song and its album, same title: each says which it is',
+      (tester) async {
+    AudioHistory.addRecent(AudioTrack.fromItem(
+        'yt', _item('v', 'Un gol', x: {'artist': 'Banda'})));
+    AudioHistory.addRecentList(
+        'yt',
+        _item('MPREx', 'Un gol',
+            dir: true, x: {'kind': 'album', 'plot': 'Banda'}));
+    await home(tester);
+    expect(find.text('Album · Banda'), findsOneWidget);
+    expect(find.text('Brano · Banda'), findsOneWidget);
+    await press(tester, right);
+    expect(focused(), contains('Album · Banda'));
+    await press(tester, right);
+    expect(focused(), contains('Brano · Banda'));
+    // A row of songs only: its title says it.
+    expect(find.text('Brano · Artista 0'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   group('home: OK held down', () {
     const okKey = LogicalKeyboardKey.select;
     const forget = 'Rimuovi dagli ascoltati di recente';

@@ -39,7 +39,8 @@ class SduiCardItem {
   final String id;
   final String title;
   final String imageUrl;
-  final String lang; // '', 'both', 'ita', 'eng', 'jap', 'chn', 'kor' — language badge
+  final String
+      lang; // '', 'both', 'ita', 'eng', 'jap', 'chn', 'kor' — language badge
   final String subs; // 'ita' = Italian subtitles for the original version
   final String
       subtype; // 'movie'|'ova'|'ona'|'special'|'music'|'tv-short' — poster-variant subtype badge
@@ -48,6 +49,7 @@ class SduiCardItem {
   final String sportCat; // live-variant accent color/emoji key
   final DateTime? startsAt; // live-variant, not on air yet: when it starts
   final String badge; // 'new' | 'new_episode' — card_badge.dart
+  final String audio; // music/podcasts: "Brano · Artista", under a square cover
   final int rank; // ranked rows: the number beside the card (0 = none)
 
   const SduiCardItem({
@@ -62,6 +64,7 @@ class SduiCardItem {
     this.sportCat = '',
     this.startsAt,
     this.badge = '',
+    this.audio = '',
     this.rank = 0,
   });
 
@@ -77,6 +80,7 @@ class SduiCardItem {
         sportCat: sportCat,
         startsAt: startsAt,
         badge: badge,
+        audio: audio,
         rank: rank,
       );
 }

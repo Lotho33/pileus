@@ -25,6 +25,7 @@ import '../../../shared/widgets/on_screen_keyboard.dart';
 import '../../../shared/widgets/open_catalog_item.dart';
 import '../../../shared/widgets/pileus_spinner.dart';
 import '../../../shared/widgets/tv_focusable.dart';
+import '../../audio/audio_track.dart' show audioKindLabel;
 import '../bloc/discovery_bloc.dart';
 import '../bloc/discovery_event.dart';
 import '../bloc/discovery_state.dart';

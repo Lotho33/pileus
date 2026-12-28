@@ -1,4 +1,6 @@
 import '../../core/grpc/generated/media.pb.dart' show CatalogDef, CatalogItem;
+import '../../core/utils/media_type.dart' show isAudioMediaType;
+import '../../features/audio/audio_track.dart' show audioCaption;
 import '../../features/media/catalog_ranking.dart';
 import 'sdui_block.dart';
 import 'sport_theme.dart' show liveStartAt;
@@ -111,5 +113,7 @@ SduiCardItem sduiCardItemFromCatalogItem(CatalogItem item) {
     sportCat: item.extra['sport_cat'] ?? '',
     startsAt: item.extra['is_live'] == '1' ? null : liveStartAt(item.extra),
     badge: catalogItemBadge(item),
+    audio:
+        isAudioMediaType(item.mediaType) ? audioCaption(item, kind: true) : '',
   );
 }

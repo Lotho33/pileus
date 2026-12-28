@@ -29,12 +29,16 @@ class TvShelf {
   /// OK held down (or the menu key) on a card: what opens its menu, null
   /// where there is nothing to do with it.
   final VoidCallback? Function(CatalogItem item)? menuOf;
+
+  /// Each card says what it is ([audioKindLabel]); null: when they differ.
+  final bool? kinds;
   const TvShelf(
       {required this.id,
       required this.title,
       required this.items,
       required this.onOpen,
       this.menuOf,
+      this.kinds,
       this.loading = false,
       this.progress = const {}});
 }
@@ -400,11 +404,7 @@ class _ShelfRowState extends State<_ShelfRow>
   Widget _card(BuildContext context, TvShelf s, int i, double size) {
     final item = s.items[i];
     final artist = isArtistItem(item);
-    final sub = item.isDir
-        ? artist
-            ? 'Artista'
-            : item.extra['plot'] ?? ''
-        : AudioTrack.fromItem('', item).subtitle;
+    final sub = audioCaption(item, kind: s.kinds ?? mixedAudioKinds(s.items));
     return Align(
       alignment: Alignment.topLeft,
       child: TvFocusable(

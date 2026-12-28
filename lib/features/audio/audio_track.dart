@@ -182,6 +182,41 @@ class AudioTrack {
 String audioKindOf(CatalogItem i) => i.extra['kind'] ?? '';
 bool isArtistItem(CatalogItem i) => i.isDir && audioKindOf(i) == 'artist';
 
+/// What a cover is, in a word: "Brano", "Album"… '' where the title says it
+/// ("Brani che ti piacciono", a genre).
+String audioKindLabel(CatalogItem i) => !isAudioMediaType(i.mediaType)
+    ? ''
+    : i.mediaType == 'podcast'
+        ? i.isDir
+            ? 'Podcast'
+            : 'Episodio'
+        : !i.isDir
+            ? 'Brano'
+            : switch (audioKindOf(i)) {
+                'album' => 'Album',
+                'artist' => 'Artista',
+                'playlist' || 'own_playlist' => 'Playlist',
+                _ => '',
+              };
+
+/// Things of several kinds together: only there each says which it is.
+bool mixedAudioKinds(Iterable<CatalogItem> items) =>
+    {for (final i in items) audioKindLabel(i)}.difference({''}).length > 1;
+
+// A plugin may say it already, in a word of its own: "Singolo • 2024".
+final _saysKind = RegExp(
+    r'^(Album|Singolo|EP|Raccolta|Playlist|Artista|Podcast)(?=\s*[•·]|$)');
+
+/// The line under a cover: who made it, and what it is with [kind].
+String audioCaption(CatalogItem i, {bool kind = false}) {
+  if (isArtistItem(i)) return 'Artista';
+  final by =
+      i.isDir ? i.extra['plot'] ?? '' : AudioTrack.fromItem('', i).subtitle;
+  if (!kind) return by;
+  if (i.isDir && _saysKind.hasMatch(by)) return by.replaceAll(' • ', ' · ');
+  return [audioKindLabel(i), by].where((s) => s.isNotEmpty).join(' · ');
+}
+
 /// The playable entries of a list, in order: albums and shows are left out.
 List<AudioTrack> tracksOf(String pluginId, Iterable<CatalogItem> items,
         {CatalogItem? show}) =>

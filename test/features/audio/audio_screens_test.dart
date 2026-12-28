@@ -338,6 +338,39 @@ void main() {
     expect(playlists.all('yt'), isEmpty);
   });
 
+  testWidgets('a song and its album, same title: tiles and search say which',
+      (tester) async {
+    final song = _item('v', 'Un gol', x: {'kind': 'song', 'artist': 'Banda'});
+    final album = _item('MPREx', 'Un gol',
+        dir: true, x: {'kind': 'album', 'plot': 'Album • Banda • 2024'});
+    AudioHistory.addRecent(AudioTrack.fromItem('yt', song));
+    AudioHistory.addRecentList('yt', album);
+    await show(
+        tester,
+        Scaffold(
+          body: AudioHome(
+            plugin: PluginInfo(
+                pluginId: 'yt', name: 'Musica', capabilities: ['music']),
+            blocs: const {},
+            onRefresh: () async {},
+          ),
+        ),
+        text: 1.4);
+    expect(find.text('Brano · Banda'), findsOneWidget);
+    expect(find.text('Album · Banda · 2024'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await show(
+        tester,
+        Scaffold(
+          body: CustomScrollView(slivers: [
+            AudioSearchResults(pluginId: 'yt', items: [song, album])
+          ]),
+        ));
+    expect(find.text('Brano · Banda'), findsOneWidget);
+    expect(find.text('Album · Banda · 2024'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a long press takes a tile out of the ones played last',
       (tester) async {
     AudioHistory.addRecent(AudioTrack.fromItem('yt', _song(1)));

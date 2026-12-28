@@ -119,17 +119,15 @@ class AudioCard extends StatelessWidget {
 
   /// The card of anything a row can hold.
   factory AudioCard.of(BuildContext context, String pluginId, CatalogItem item,
-      {double size = audioCardSize, List<CatalogItem> among = const []}) {
+      {double size = audioCardSize,
+      List<CatalogItem> among = const [],
+      bool kind = false}) {
     final t = AudioTrack.fromItem(pluginId, item);
     return AudioCard(
       size: size,
       cover: ListCover(item, size: size),
       title: item.title,
-      subtitle: isArtistItem(item)
-          ? 'Artista'
-          : item.isDir
-              ? item.extra['plot'] ?? ''
-              : t.subtitle,
+      subtitle: audioCaption(item, kind: kind),
       centered: isArtistItem(item),
       onTap: () => openAudioItem(context, pluginId, item, among: among),
       onLongPress: () => item.isDir
@@ -184,17 +182,20 @@ class AudioCards extends StatelessWidget {
   const AudioCards({super.key, required this.pluginId, required this.items});
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        height: audioCardHeight(context),
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 14),
-          itemBuilder: (context, i) =>
-              AudioCard.of(context, pluginId, items[i], among: items),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final kind = mixedAudioKinds(items);
+    return SizedBox(
+      height: audioCardHeight(context),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 14),
+        itemBuilder: (context, i) =>
+            AudioCard.of(context, pluginId, items[i], among: items, kind: kind),
+      ),
+    );
+  }
 }
 
 /// The same covers, over the whole page: "Mostra tutto", a genre.
@@ -210,6 +211,7 @@ class AudioGrid extends StatelessWidget {
           final width = box.crossAxisExtent - 32;
           final columns = (width / 190).ceil().clamp(2, 8);
           final size = (width - gap * (columns - 1)) / columns;
+          final kind = mixedAudioKinds(items);
           return SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             sliver: SliverGrid.builder(
@@ -222,7 +224,7 @@ class AudioGrid extends StatelessWidget {
               itemCount: items.length,
               itemBuilder: (context, i) => AudioCard.of(
                   context, pluginId, items[i],
-                  size: size, among: items),
+                  kind: kind, size: size, among: items),
             ),
           );
         },

@@ -108,7 +108,11 @@ class _PosterCardViewState extends State<_PosterCardView> {
     return Semantics(
       container: true,
       button: true,
-      label: [widget.item.title, for (final b in badges) b.label].join(', '),
+      label: [
+        widget.item.title,
+        if (widget.item.audio.isNotEmpty) widget.item.audio,
+        for (final b in badges) b.label
+      ].join(', '),
       excludeSemantics: true,
       child: _buildCard(context),
     );
@@ -304,26 +308,20 @@ class _PosterCardViewState extends State<_PosterCardView> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  widget.item.imageUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          // Web-only, no-op on every other platform — see image_sizing.dart's
-                          // "ImageRenderMethodForWeb.HttpGet" section for why every
-                          // CachedNetworkImage call site in the app sets this.
-                          imageRenderMethodForWeb:
-                              ImageRenderMethodForWeb.HttpGet,
-                          imageUrl: posterSrc(widget.item.imageUrl,
-                              cacheWidthFor(context, widget.width),
-                              proxy: true),
-                          fit: BoxFit.cover,
-                          memCacheWidth: cacheWidthFor(context, widget.width),
-                          fadeInDuration: AppScale.motion(
-                              const Duration(milliseconds: 200)),
-                          placeholder: (_, __) =>
-                              const ColoredBox(color: AppTheme.surface2),
-                          errorWidget: (_, __, ___) =>
-                              _PosterFallback(title: widget.item.title),
-                        )
-                      : _PosterFallback(title: widget.item.title),
+                  if (widget.item.audio.isEmpty)
+                    _picture(context)
+                  else
+                    // A square cover, whole, over what it is.
+                    ColoredBox(
+                      color: AppTheme.surface,
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            AspectRatio(
+                                aspectRatio: 1, child: _picture(context)),
+                            Expanded(child: _AudioCaption(widget.item)),
+                          ]),
+                    ),
                   ..._langBadge(widget.item.lang, widget.item.subs),
                   ..._subtypeBadge(widget.item.subtype),
                   ...cardBadgeOverlay(widget.item.badge,
@@ -338,6 +336,61 @@ class _PosterCardViewState extends State<_PosterCardView> {
       ),
     );
   }
+
+  Widget _picture(BuildContext context) => widget.item.imageUrl.isNotEmpty
+      ? CachedNetworkImage(
+          // Web-only, no-op on every other platform — see image_sizing.dart's
+          // "ImageRenderMethodForWeb.HttpGet" section for why every
+          // CachedNetworkImage call site in the app sets this.
+          imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
+          imageUrl: posterSrc(
+              widget.item.imageUrl, cacheWidthFor(context, widget.width),
+              proxy: true),
+          fit: BoxFit.cover,
+          memCacheWidth: cacheWidthFor(context, widget.width),
+          fadeInDuration: AppScale.motion(const Duration(milliseconds: 200)),
+          placeholder: (_, __) => const ColoredBox(color: AppTheme.surface2),
+          errorWidget: (_, __, ___) =>
+              _PosterFallback(title: widget.item.title),
+        )
+      : _PosterFallback(title: widget.item.title);
+}
+
+/// Title, then "Brano · Artista": a song and its album look the same.
+class _AudioCaption extends StatelessWidget {
+  final SduiCardItem item;
+  const _AudioCaption(this.item);
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        // Half as tall as the card is wide: a line of title, two under it.
+        final fs = c.maxHeight * 0.2;
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: fs * 0.5),
+          child: MediaQuery.withNoTextScaling(
+            child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: AppTheme.textHigh,
+                          fontSize: fs,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700)),
+                  Text(item.audio,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: AppTheme.textMid,
+                          fontSize: fs * 0.88,
+                          height: 1.25)),
+                ]),
+          ),
+        );
+      });
 }
 
 class _PosterFallback extends StatelessWidget {

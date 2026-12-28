@@ -48,10 +48,8 @@ class _AudioLibraryState extends State<AudioLibrary> {
       };
 
   static String _caption(CatalogItem i) => switch (audioKindOf(i)) {
-        'artist' => 'Artista',
-        'own_playlist' => 'Playlist · ${i.extra['plot'] ?? ''}',
         'liked' => 'Playlist',
-        _ => i.extra['plot'] ?? '',
+        _ => audioCaption(i, kind: true),
       };
 
   Future<void> _new() async {
@@ -295,17 +293,14 @@ class _AudioSearchResultsState extends State<AudioSearchResults> {
         itemBuilder: (context, i) {
           final item = shown[i];
           final t = AudioTrack.fromItem(widget.pluginId, item);
-          final plot = item.extra['plot'] ?? '';
           return AudioListRow(
             pluginId: widget.pluginId,
             item: item,
-            caption: item.isDir
-                ? plot
-                : [
-                    if (audioKindOf(item) == 'song') 'Brano',
-                    t.subtitle,
-                    if (t.duration > Duration.zero) formatTrackTime(t.duration),
-                  ].where((s) => s.isNotEmpty).join(' · '),
+            caption: [
+              audioCaption(item, kind: true),
+              if (!item.isDir && t.duration > Duration.zero)
+                formatTrackTime(t.duration),
+            ].join(' · '),
           );
         },
       ),

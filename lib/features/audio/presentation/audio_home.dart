@@ -353,6 +353,9 @@ class _RecentGrid extends StatelessWidget {
     final now = AudioController.instance;
     final on = now.active &&
         (i.isDir ? now.context == i.title : now.track!.id == i.id);
+    final what = audioCaption(i, kind: true);
+    // Three lines in 56.
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2);
     return Material(
       // A song played moves to the front: its cover moves with it, instead of
       // every tile loading another one.
@@ -373,16 +376,30 @@ class _RecentGrid extends StatelessWidget {
           ListCover(i, size: 56, radius: 0),
           const SizedBox(width: 9),
           Expanded(
-            child: Text(i.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textScaler:
-                    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
-                style: TextStyle(
-                    color: on ? AppTheme.primary : AppTheme.textHigh,
-                    fontSize: 12.5,
-                    height: 1.2,
-                    fontWeight: FontWeight.w700)),
+            child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(i.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: scaler,
+                      style: TextStyle(
+                          color: on ? AppTheme.primary : AppTheme.textHigh,
+                          fontSize: 12.5,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700)),
+                  // The same title can be there twice: the song, its album.
+                  if (what.isNotEmpty)
+                    Text(what,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textScaler: scaler,
+                        style: const TextStyle(
+                            color: AppTheme.textMid,
+                            fontSize: 11,
+                            height: 1.2)),
+                ]),
           ),
           const SizedBox(width: 6),
         ]),
