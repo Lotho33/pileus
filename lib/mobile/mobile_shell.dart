@@ -78,7 +78,7 @@ class _MobileShellState extends State<MobileShell> {
             IndexedStack(
               index: _tab,
               children: [
-                const MobileHomeScreen(),
+                MobileHomeScreen(visible: _tab == 0),
                 MobileSearchScreen(visible: _tab == 1),
                 const MobileMyListScreen(),
                 _calendarVisits == 0

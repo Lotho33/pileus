@@ -56,7 +56,11 @@ import '../shared/utils/tap_guard.dart';
 import '../features/media/my_list.dart';
 
 class MobileHomeScreen extends StatelessWidget {
-  const MobileHomeScreen({super.key});
+  /// Whether this tab is the one on screen (the shell keeps every tab alive
+  /// in an `IndexedStack`): a hidden home must not poll its live rows.
+  final bool visible;
+
+  const MobileHomeScreen({super.key, this.visible = true});
 
   @override
   Widget build(BuildContext context) {
@@ -73,13 +77,15 @@ class MobileHomeScreen extends StatelessWidget {
         BlocProvider.value(value: pluginBloc),
         BlocProvider.value(value: cwBloc),
       ],
-      child: const _MobileHomeView(),
+      child: _MobileHomeView(visible: visible),
     );
   }
 }
 
 class _MobileHomeView extends StatefulWidget {
-  const _MobileHomeView();
+  final bool visible;
+
+  const _MobileHomeView({this.visible = true});
 
   @override
   State<_MobileHomeView> createState() => _MobileHomeViewState();
@@ -288,6 +294,7 @@ class _MobileHomeViewState extends State<_MobileHomeView> {
           _ when active != null => _PluginContent(
               key: ValueKey(active.pluginId),
               plugin: active,
+              visible: widget.visible,
             ),
           _ => const SizedBox.shrink(),
         };
@@ -441,7 +448,8 @@ class _HomeTopBar extends StatelessWidget {
 
 class _PluginContent extends StatefulWidget {
   final PluginInfo plugin;
-  const _PluginContent({super.key, required this.plugin});
+  final bool visible;
+  const _PluginContent({super.key, required this.plugin, this.visible = true});
 
   @override
   State<_PluginContent> createState() => _PluginContentState();
@@ -481,6 +489,7 @@ class _PluginContentState extends State<_PluginContent> {
   void initState() {
     super.initState();
     _syncBlocs();
+    _liveRefresher.setVisible(widget.visible);
     _liveRefresher.watch(_catalogs);
   }
 
@@ -488,6 +497,7 @@ class _PluginContentState extends State<_PluginContent> {
   void didUpdateWidget(_PluginContent old) {
     super.didUpdateWidget(old);
     if (old.plugin != widget.plugin) _liveRefresher.watch(_catalogs);
+    _liveRefresher.setVisible(widget.visible);
     // Same plugin id (the parent keys us by it) but its catalog set can
     // still change — a plugin that becomes ready gains catalogs, or the
     // admin edits them. Reconcile: close blocs for gone catalogs, spawn

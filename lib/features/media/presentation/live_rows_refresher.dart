@@ -13,7 +13,10 @@ import '../../../core/grpc/clients/media_client.dart' show CatalogDef;
 ///
 /// Not while the page is covered (player, details on top), nor with the app
 /// in the background — a box playing a match shouldn't also poll the
-/// catalogs.
+/// catalogs. Nor while the page is a tab the shell keeps mounted but not
+/// shown: the mobile shell holds every tab in an `IndexedStack` under a
+/// single route, so neither guard below can tell which tab is the one on
+/// screen — the owner says so with [setVisible].
 class LiveRowsRefresher {
   static const every = Duration(minutes: 1);
 
@@ -21,8 +24,12 @@ class LiveRowsRefresher {
   final void Function(CatalogDef catalog) refresh;
   Timer? _timer;
   List<CatalogDef> _live = const [];
+  bool _visible = true;
 
   LiveRowsRefresher({required this.context, required this.refresh});
+
+  /// Whether the page holding this refresher is the one being shown.
+  void setVisible(bool visible) => _visible = visible;
 
   /// The plugin shown changed (or its catalogs): only its live rows count.
   void watch(List<CatalogDef> catalogs) {
@@ -37,6 +44,7 @@ class LiveRowsRefresher {
   void _tick() {
     final ctx = context();
     if (!ctx.mounted) return;
+    if (!_visible) return;
     if (AppLifecycleReactor.instance.isBackgrounded) return;
     if (!(ModalRoute.of(ctx)?.isCurrent ?? true)) return;
     for (final c in _live) {
