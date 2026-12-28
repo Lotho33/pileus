@@ -8,6 +8,12 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [Unreleased]
 
 ### Added
+- Music and podcasts: home, search, library, playlists, queue, lyrics and
+  sleep timer.
+- Music tracks and podcast episodes can be downloaded and played offline
+  (needs mycelium 2.2.1 and a plugin that allows it).
+- Covers say whether they are a track, an album or a playlist, and a long
+  press offers "Rimuovi dagli ascoltati di recente".
 - Away from home over Tailscale: when the mycelium server has "Accesso da
   fuori casa" on, Pileus learns its tailnet address at every start
   (`GetServerInfo`) and tries it alongside the LAN addresses, so a native
@@ -15,6 +21,18 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   Older servers are unaffected.
 
 ### Fixed
+- Profiles are fully separate: catalogs, details, resume points and "La mia
+  lista" no longer mix after switching profile or server.
+- "Continua a guardare" resumes the right season and episode, and "Prossimo
+  episodio" is back.
+- A network error no longer leaves an empty screen: "Riprova" is offered.
+- Long podcasts and playlists load to the end.
+- Remote control: the cursor no longer gets stuck in the player settings and
+  popups, and a short Up/Down press moves exactly one row.
+- Android TV: the background glow fades out instead of ending in a hard
+  circle on low-cost boxes.
+- A server address typed by hand has 8 seconds to answer, not 2.
+- Desktop: no more empty box at the top of music and podcasts.
 - Web on iPhone: the player turns sideways by itself (iOS gives a web page
   no fullscreen or orientation lock), so it fills the screen once the phone
   is rotated. Android browsers retry the landscape lock on the next tap if
@@ -26,6 +44,16 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Web player: a long title no longer pushes the episode buttons off screen.
 
 ### Changed
+- Android TV: smoother rows, with animations on by default. Low-power boxes
+  keep only the row scrolling.
+- Holding an arrow key scrolls at a constant speed, rankings included.
+- Phone, tablet and web: the home scrolls down more smoothly. The player and
+  the music mini bar follow the finger when dragged closed.
+- Films and live channels restart from the same point if the source drops.
+- The reduced live window only offers mute, without pause or skip.
+- The app, now including the web build, tells the server which formats the
+  device can play.
+- Playback errors are easier to read.
 - Built with Flutter 3.50, Gradle 9.5, Android Gradle Plugin 9.3 and
   Kotlin 2.4 (JDK 21 for the build) — see `docs/FLUTTER_UPGRADE.md`.
 
