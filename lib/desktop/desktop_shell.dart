@@ -237,8 +237,17 @@ class _DesktopShellState extends State<DesktopShell> {
                                     visible: _section == DesktopSection.search,
                                     homePluginId: active?.pluginId),
                                 const DesktopMyListPane(),
-                                _lazyPane(DesktopSection.downloads,
-                                    () => const DownloadsPage(embedded: true)),
+                                // IndexedStack keeps every child's State
+                                // alive, so leaving this pane mounted would
+                                // leave its DownloadsListCubit polling
+                                // ListDownloads every 3 s for the rest of
+                                // the session (it is rebuilt on every visit
+                                // anyway — see _visits).
+                                if (_section == DesktopSection.downloads)
+                                  _lazyPane(DesktopSection.downloads,
+                                      () => const DownloadsPage(embedded: true))
+                                else
+                                  const SizedBox.shrink(),
                                 _lazyPane(
                                     DesktopSection.calendar,
                                     () => const CalendarScreen(

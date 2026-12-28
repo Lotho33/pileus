@@ -24,6 +24,12 @@ class DownloadsListCubit extends Cubit<DownloadsListState> {
   // once a platform actually fetches files to the device (Phase 2, not
   // built yet) — TV, which never does, can use this cubit with none.
   final DownloadsLocalIndex? localIndex;
+  // Optional "is this page actually on screen" gate, skipped on every tick:
+  // a caller that keeps this cubit alive while its page is not visible
+  // (the desktop shell's IndexedStack pane, /player pushed on top of it)
+  // would otherwise poll ListDownloads every [pollInterval] for the whole
+  // session. Same gate as live_rows_refresher.dart:_tick. Null = always.
+  final bool Function()? isVisible;
   Timer? _timer;
   bool _polling = false;
 
@@ -31,6 +37,7 @@ class DownloadsListCubit extends Cubit<DownloadsListState> {
     this._repo, {
     this.pollInterval = const Duration(seconds: 3),
     this.localIndex,
+    this.isVisible,
   }) : super(const DownloadsListLoading());
 
   void start() {
@@ -46,10 +53,14 @@ class DownloadsListCubit extends Cubit<DownloadsListState> {
   }
 
   // A tick skips while the previous ListDownloads is still out (a slow
-  // server or Wi-Fi would otherwise stack one call every [pollInterval])
-  // and while the app is in the background, where nobody sees the page.
+  // server or Wi-Fi would otherwise stack one call every [pollInterval]),
+  // while the app is in the background, where nobody sees the page, and
+  // while the owner says the page itself is not on screen.
   Future<void> _poll() async {
-    if (_polling || AppLifecycleReactor.instance.isBackgrounded) return;
+    if (_polling) return;
+    if (AppLifecycleReactor.instance.isBackgrounded) return;
+    final visible = isVisible;
+    if (visible != null && !visible()) return;
     _polling = true;
     try {
       await _refresh();

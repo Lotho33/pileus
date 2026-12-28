@@ -36,6 +36,11 @@ class DownloadsPage extends StatelessWidget {
       create: (_) => DownloadsListCubit(
         getIt<MediaRepository>(),
         localIndex: DownloadsLocalIndex(getIt<SharedPreferences>()),
+        // /player and the details screens are pushed *above* this page, which
+        // stays mounted underneath (desktop_shell.dart:_resume): without this
+        // gate the 3 s poll would keep going while the user watches a video.
+        isVisible: () =>
+            context.mounted && (ModalRoute.of(context)?.isCurrent ?? true),
       )..start(),
       child: _DownloadsView(embedded: embedded),
     );
