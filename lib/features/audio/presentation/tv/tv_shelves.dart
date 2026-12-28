@@ -167,6 +167,7 @@ class _TvShelvesState extends State<TvShelves> {
       old.entry.removeListener(_onEntry);
       widget.entry.addListener(_onEntry);
     }
+    _follow(old.shelves);
     // The rows arrived, or the one with the focus is gone.
     _onEntry();
   }
@@ -176,6 +177,24 @@ class _TvShelvesState extends State<TvShelves> {
     widget.entry.removeListener(_onEntry);
     _scroll.dispose();
     super.dispose();
+  }
+
+  double _top(int i) =>
+      (i * rowHeight(context)).clamp(0.0, _scroll.position.maxScrollExtent);
+
+  /// Rows come and go above the current one as they load (an empty one is
+  /// dropped): the view stays on it.
+  void _follow(List<TvShelf> before) {
+    final was = before.indexWhere((s) => s.id == _at);
+    final now = _shelves.indexWhere((s) => s.id == _at);
+    if (was < 0 || now < 0 || was == now || !_scroll.hasClients) return;
+    _scroll.position.correctBy((now - was) * rowHeight(context));
+    final at = _at;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _at != at || !_scroll.hasClients) return;
+      final i = _shelves.indexWhere((s) => s.id == at);
+      if (i >= 0) _scroll.jumpTo(_top(i));
+    });
   }
 
   void _onEntry() {
@@ -191,15 +210,15 @@ class _TvShelvesState extends State<TvShelves> {
 
   void _go(int i) {
     _at = _shelves[i].id;
+    final row = _key(_at).currentState;
     if (_scroll.hasClients) {
-      final to =
-          (i * rowHeight(context)).clamp(0.0, _scroll.position.maxScrollExtent);
-      glideTo(_scroll, to,
-          far: double.infinity,
+      // Past several rows still loading there is no row to glide to yet: go
+      // there at once, so it is built in the next frame and takes the focus.
+      glideTo(_scroll, _top(i),
+          far: row == null ? 0 : double.infinity,
           stride: rowHeight(context),
           held: _pace.held ? _pace.interval : null);
     }
-    final row = _key(_at).currentState;
     if (row != null) {
       row.focus();
       return;
@@ -207,6 +226,7 @@ class _TvShelvesState extends State<TvShelves> {
     // Not laid out yet (a jump over several rows still loading).
     WidgetsBinding.instance
         .addPostFrameCallback((_) => _rows[_at]?.currentState?.focus());
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   Duration? get _hold => _pace.held ? _pace.interval : null;

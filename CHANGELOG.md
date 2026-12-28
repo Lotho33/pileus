@@ -33,6 +33,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   circle on low-cost boxes.
 - A server address typed by hand has 8 seconds to answer, not 2.
 - Desktop: no more empty box at the top of music and podcasts.
+- TV music home: pressing Down while the rows are still loading no longer
+  loses the cursor, and the current row stays in place when others appear.
 - Web on iPhone: the player turns sideways by itself (iOS gives a web page
   no fullscreen or orientation lock), so it fills the screen once the phone
   is rotated. Android browsers retry the landscape lock on the next tap if
@@ -53,6 +55,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - The reduced live window only offers mute, without pause or skip.
 - The app, now including the web build, tells the server which formats the
   device can play.
+- Faster start when the profiles are shown: they are asked for during the
+  logo, not after it, and without animations the logo stays up for less.
 - Playback errors are easier to read.
 - Built with Flutter 3.50, Gradle 9.5, Android Gradle Plugin 9.3 and
   Kotlin 2.4 (JDK 21 for the build) — see `docs/FLUTTER_UPGRADE.md`.
