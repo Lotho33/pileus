@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import 'soft_glow.dart';
 
 /// Soft radial accent glow behind a screen's content — the auth flow
 /// (device_pairing_screen.dart, server_discovery_screen.dart) already used
@@ -31,18 +32,14 @@ class AmbientGlowBackground extends StatelessWidget {
         Positioned.fill(
           child: RepaintBoundary(
             child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: center,
-                    radius: 1.0,
-                    colors: [
-                      color.withValues(alpha: 0.16),
-                      color.withValues(alpha: 0.0),
-                    ],
-                  ),
-                ),
-              ),
+              child: SoftGlow(RadialGradient(
+                center: center,
+                radius: 1.0,
+                colors: [
+                  color.withValues(alpha: 0.16),
+                  color.withValues(alpha: 0.0),
+                ],
+              )),
             ),
           ),
         ),

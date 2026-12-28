@@ -22,6 +22,7 @@ import '../bloc/auth_bloc.dart';
 import '../bloc/auth_event.dart' show AppStartedEvent;
 import '../bloc/auth_state.dart';
 import '../data/server_connector.dart';
+import '../../../shared/widgets/soft_glow.dart';
 
 // dart:io's Platform throws at runtime on web the moment any member is
 // touched, so kIsWeb must short-circuit before Platform.isAndroid — same
@@ -335,15 +336,11 @@ class _ServerDiscoveryScreenState extends State<ServerDiscoveryScreen> {
         body: Stack(
           children: [
             const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(0, -0.4),
-                    radius: 1.0,
-                    colors: [Color(0x287C6AF7), Color(0x000D0D1A)],
-                  ),
-                ),
-              ),
+              child: SoftGlow(RadialGradient(
+                center: Alignment(0, -0.4),
+                radius: 1.0,
+                colors: [Color(0x287C6AF7), Color(0x000D0D1A)],
+              )),
             ),
             SafeArea(
               child: LayoutBuilder(

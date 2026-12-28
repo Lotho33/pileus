@@ -22,6 +22,7 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 import '../shared/utils/tap_guard.dart';
 import '../shared/widgets/profile_avatar_cache.dart';
 import 'widgets/press_scale.dart';
+import '../shared/widgets/soft_glow.dart';
 
 /// Phone/tablet profile picker (native app and the web app on a touch
 /// screen): tap an avatar to enter, "+" to create one (system keyboard
@@ -143,15 +144,11 @@ class _MobileProfilesScreenState extends State<MobileProfilesScreen> {
             // The TV picker's glow, toned down for a phone: a soft accent
             // light behind the title instead of a flat page.
             const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(0, -0.55),
-                    radius: 0.9,
-                    colors: [Color(0x332F2A5E), Color(0x00000000)],
-                  ),
-                ),
-              ),
+              child: SoftGlow(RadialGradient(
+                center: Alignment(0, -0.55),
+                radius: 0.9,
+                colors: [Color(0x332F2A5E), Color(0x00000000)],
+              )),
             ),
             SafeArea(child: LayoutBuilder(builder: _content)),
           ],

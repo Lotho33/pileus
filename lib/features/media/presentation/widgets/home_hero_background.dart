@@ -13,6 +13,7 @@ import '../../../../core/utils/media_type.dart' show isAudioMediaType;
 import '../../../../shared/sdui/sport_theme.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
+import '../../../../shared/widgets/soft_glow.dart';
 
 // ── hero background — full-bleed fanart with crossfade ───────────────────────
 // Image fills the screen; a bottom gradient fades it seamlessly into the dark
@@ -243,36 +244,28 @@ class _SportGradientBg extends StatelessWidget {
         const ColoredBox(color: Color(0xFF08090F)),
         // Primary radial glow — top-right quadrant
         Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0.55, -0.65),
-                radius: 1.1,
-                colors: [
-                  accent.withValues(alpha: 0.40),
-                  accent.withValues(alpha: 0.10),
-                  Colors.transparent,
-                ],
-                stops: const [0.0, 0.45, 1.0],
-              ),
-            ),
-          ),
+          child: SoftGlow(RadialGradient(
+            center: const Alignment(0.55, -0.65),
+            radius: 1.1,
+            colors: [
+              accent.withValues(alpha: 0.40),
+              accent.withValues(alpha: 0.10),
+              Colors.transparent,
+            ],
+            stops: const [0.0, 0.45, 1.0],
+          )),
         ),
         // Secondary glow for depth — center-right
         Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0.20, -0.25),
-                radius: 0.65,
-                colors: [
-                  accent.withValues(alpha: 0.14),
-                  Colors.transparent,
-                ],
-                stops: const [0.0, 1.0],
-              ),
-            ),
-          ),
+          child: SoftGlow(RadialGradient(
+            center: const Alignment(0.20, -0.25),
+            radius: 0.65,
+            colors: [
+              accent.withValues(alpha: 0.14),
+              Colors.transparent,
+            ],
+            stops: const [0.0, 1.0],
+          )),
         ),
         // Bottom fade to black for carousel legibility
         const Positioned.fill(
