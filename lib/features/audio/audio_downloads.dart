@@ -9,8 +9,10 @@ import '../../core/di/injection.dart';
 import '../../core/grpc/auth_interceptor.dart';
 import '../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../core/grpc/grpc_errors.dart' show grpcMessage;
+import '../../core/utils/image_sizing.dart' show posterSrc;
 import '../../core/utils/perf_log.dart';
 import '../downloads/device/device_downloads.dart';
+import '../downloads/device/device_files.dart';
 import '../media/data/media_repository.dart';
 import '../media/plugin_kinds.dart';
 import '../player/source_preference.dart' show choosePlaySource;
@@ -106,6 +108,7 @@ class AudioDownloads extends ChangeNotifier {
       } catch (_) {}
     }
     _readFiles();
+    scheduleMicrotask(_keepCovers);
     // What a closed app left halfway goes on.
     if (_waiting.isNotEmpty) scheduleMicrotask(_go);
   }
@@ -142,6 +145,69 @@ class AudioDownloads extends ChangeNotifier {
     if (_profile == null) return;
     _readFiles();
     notifyListeners();
+    unawaited(_keepCovers());
+  }
+
+  // ── covers ────────────────────────────────────────────────────────────────
+
+  /// Where the cover of [t] goes: beside its file, one for a whole album.
+  String? _coverPath(AudioTrack t) {
+    final file = _files[_k(t.pluginId, t.id)];
+    if (file == null || t.cover.isEmpty) return null;
+    // FNV-1a: the same name at every run, which String.hashCode isn't
+    // promised to give.
+    var h = 0x811c9dc5;
+    for (final c in t.cover.codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    }
+    final dir = file.substring(0, file.lastIndexOf(RegExp(r'[/\\]')) + 1);
+    return '${dir}cover_${h.toRadixString(16)}_${t.cover.length}';
+  }
+
+  /// This device's copy of the cover of a downloaded [t], for the
+  /// notification, the lock screen and the car: they can't show what is only
+  /// on the server when there is no network.
+  String? coverFor(AudioTrack t) {
+    _load();
+    final path = _coverPath(t);
+    return path != null && DeviceDownloads.instance.exists(path) ? path : null;
+  }
+
+  bool _covering = false;
+
+  // Fetches the covers missing beside the files, also of songs downloaded
+  // before covers were kept. What fails is tried at the next copy or start.
+  Future<void> _keepCovers() async {
+    if (_covering) return;
+    _covering = true;
+    final profile = _profile;
+    final failed = <String>{};
+    try {
+      for (final e in _entries.values.toList()) {
+        if (profile != _profile) return;
+        final path = _coverPath(e.track);
+        if (path == null ||
+            failed.contains(path) ||
+            DeviceDownloads.instance.exists(path)) {
+          continue;
+        }
+        try {
+          await deleteLocalFile('$path.part');
+          await fetchToFile(
+              url: posterSrc(e.track.cover, 720, proxy: true),
+              partPath: '$path.part',
+              finalPath: path,
+              expectedBytes: 0,
+              onProgress: (_) {},
+              cancelled: () => false);
+        } catch (why) {
+          failed.add(path);
+          perf('audio: cover of ${e.track.id} not kept: $why');
+        }
+      }
+    } finally {
+      _covering = false;
+    }
   }
 
   AudioDownloadState stateOf(AudioTrack t) {
@@ -219,6 +285,7 @@ class AudioDownloads extends ChangeNotifier {
   /// Off this device, and off the server, which had it only for this.
   Future<void> remove(AudioTrack t) async {
     _load();
+    final cover = _coverPath(t);
     final e = _entries.remove(_k(t.pluginId, t.id));
     _save(t.pluginId);
     notifyListeners();
@@ -233,6 +300,11 @@ class AudioDownloads extends ChangeNotifier {
     }
     if (id.isEmpty) return;
     await DeviceDownloads.instance.removeLocal(id);
+    // The rest of the album may still use it.
+    if (cover != null &&
+        !_entries.values.any((e) => _coverPath(e.track) == cover)) {
+      await deleteLocalFile(cover);
+    }
     await getIt<MediaRepository>().deleteDownload(id);
   }
 
@@ -403,6 +475,6 @@ class AudioDownloads extends ChangeNotifier {
     _profile = null;
     _entries.clear();
     _files = const {};
-    _sending = _polling = false;
+    _sending = _polling = _covering = false;
   }
 }

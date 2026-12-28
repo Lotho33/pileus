@@ -1,9 +1,11 @@
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:just_audio/just_audio.dart' show ProcessingState;
 
 import '../../core/utils/image_sizing.dart';
 import '../../core/utils/perf_log.dart';
 import 'audio_controller.dart';
+import 'audio_downloads.dart';
 import 'audio_track.dart';
 
 /// The system's side of [AudioController]: lock screen, notification, media
@@ -32,6 +34,29 @@ class AudioSessionHandler extends BaseAudioHandler with SeekHandler {
     } catch (e) {
       perf('audio: no media session: $e');
       return null;
+    }
+  }
+
+  /// The cover for the system: this device's copy when the song has one,
+  /// which shows with no network too.
+  @visibleForTesting
+  static Uri? artOf(AudioTrack t) {
+    final here = AudioDownloads.instance.coverFor(t);
+    if (here != null) return Uri.file(here);
+    return t.cover.isEmpty
+        ? null
+        : Uri.tryParse(posterSrc(t.cover, 720, proxy: true));
+  }
+
+  /// Has the cover of the next song at hand before its turn, as its audio
+  /// is: the network may be gone by then.
+  static Future<void> prepareArt(AudioTrack t) async {
+    final uri = artOf(t);
+    if (uri == null || !uri.isScheme('http') && !uri.isScheme('https')) return;
+    try {
+      await AudioService.cacheManager.getSingleFile('$uri');
+    } catch (e) {
+      perf('audio: cover not prepared: $e');
     }
   }
 
@@ -64,9 +89,7 @@ class AudioSessionHandler extends BaseAudioHandler with SeekHandler {
                 ? null
                 : t.album,
         duration: duration > Duration.zero ? duration : null,
-        artUri: t.cover.isEmpty
-            ? null
-            : Uri.tryParse(posterSrc(t.cover, 720, proxy: true)),
+        artUri: artOf(t),
       ));
     }
     final toggle = _c.playing ? MediaControl.pause : MediaControl.play;

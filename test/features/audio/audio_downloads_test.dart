@@ -10,6 +10,7 @@ import 'package:pileus/core/di/injection.dart';
 import 'package:pileus/core/grpc/auth_interceptor.dart';
 import 'package:pileus/core/grpc/clients/media_client.dart';
 import 'package:pileus/features/audio/audio_downloads.dart';
+import 'package:pileus/features/audio/audio_session_handler.dart';
 import 'package:pileus/features/audio/audio_track.dart';
 import 'package:pileus/features/audio/presentation/audio_actions.dart';
 import 'package:pileus/features/audio/presentation/track_tile.dart';
@@ -130,6 +131,49 @@ void main() {
     }
     expect(ok(), isTrue);
   }
+
+  test('a downloaded song has its cover here too, for the notification',
+      () async {
+    final cover = 'http://127.0.0.1:${server.port}/cover.jpg';
+    AudioTrack withCover(int i) => AudioTrack(
+        pluginId: 'yt', id: 's$i', title: 'Canzone $i', cover: cover);
+    final a = withCover(1), b = withCover(2);
+    // Only on the server: its address there.
+    expect(AudioSessionHandler.artOf(a)!.scheme, 'http');
+
+    d.request([a, b]);
+    await until(() => repo.list.length == 2);
+    ready('s1');
+    ready('s2');
+    await until(() => d.coverFor(a) != null && d.coverFor(b) != null);
+    await server.close(force: true); // no network from here on
+    final art = AudioSessionHandler.artOf(a)!;
+    expect(art.scheme, 'file');
+    expect(File(art.toFilePath()).existsSync(), isTrue);
+
+    // One for the album: it goes with the last song that uses it.
+    await d.remove(a);
+    expect(File(art.toFilePath()).existsSync(), isTrue);
+    await d.remove(b);
+    expect(File(art.toFilePath()).existsSync(), isFalse);
+  });
+
+  test('a song downloaded before covers were kept gets one at the next start',
+      () async {
+    final t = AudioTrack(
+        pluginId: 'yt',
+        id: 's1',
+        title: 'Canzone 1',
+        cover: 'http://127.0.0.1:${server.port}/cover.jpg');
+    d.request([t]);
+    await until(() => repo.list.isNotEmpty);
+    ready('s1');
+    await until(() => d.coverFor(t) != null);
+    await File(d.coverFor(t)!).delete();
+    d.resetForTest();
+    await d.resumePending();
+    await until(() => d.coverFor(t) != null);
+  });
 
   test('a song: asked for, copied here, played from here, taken away',
       () async {

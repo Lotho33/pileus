@@ -702,6 +702,7 @@ class AudioController extends ChangeNotifier {
       if (gen != _gen || queue.next != n || _sleepAtEnd) return;
       await player.addAudioSource(source);
       if (gen == _gen) _preloaded = n;
+      if (_session != null) unawaited(AudioSessionHandler.prepareArt(n.track));
     } catch (e) {
       perf('audio: preload failed: $e');
       _preloadFailed = n;
