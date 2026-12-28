@@ -4,7 +4,7 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
-import '../../../core/motion.dart';
+import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/image_sizing.dart';
 import '../audio_controller.dart';
@@ -43,7 +43,7 @@ class AudioCover extends StatelessWidget {
                 memCacheWidth: w,
                 fit: BoxFit.cover,
                 fadeInDuration:
-                    motionDuration(const Duration(milliseconds: 150)),
+                    AppScale.motion(const Duration(milliseconds: 150)),
                 fadeOutDuration: Duration.zero,
                 useOldImageOnUrlChange: true,
                 placeholder: (_, __) =>

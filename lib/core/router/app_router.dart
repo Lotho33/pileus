@@ -38,7 +38,7 @@ import '../../shared/presentation/splash_screen.dart';
 // cross-fade paired with a very small scale-up (0.97→1.0, well short of a
 // slide) that gives incoming content a "settling into place" feel.
 Page<T> _fadePage<T>(GoRouterState state, Widget child) {
-  // "Hardware modesto" or the "Animazioni (BETA)" switch off: no route
+  // "Hardware modesto" or the "Animazioni" switch off: no route
   // transition at all. The fade/scale composites the incoming screen into an
   // offscreen layer for 200ms right while it's doing its heaviest build —
   // worst possible overlap on a weak, RAM-starved box. Instant swap instead.

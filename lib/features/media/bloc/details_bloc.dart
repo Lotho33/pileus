@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/grpc/grpc_errors.dart';
 import '../../../core/utils/metrics.dart';
+import '../../auth/friendly_error.dart';
 import '../data/media_repository.dart';
 import 'details_event.dart';
 import 'details_state.dart';
@@ -65,7 +66,7 @@ class DetailsBloc extends Bloc<DetailsEvent, DetailsState> {
         onProfileLocked?.call();
         return;
       }
-      emit(DetailsError(e.toString()));
+      emit(DetailsError(friendlyOperationErrorMessage(e)));
     }
   }
 

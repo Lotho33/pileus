@@ -59,7 +59,7 @@ class _MovieLayout extends StatelessWidget {
                   fit: BoxFit.cover,
                 );
               },
-              fadeInDuration: motionDuration(const Duration(milliseconds: 300)),
+              fadeInDuration: AppScale.motion(const Duration(milliseconds: 300)),
               errorWidget: (ctx, __, ___) {
                 DetailsReveal.ready(ctx);
                 return const SizedBox.shrink();
@@ -350,7 +350,7 @@ class _MovieLayout extends StatelessWidget {
                                             fit: BoxFit.cover,
                                             memCacheWidth:
                                                 cacheWidthFor(context, posterW),
-                                            fadeInDuration: motionDuration(
+                                            fadeInDuration: AppScale.motion(
                                                 const Duration(
                                                     milliseconds: 200)),
                                             placeholder: (_, __) =>

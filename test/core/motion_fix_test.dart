@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pileus/core/motion.dart';
 import 'package:pileus/core/theme/app_scale.dart';
 
-/// The "Animazioni (BETA)" switch: with it off every duration the interface
+/// The "Animazioni" switch: with it off every duration the interface
 /// asks for collapses to zero, and a scroll jumps instead of gliding.
 void main() {
   late bool savedAnimations;

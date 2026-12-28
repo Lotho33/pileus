@@ -88,7 +88,7 @@ class _InPlayerErrorOverlayState extends State<_InPlayerErrorOverlay> {
                 Text(
                   widget.retrying
                       ? 'La sorgente non risponde: riprovo da solo tra poco.'
-                      : widget.error,
+                      : friendlyPlaybackError(widget.error),
                   style: TextStyle(
                       color: Colors.white54,
                       fontSize: AppScale.space(context, 14),

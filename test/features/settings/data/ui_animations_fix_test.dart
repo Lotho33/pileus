@@ -4,14 +4,20 @@ import 'package:pileus/core/perf_profile.dart';
 import 'package:pileus/features/settings/data/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The "Animazioni (BETA)" default: off on a TV build (the TV animations are
-/// not finished yet), on everywhere else, and stored per device.
+/// The "Animazioni" default: on, Android TV included, but off for the TV
+/// interface in a browser or on a desktop. Stored per device.
 void main() {
-  late bool savedTv;
+  late bool savedTv, savedAndroidTv;
 
-  setUp(() => savedTv = tvUi);
+  setUp(() {
+    savedTv = tvUi;
+    savedAndroidTv = isAndroidTv;
+  });
   // Module-level global, like the startup code that sets it.
-  tearDown(() => tvUi = savedTv);
+  tearDown(() {
+    tvUi = savedTv;
+    isAndroidTv = savedAndroidTv;
+  });
 
   Future<SettingsRepository> newRepo() async {
     SharedPreferences.setMockInitialValues({});
@@ -25,13 +31,44 @@ void main() {
     expect((await newRepo()).getUiAnimations(), isTrue);
   });
 
-  test('a TV build starts with them off', () async {
+  test('Android TV starts with them on', () async {
+    tvUi = isAndroidTv = true;
+    expect((await newRepo()).getUiAnimations(), isTrue);
+  });
+
+  test('the TV interface on a desktop starts with them off', () async {
     tvUi = true;
+    isAndroidTv = false;
     expect((await newRepo()).getUiAnimations(), isFalse);
   });
 
+  test("a TV's browser starts with them off, though it counts as a TV", () {
+    // main_web_tv.dart sets both flags: only being the web tells it apart.
+    expect(
+        SettingsRepository.animationsByDefault(
+            tv: true, androidTv: true, web: true),
+        isFalse);
+    expect(
+        SettingsRepository.animationsByDefault(
+            tv: false, androidTv: false, web: true),
+        isTrue);
+  });
+
+  test('Android TV: the stored "off" wins', () async {
+    SharedPreferences.setMockInitialValues({'settings.uiAnimations': false});
+    final prefs = await SharedPreferences.getInstance();
+    tvUi = isAndroidTv = true;
+    expect(
+        SettingsRepository(
+                prefs,
+                AuthInterceptor()..setCredentials('jwt', 'p1'),
+                (_, __) async {})
+            .getUiAnimations(),
+        isFalse);
+  });
+
   test('the stored choice beats the build default both ways', () async {
-    // A TV owner who wants them back.
+    // The owner of a TV run from a desktop who wants them back.
     SharedPreferences.setMockInitialValues({'settings.uiAnimations': true});
     final prefs = await SharedPreferences.getInstance();
     tvUi = true;

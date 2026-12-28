@@ -85,7 +85,7 @@ class MediaDetailsPopupState extends State<MediaDetailsPopup> {
           // was the *entire* message shown. Same class of bug
           // friendly_error.dart was written to fix for pairing/profile
           // management.
-          _error = friendlyOperationErrorMessage(e.toString());
+          _error = friendlyOperationErrorMessage(e);
           _loading = false;
         });
         _requestCloseFocus();

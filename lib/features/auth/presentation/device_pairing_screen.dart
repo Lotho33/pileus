@@ -12,6 +12,7 @@ import '../bloc/auth_bloc.dart';
 import '../bloc/auth_event.dart';
 import '../bloc/auth_state.dart';
 import '../friendly_error.dart';
+import '../../../shared/widgets/soft_glow.dart';
 
 class DevicePairingScreen extends StatefulWidget {
   const DevicePairingScreen({super.key});
@@ -78,15 +79,11 @@ class _DevicePairingScreenState extends State<DevicePairingScreen> {
           children: [
             // Ambient radial glow
             const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(0, -0.3),
-                    radius: 1.0,
-                    colors: [Color(0x287C6AF7), Color(0x000D0D1A)],
-                  ),
-                ),
-              ),
+              child: SoftGlow(RadialGradient(
+                center: Alignment(0, -0.3),
+                radius: 1.0,
+                colors: [Color(0x287C6AF7), Color(0x000D0D1A)],
+              )),
             ),
             SafeArea(
               child: LayoutBuilder(

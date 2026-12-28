@@ -231,15 +231,16 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
 
   /// Native OS key-repeat is driving the hold directly (KeyRepeatEvent, or a
   /// repeated KeyDownEvent the tile recognised via [_isEpisodeDirectionHeld]).
-  /// Cancel the software fallback timer so the two don't both advance, then
-  /// step once as a held move — so it stops at the list's boundaries instead
+  /// The software fallback timer stops so the two don't both advance, and the
+  /// repeats step no faster than it did ([HeldArrow.repeat]): a remote's own
+  /// pace went through 20 episodes in 1.2 s. A step is a held move — so it stops at the list's boundaries instead
   /// of spilling into the related carousel / season pills mid-hold.
   void _onEpisodeHeldMove(LogicalKeyboardKey key) {
     if (key != LogicalKeyboardKey.arrowUp &&
         key != LogicalKeyboardKey.arrowDown) {
       return;
     }
-    _epHold.leaveToRepeats();
+    if (!_epHold.repeat()) return;
     final localIdx = _epFns.indexWhere((n) => n.hasFocus);
     if (localIdx == -1) return;
     _moveEpisode(localIdx, key == LogicalKeyboardKey.arrowDown ? 1 : -1,
@@ -569,7 +570,7 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                 child: Align(
                                   alignment: Alignment.topCenter,
                                   child: AnimatedSwitcher(
-                                    duration: motionDuration(
+                                    duration: AppScale.motion(
                                         const Duration(milliseconds: 250)),
                                     switchInCurve: AppScale.fadeCurve,
                                     switchOutCurve: AppScale.fadeCurve,
@@ -936,7 +937,7 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                     SliverToBoxAdapter(
                                       child: AnimatedOpacity(
                                         opacity: _loadingEpisodes ? 0.45 : 1.0,
-                                        duration: motionDuration(
+                                        duration: AppScale.motion(
                                             const Duration(milliseconds: 200)),
                                         child: displayEpisodes.isEmpty
                                             ? Align(

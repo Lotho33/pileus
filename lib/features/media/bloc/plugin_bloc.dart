@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/grpc/clients/media_client.dart';
 import '../../../core/grpc/grpc_errors.dart';
+import '../../auth/friendly_error.dart';
 import '../data/media_repository.dart';
 import 'plugin_event.dart';
 import 'plugin_state.dart';
@@ -105,7 +106,7 @@ class PluginBloc extends Bloc<PluginEvent, PluginState> {
         _markOffline(emit);
         return;
       }
-      emit(PluginError(e.toString(), certMismatch: certMismatch));
+      emit(PluginError(friendlyOperationErrorMessage(e), certMismatch: certMismatch));
       // Nothing on disk to fall back on, so the error screen would otherwise
       // stay up until the user taps "Riprova" — even when the server comes
       // back a moment later. Same background retry as the from-disk case
@@ -240,7 +241,7 @@ class PluginBloc extends Bloc<PluginEvent, PluginState> {
         onProfileLocked?.call();
         return;
       }
-      emit(PluginSettingsError(event.pluginId, e.toString()));
+      emit(PluginSettingsError(event.pluginId, friendlyOperationErrorMessage(e)));
     }
   }
 
@@ -262,7 +263,7 @@ class PluginBloc extends Bloc<PluginEvent, PluginState> {
         onProfileLocked?.call();
         return;
       }
-      emit(PluginSettingsError(event.pluginId, e.toString()));
+      emit(PluginSettingsError(event.pluginId, friendlyOperationErrorMessage(e)));
     }
   }
 }

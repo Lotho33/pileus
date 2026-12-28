@@ -28,13 +28,14 @@ import 'package:pileus/features/media/presentation/home_screen.dart';
 /// montata: nessuna immagine di rete in un widget test).
 class _FakeRepo implements MediaRepository {
   final List<String> requested = [];
+  GrpcError error = const GrpcError.unavailable();
 
   @override
   Future<({CatalogResponse catalog, bool fromCache, bool stale})> getCatalog(
       String pluginId, String catalogId,
       {int page = 1, int ttlSeconds = 0, bool forceRefresh = false}) async {
     requested.add('$pluginId/$catalogId');
-    if (catalogId == 'rotto') throw const GrpcError.unavailable();
+    if (catalogId == 'rotto') throw error;
     return (
       catalog: CatalogResponse(items: const [], hasMore: false),
       fromCache: false,
@@ -129,6 +130,15 @@ void main() {
     expect(find.text('Operazione non riuscita: server non raggiungibile.'),
         findsOneWidget,
         reason: 'il messaggio friendly non era visibile');
+  });
+
+  testWidgets('un errore interno: il messaggio del server, non quello di gRPC',
+      (tester) async {
+    repo.error = const GrpcError.internal('il plugin non ha risposto');
+    await mountHome(tester);
+    expect(find.text('il plugin non ha risposto'), findsOneWidget);
+    expect(find.textContaining('gRPC'), findsNothing);
+    expect(find.textContaining('INTERNAL'), findsNothing);
   });
 
   testWidgets('la riga catalogo in errore ha «Riprova» e lo premuto riscarica',

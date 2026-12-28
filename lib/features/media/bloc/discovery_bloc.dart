@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/grpc/clients/media_client.dart' show CatalogItem;
 import '../../../core/grpc/grpc_errors.dart';
+import '../../auth/friendly_error.dart';
 import '../data/media_repository.dart';
 import 'discovery_event.dart';
 import 'discovery_state.dart';
@@ -172,7 +173,7 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
         onProfileLocked?.call();
         return;
       }
-      emit(DiscoveryError(e.toString()));
+      emit(DiscoveryError(friendlyOperationErrorMessage(e)));
       if (!looksLikeCertificateMismatch(e)) _armErrorRetry(event);
     }
   }
@@ -216,7 +217,7 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
         return;
       }
       if (state is! DiscoveryError) return;
-      emit(DiscoveryError(e.toString()));
+      emit(DiscoveryError(friendlyOperationErrorMessage(e)));
       if (!looksLikeCertificateMismatch(e)) _armErrorRetry(load);
     }
   }
@@ -382,7 +383,7 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
         onProfileLocked?.call();
         return;
       }
-      emit(DiscoveryError(e.toString()));
+      emit(DiscoveryError(friendlyOperationErrorMessage(e)));
     }
   }
 
@@ -486,7 +487,7 @@ class DiscoveryBloc extends Bloc<DiscoveryEvent, DiscoveryState> {
         onProfileLocked?.call();
         return;
       }
-      emit(DiscoveryError(e.toString()));
+      emit(DiscoveryError(friendlyOperationErrorMessage(e)));
     }
   }
 }

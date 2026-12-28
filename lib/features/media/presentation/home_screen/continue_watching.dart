@@ -35,6 +35,7 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
   // First card in view (see edgeScrollFirst).
   int _first = 0;
   late List<FocusNode> _fns;
+  final _cards = BuiltCards();
 
   double _cardW = 0;
   double _cardH = 0;
@@ -74,6 +75,7 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
   @override
   void didUpdateWidget(_ContinueWatchingStrip old) {
     super.didUpdateWidget(old);
+    _cards.clear();
     if (old.items.length != widget.items.length) {
       final prevFocused = _focusedIndex;
       // Only restore focus into the strip if it already had focus somewhere
@@ -128,7 +130,16 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
       final idx = i;
       _fns[idx].addListener(() {
         if (_fns[idx].hasFocus && _focusedIndex != idx) {
-          setState(() => _focusedIndex = idx);
+          // Only a step that moves the row builds it: each card draws its
+          // own focus.
+          final moves = edgeScrollFirst(
+                  first: _first,
+                  focused: idx,
+                  visible: _visibleCards,
+                  count: widget.items.length) !=
+              _first;
+          _focusedIndex = idx;
+          if (moves) setState(() {});
           widget.onItemFocused?.call(widget.items[idx]);
         }
       });
@@ -148,6 +159,7 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _cards.clear();
     final screenW = MediaQuery.sizeOf(context).width;
     final baseHPad = AppScale.catalogHPadRatio(screenW);
     final baseGap = AppScale.catalogGapRatio(screenW);
@@ -204,6 +216,12 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
       n.dispose();
     }
     super.dispose();
+  }
+
+  // Back leaves the home (PopScope's exit-confirm), it doesn't open the
+  // side nav — same as the catalog rows.
+  void _onBack() {
+    if (consumeBackEvent()) Navigator.of(context).maybePop();
   }
 
   void _onTap(BuildContext ctx, ContinueWatchingItem item) {
@@ -280,40 +298,40 @@ class _ContinueWatchingStripState extends State<_ContinueWatchingStrip> {
     final winEnd =
         (scrollIdx + _visibleCards + kBuf).clamp(0, widget.items.length);
     final winOffX = winStart * (_cardW + _cardGap);
+    _cards.keep(winStart, winEnd, size: (_cardW, _cardH));
 
     final row = Padding(
       padding: EdgeInsets.only(left: _hPad + winOffX),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        spacing: _cardGap,
         children: [
-          for (var i = winStart; i < winEnd; i++) ...[
-            if (i > winStart) SizedBox(width: _cardGap),
-            _ContinueWatchingCard(
-              item: widget.items[i],
-              focusNode: _fns[i],
-              width: _cardW,
-              height: _cardH,
-              scaleOvf: _scaleOvf,
-              onTap: () => _onTap(context, widget.items[i]),
-              onDetails: () => _onDetails(context, widget.items[i]),
-              onDelete: () => _onDelete(context, widget.items[i]),
-              onLeft: () => _navigateLeft(i),
-              onLeftRepeat: () => _navigateLeftRepeat(i),
-              onRight: i < _fns.length - 1
-                  ? () {
-                      if (_mayStep) _fns[i + 1].requestFocus();
-                    }
-                  : null,
-              onUp: widget.onNavigateUp,
-              onDown: widget.onNavigateDown,
-              onHoldChanged: widget.onNavigateHoldChanged,
-              // Back leaves the home (PopScope's exit-confirm), it doesn't
-              // open the side nav — same as the catalog rows.
-              onEsc: () {
-                if (consumeBackEvent()) Navigator.of(context).maybePop();
-              },
-            ),
-          ],
+          for (var i = winStart; i < winEnd; i++)
+            _cards.at(
+                i,
+                () => RepaintBoundary(
+                    key: ValueKey(i),
+                    child: _ContinueWatchingCard(
+                      item: widget.items[i],
+                      focusNode: _fns[i],
+                      width: _cardW,
+                      height: _cardH,
+                      scaleOvf: _scaleOvf,
+                      onTap: () => _onTap(context, widget.items[i]),
+                      onDetails: () => _onDetails(context, widget.items[i]),
+                      onDelete: () => _onDelete(context, widget.items[i]),
+                      onLeft: () => _navigateLeft(i),
+                      onLeftRepeat: () => _navigateLeftRepeat(i),
+                      onRight: i < _fns.length - 1
+                          ? () {
+                              if (_mayStep) _fns[i + 1].requestFocus();
+                            }
+                          : null,
+                      onUp: widget.onNavigateUp,
+                      onDown: widget.onNavigateDown,
+                      onHoldChanged: widget.onNavigateHoldChanged,
+                      onEsc: _onBack,
+                    ))),
         ],
       ),
     );

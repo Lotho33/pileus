@@ -428,7 +428,7 @@ class _LowPowerPrefRowState extends State<_LowPowerPrefRow> {
   }
 }
 
-/// "Animazioni (BETA)" — one switch for every interface transition, fade,
+/// "Animazioni" — one switch for every interface transition, fade,
 /// scale and scroll (see core/motion.dart). Self-contained like
 /// _LowPowerPrefRow: the widgets read the global when they next build, so
 /// the change shows on the next screen rather than mid-transition.
@@ -446,10 +446,10 @@ class _AnimationsPrefRowState extends State<_AnimationsPrefRow> {
   @override
   Widget build(BuildContext context) {
     return SettingsToggleRow(
-      label: 'Animazioni (BETA)',
-      caption: 'Spente: schermate, card e overlay compaiono senza '
-          'transizioni. Su TV parte spenta perché non sono ancora rifinite; '
-          'la scelta vale su questo dispositivo.',
+      label: 'Animazioni',
+      caption: 'Spente: tutto compare e si sposta di colpo. Con la modalità '
+          'hardware modesto restano solo gli scorrimenti, come quello delle '
+          'righe. La scelta vale su questo dispositivo.',
       value: _on,
       onChanged: (v) {
         setState(() => _on = v);

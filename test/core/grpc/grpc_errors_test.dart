@@ -84,9 +84,9 @@ void main() {
       expect(msg.contains('GrpcError'), isFalse);
     });
 
-    test('falls back to toString() for a GrpcError with no message', () {
-      const e = GrpcError.custom(StatusCode.unknown, null);
-      expect(grpcMessage(e), e.toString());
+    test('a GrpcError with no message: never its toString()', () {
+      const e = GrpcError.custom(StatusCode.internal, null);
+      expect(grpcMessage(e), 'Il server ha risposto con un errore (INTERNAL).');
     });
 
     test('falls back to toString() for a non-GrpcError object', () {

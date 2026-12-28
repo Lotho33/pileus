@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -144,12 +145,20 @@ class SettingsRepository {
   // detection; when true, that stored choice is authoritative.
   bool isLowPowerModeSet() => _prefs.containsKey(_kLowPowerMode);
 
-  // "Animazioni (BETA)" — with it off every interface transition, fade,
-  // scale and scroll runs in zero time (see core/motion.dart). Device-level,
-  // not per-profile: it's about what this box can draw smoothly. Off by
-  // default on a TV build — the TV animations aren't finished yet — and on
-  // everywhere else, where `tvUi` is false.
-  bool getUiAnimations() => _prefs.getBool(_kUiAnimations) ?? !tvUi;
+  // "Animazioni" — with it off every interface transition, fade, scale and
+  // scroll runs in zero time (see core/motion.dart). Device-level, not
+  // per-profile: it's about what this box can draw smoothly. On by default,
+  // Android TV included (with "hardware modesto" only the rows glide there),
+  // but for the TV interface in a TV's browser or on a desktop.
+  bool getUiAnimations() =>
+      _prefs.getBool(_kUiAnimations) ??
+      animationsByDefault(tv: tvUi, androidTv: isAndroidTv, web: kIsWeb);
+
+  /// [web] apart: the TV browser build sets [isAndroidTv] too.
+  @visibleForTesting
+  static bool animationsByDefault(
+          {required bool tv, required bool androidTv, required bool web}) =>
+      !tv || (androidTv && !web);
   Future<void> setUiAnimations(bool v) => _prefs.setBool(_kUiAnimations, v);
 
   // Android player escape hatches for boxes whose video hardware misbehaves

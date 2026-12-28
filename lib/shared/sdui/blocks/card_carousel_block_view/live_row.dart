@@ -35,6 +35,8 @@ class _LiveRowViewState extends State<_LiveRowView> {
   final Map<int, FocusNode> _fns = {};
   FocusNode _fnAt(int i) => _fns.putIfAbsent(i, () => FocusNode());
 
+  final _cards = BuiltCards();
+
   // Precomputed dimensions — updated only when screen size changes.
   double _hPad = 0, _cardGap = 0, _cardW = 0, _cardH = 0, _scaleOvf = 0;
 
@@ -57,8 +59,15 @@ class _LiveRowViewState extends State<_LiveRowView> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cards.clear();
+  }
+
+  @override
   void didUpdateWidget(_LiveRowView old) {
     super.didUpdateWidget(old);
+    _cards.clear();
     // Live catalogs poll with a short TTL, so the item list can genuinely
     // change size under an already-mounted row — keep _fns in sync or stale
     // nodes leave cards that render but can't be focused/navigated. Nodes
@@ -140,6 +149,19 @@ class _LiveRowViewState extends State<_LiveRowView> {
     super.dispose();
   }
 
+  // Only a step that moves the row builds it (see _FixedCarouselViewState).
+  void _onCardFocused(int i) {
+    final items = widget.block.items;
+    final next = edgeScrollFirst(
+        first: _first, focused: i, visible: _visibleCards, count: items.length);
+    if (next != _first) {
+      setState(() => _focusedIndex = i);
+    } else {
+      _focusedIndex = i;
+    }
+    widget.interaction.onItemFocused?.call(items[i].id);
+  }
+
   bool get _mayStep => RowHoldPacer.mayStep(RowHoldPacer.paceFor(
       _cardW + _cardGap, MediaQuery.sizeOf(context).width));
 
@@ -187,40 +209,41 @@ class _LiveRowViewState extends State<_LiveRowView> {
     final winStart = (scrollIdx - kBuf).clamp(0, items.length);
     final winEnd = (scrollIdx + _visibleCards + kBuf).clamp(0, items.length);
     final winOffX = winStart * (_cardW + _cardGap);
+    _cards.keep(winStart, winEnd, size: (_cardW, _cardH));
 
     final row = Padding(
       padding: EdgeInsets.only(left: _hPad + winOffX),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        spacing: _cardGap,
         children: [
-          for (var i = winStart; i < winEnd; i++) ...[
-            if (i > winStart) SizedBox(width: _cardGap),
-            RepaintBoundary(
-              key: ValueKey('${widget.block.pluginId}_live_$i'),
-              child: _LiveCardView(
-                focusNode: _fnAt(i),
-                title: items[i].title,
-                posterUrl: items[i].imageUrl,
-                width: _cardW,
-                height: _cardH,
-                isActuallyLive: items[i].isLive,
-                startsAt: items[i].startsAt,
-                sportCat: items[i].sportCat,
-                onTap: () => widget.interaction.onItemTap?.call(items[i].id),
-                onFocused: () {
-                  setState(() => _focusedIndex = i);
-                  widget.interaction.onItemFocused?.call(items[i].id);
-                },
-                onLeft: () => _navigateLeft(i),
-                onLeftRepeat: () => _navigateLeftRepeat(i),
-                onRight: () => _navigateRight(i),
-                onUp: widget.interaction.onNavigateUp,
-                onDown: widget.interaction.onNavigateDown,
-                onHoldChanged: widget.interaction.onNavigateHoldChanged,
-                onEsc: widget.interaction.onEsc ?? widget.interaction.onBack,
-              ),
-            ),
-          ],
+          for (var i = winStart; i < winEnd; i++)
+            _cards.at(
+                i,
+                () => RepaintBoundary(
+                      key: ValueKey('${widget.block.pluginId}_live_$i'),
+                      child: _LiveCardView(
+                        focusNode: _fnAt(i),
+                        title: items[i].title,
+                        posterUrl: items[i].imageUrl,
+                        width: _cardW,
+                        height: _cardH,
+                        isActuallyLive: items[i].isLive,
+                        startsAt: items[i].startsAt,
+                        sportCat: items[i].sportCat,
+                        onTap: () =>
+                            widget.interaction.onItemTap?.call(items[i].id),
+                        onFocused: () => _onCardFocused(i),
+                        onLeft: () => _navigateLeft(i),
+                        onLeftRepeat: () => _navigateLeftRepeat(i),
+                        onRight: () => _navigateRight(i),
+                        onUp: widget.interaction.onNavigateUp,
+                        onDown: widget.interaction.onNavigateDown,
+                        onHoldChanged: widget.interaction.onNavigateHoldChanged,
+                        onEsc: widget.interaction.onEsc ??
+                            widget.interaction.onBack,
+                      ),
+                    )),
         ],
       ),
     );

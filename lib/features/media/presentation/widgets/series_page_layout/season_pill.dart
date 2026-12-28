@@ -95,7 +95,7 @@ class _SeasonPillState extends State<_SeasonPill> {
             ),
           ),
           child: AnimatedDefaultTextStyle(
-            duration: motionDuration(const Duration(milliseconds: 150)),
+            duration: AppScale.motion(const Duration(milliseconds: 150)),
             style: TextStyle(
               color: widget.selected
                   ? AppTheme.textHigh

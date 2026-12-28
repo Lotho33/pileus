@@ -72,7 +72,7 @@ class _LiveEventLayoutState extends State<_LiveEventLayout> {
           // was written to fix for pairing/profile management (this card
           // has no friendly headline of its own, unlike ErrorRetryView
           // elsewhere, so the raw text was the *entire* message shown).
-          _error = friendlyOperationErrorMessage(e.toString());
+          _error = friendlyOperationErrorMessage(e);
         });
         _requestRetryFocus();
       }

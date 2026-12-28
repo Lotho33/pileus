@@ -1,4 +1,11 @@
-# Animazioni (BETA) — interruttore unico per l'interfaccia TV
+# Animazioni — interruttore unico per l'interfaccia TV
+
+> Aggiornamento: l'etichetta non dice più «(BETA)» e su Android TV le animazioni
+> partono accese (spente nel browser della TV e nell'interfaccia TV su desktop).
+> Con «Hardware modesto» restano solo gli scorrimenti: dissolvenze, ingrandimenti
+> e transizioni passano da `AppScale.motion`, `motionDuration` è per ciò che
+> scorre (lo controlla `test/core/low_power_motion_test.dart`). Il resto del
+> documento descrive la prima versione.
 
 Funzione nuova richiesta dal proprietario: **tutte** le animazioni dell'interfaccia
 devono poter essere disattivate da un unico interruttore, pensata per le build

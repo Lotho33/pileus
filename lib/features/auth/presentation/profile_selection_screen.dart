@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/motion.dart';
 import '../bloc/auth_bloc.dart';
 import '../../../shared/utils/back_dispatch.dart';
 import '../bloc/auth_event.dart';
@@ -25,6 +24,7 @@ import 'widgets/profile_pin_dialog.dart';
 import '../../../shared/widgets/profile_avatar_cache.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
+import '../../../shared/widgets/soft_glow.dart';
 
 class ProfileSelectionScreen extends StatefulWidget {
   const ProfileSelectionScreen({super.key});
@@ -227,15 +227,11 @@ class _ProfileSelectionViewState extends State<_ProfileSelectionView> {
         body: Stack(
           children: [
             const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(0, -0.6),
-                    radius: 1.2,
-                    colors: [Color(0x337C6AF7), Color(0x000D0D1A)],
-                  ),
-                ),
-              ),
+              child: SoftGlow(RadialGradient(
+                center: Alignment(0, -0.6),
+                radius: 1.2,
+                colors: [Color(0x337C6AF7), Color(0x000D0D1A)],
+              )),
             ),
             Center(
               child: Column(
@@ -263,7 +259,8 @@ class _ProfileSelectionViewState extends State<_ProfileSelectionView> {
                   // cardSize to change, rather than chasing the window
                   // manager's timing.
                   TweenAnimationBuilder<double>(
-                    duration: motionDuration(const Duration(milliseconds: 350)),
+                    duration:
+                        AppScale.motion(const Duration(milliseconds: 350)),
                     curve: Curves.easeOut,
                     tween: Tween<double>(end: cardSize),
                     builder: (context, animatedCardSize, _) => _ProfileRow(

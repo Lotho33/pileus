@@ -91,7 +91,7 @@ class _LiveEventPopupState extends State<_LiveEventPopup> {
           // to fix for pairing/profile management, just never ported here.
           // The network-unreachable case this rewrites is also the single
           // most common way getStreams fails.
-          _error = friendlyOperationErrorMessage(e.toString());
+          _error = friendlyOperationErrorMessage(e);
           _loaded = true;
         });
         // Same reasoning as the success path above: without this, a failed

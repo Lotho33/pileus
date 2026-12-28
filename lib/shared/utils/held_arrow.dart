@@ -21,6 +21,7 @@ class HeldArrow {
   final bool Function(LogicalKeyboardKey key) onTick;
 
   Timer? _timer;
+  Timer? _gap;
   LogicalKeyboardKey? _key;
 
   /// The arrow being held.
@@ -41,6 +42,16 @@ class HeldArrow {
     if (key == _key) stop();
   }
 
+  /// A repeat of the remote's own: they drive the steps from here on, no
+  /// more often than [interval] (some send 20 a second). False: too soon for
+  /// a step. A press of its own never asks, so quick taps all count.
+  bool repeat() {
+    leaveToRepeats();
+    if (_gap?.isActive ?? false) return false;
+    _gap = Timer(interval, () {});
+    return true;
+  }
+
   /// The remote's own repeats drive the steps from here on: only the release
   /// is still waited for.
   void leaveToRepeats() {
@@ -50,6 +61,7 @@ class HeldArrow {
 
   void stop() {
     leaveToRepeats();
+    _gap?.cancel();
     if (_key == null) return;
     _key = null;
     HardwareKeyboard.instance.removeHandler(_onKey);
