@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/db/models/device_session.dart';
+import '../../../core/db/models/local_profile.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/auth_interceptor.dart';
 import '../../../core/grpc/grpc_errors.dart' show isUnauthenticated;
+import '../../../core/theme/app_scale.dart';
 import '../../../core/utils/metrics.dart';
 import '../../../core/watch_next.dart';
 import '../../audio/audio_controller.dart';
@@ -106,6 +108,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   Duration? _splashDuration;
 
   Duration _computeSplashDuration() {
+    // Nothing is revealed with the motion off (weak box, "Animazioni" off):
+    // the lockup is complete on the first frame, so there is no animation to
+    // wait for.
+    if (AppScale.motion(minSplashDuration) == Duration.zero) {
+      return warmSplashDuration;
+    }
     try {
       final session = _repo.peekStoredSession();
       final pid = session?.lastActiveProfileId ?? '';
@@ -336,6 +344,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         getIt<PluginBloc>().add(const LoadPluginsEvent());
         getIt<ContinueWatchingBloc>().add(const LoadContinueWatchingEvent());
       }
+      // Asked now, not after the floor: the picker is what comes next, and the
+      // answer usually lands while the splash is still being held.
+      final synced = defaultProfile != null
+          ? null
+          : _repo
+              .syncProfilesFromServer()
+              .then<List<LocalProfile>?>((p) => p)
+              .catchError((_) => null);
       await floor();
       if (defaultProfile != null) {
         // The splash is meant to actually gate on the home screen being
@@ -360,9 +376,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       // before showing the list. Best-effort: a failure here must NOT bounce
       // a device with a valid session to discovery (the outer catch does
       // that), so fall back to the cached list.
-      try {
-        profiles = await _repo.syncProfilesFromServer();
-      } catch (_) {/* keep the local list */}
+      profiles = await synced ?? profiles;
       emit(ProfileSelectionRequired(profiles,
           openPinForProfileId:
               lockedDefault ? rememberedProfile.profileId : null));
