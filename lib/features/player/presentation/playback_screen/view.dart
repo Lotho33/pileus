@@ -2548,7 +2548,11 @@ class _PlaybackViewState extends State<_PlaybackView> {
                             // seek during buffering just piles more buffering on
                             // top, and toggling play/pause mid-resolve/mid-rebuffer
                             // races the engine's own state transitions.
-                            final loading = _isLoadingFor(blocState, uiState);
+                            // With the error page up nothing is on its way:
+                            // its spinner showed through, behind the title.
+                            final failed = _playbackError != null;
+                            final loading =
+                                !failed && _isLoadingFor(blocState, uiState);
                             final ready =
                                 _videoStarted && blocState is PlaybackReady;
                             // While loading, the overlay must stay on screen
@@ -2560,6 +2564,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                             // Once the video actually starts, normal
                             // show/hide-on-activity behavior takes back over.
                             final visible = _info == null &&
+                                !failed &&
                                 (loading ||
                                     (ready &&
                                         uiState.overlayVisible &&

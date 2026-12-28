@@ -20,6 +20,7 @@ import 'package:pileus/features/player/bloc/playback_state.dart';
 import 'package:pileus/features/player/engine/player_engine.dart';
 import 'package:pileus/features/player/presentation/playback_screen.dart';
 import 'package:pileus/features/settings/data/settings_repository.dart';
+import 'package:pileus/shared/widgets/pileus_spinner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Engine extends ChangeNotifier implements PlayerEngine {
@@ -216,6 +217,10 @@ void main() {
     engine.fail('Video player had error: source error');
     await tester.pump(const Duration(seconds: 7)); // grace
     expect(find.text('Riproduzione interrotta'), findsOneWidget);
+
+    // Behind it, no spinner turning: that is for something on its way.
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(PileusSpinner), findsNothing);
 
     // Still down at the first attempts.
     await tester.pump(const Duration(seconds: 3));
