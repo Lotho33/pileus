@@ -73,4 +73,49 @@ void main() {
     q.setShuffle(true);
     expect(q.shuffled, isFalse);
   });
+
+  test('queued by hand: before the rest, in the order they were added', () {
+    q.enqueue(t('x'));
+    q.enqueue(t('y'));
+    q.playNext(t('z'));
+    expect(ids(q), ['a', 'b', 'z', 'x', 'y', 'c', 'd', 'e']);
+    // Shuffling leaves them there.
+    q.setShuffle(true);
+    expect(ids(q).sublist(0, 4), ['b', 'z', 'x', 'y']);
+    q.setShuffle(false);
+    expect(ids(q), ['a', 'b', 'z', 'x', 'y', 'c', 'd', 'e']);
+    // Once played, one is like the others.
+    q.moveTo(q.next!);
+    expect(q.current!.track.id, 'z');
+    expect([for (final e in q.queued) e.track.id], ['x', 'y']);
+    // A jump ahead, or back, takes them along.
+    q.moveTo(q.entries.last);
+    expect(q.current!.track.id, 'e');
+    expect([for (final e in q.upcoming) e.track.id], ['x', 'y']);
+    q.moveTo(q.previous!);
+    expect(q.next!.track.id, 'x');
+  });
+
+  test('another album: what was queued by hand still comes first', () {
+    q.enqueue(t('x'));
+    q.set([t('1'), t('2'), t('3')], index: 1);
+    expect(ids(q), ['1', '2', 'x', '3']);
+    q.goOnWith([t('r')]);
+    expect(ids(q), ['2', 'x', 'r']);
+    q.clearQueued();
+    expect(ids(q), ['2', 'r']);
+    q.clear();
+    expect(q.queued, isEmpty);
+  });
+
+  test('queued by hand once: again it is refused, or moves up', () {
+    q.enqueue(t('x'));
+    q.enqueue(t('y'));
+    expect(q.enqueue(t('x')), isNull);
+    q.playNext(t('y'));
+    expect(ids(q), ['a', 'b', 'y', 'x', 'c', 'd', 'e']);
+    // Heard, it can be asked for again.
+    q.moveTo(q.next!);
+    expect(q.enqueue(t('y')), isNotNull);
+  });
 }

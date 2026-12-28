@@ -11,6 +11,7 @@ import '../audio_controller.dart';
 import '../audio_track.dart';
 import 'audio_actions.dart';
 import 'audio_widgets.dart';
+import 'episode.dart';
 import 'now_playing_screen.dart';
 
 /// The film pages' routes, for something to listen to: whatever sent it to
@@ -124,6 +125,7 @@ class _AudioDetailsState extends State<_AudioDetails> {
     final item = _item;
     if (item != null && item.isDir) return audioPageOf(widget.pluginId, item);
     final t = item == null ? null : AudioTrack.fromItem(widget.pluginId, item);
+    if (t != null && t.isPodcast) return EpisodeScreen(t);
     return AudioPage(title: item?.title ?? '', slivers: [
       if (_error != null)
         SliverToBoxAdapter(

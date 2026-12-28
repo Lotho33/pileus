@@ -1,313 +1,270 @@
 import 'dart:io';
 
-import 'package:fixnum/fixnum.dart' show Int64;
+import 'package:fixnum/fixnum.dart';
+// ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grpc/grpc.dart' show GrpcError;
 import 'package:pileus/core/di/injection.dart';
 import 'package:pileus/core/grpc/auth_interceptor.dart';
-import 'package:pileus/core/grpc/clients/media_client.dart'
-    hide ContinueWatchingItem;
+import 'package:pileus/core/grpc/clients/media_client.dart';
 import 'package:pileus/features/audio/audio_downloads.dart';
 import 'package:pileus/features/audio/audio_track.dart';
-import 'package:pileus/features/downloads/device/device_downloads.dart';
+import 'package:pileus/features/audio/presentation/audio_actions.dart';
+import 'package:pileus/features/audio/presentation/track_tile.dart';
 import 'package:pileus/features/media/data/media_repository.dart';
+import 'package:pileus/features/media/plugin_kinds.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-final body = Uint8List.fromList(List.generate(40000, (i) => i % 251));
-late HttpServer server;
-int port = 0;
+AudioTrack _song(int i) => AudioTrack(
+    pluginId: 'yt',
+    id: 's$i',
+    title: 'Canzone $i',
+    subtitle: 'Banda',
+    album: 'Disco',
+    albumId: 'al');
 
-/// The server side of the download: streams, options, CreateDownload and
-/// ListDownloads. The bytes themselves come from a real loopback HTTP server
-/// (the binding's fake HttpClient answers 400), never from the internet.
-class _Repo extends Fake implements MediaRepository {
-  final calls = <String>[];
-  final created = <CreateDownloadRequest>[];
-  final cancelled = <String>[];
-  final failCreate = <String, Object>{};
-  final downloads = <DownloadInfo>[];
-  DownloadOptionsResponse? options;
-  String status = 'completed';
-  double progress = 0.4;
-  String error = '';
+class _Repo extends MediaRepository {
+  _Repo(super.prefs, super.auth);
+  final asked = <CreateDownloadsRequest>[];
+  final deleted = <String>[];
+  final list = <String, DownloadInfo>{};
+  bool down = false;
+  // Songs the source answers with an error, and the server's no to all.
+  final broken = <String>{};
+  String refusal = '';
 
   @override
-  Future<StreamsResponse> getStreams(String pluginId, String mediaId,
-      {bool forceRefresh = false}) async {
-    calls.add('streams:$mediaId');
-    return StreamsResponse(
-        sources: [StreamSource(id: 'st-$mediaId', label: 'Audio')]);
+  Future<StreamsResponse> getStreams(String pluginId, String mediaId) async {
+    if (down) throw const GrpcError.unavailable();
+    if (broken.contains(mediaId)) throw const GrpcError.internal('rotto');
+    return StreamsResponse(sources: [
+      if (mediaId != 's9') StreamSource(id: '$mediaId:aac', label: 'AAC'),
+    ]);
   }
 
   @override
-  Future<DownloadOptionsResponse> getDownloadOptions(
-      String pluginId, String streamId) async {
-    calls.add('options:$streamId');
-    return options ??
-        DownloadOptionsResponse(
-            available: true,
-            variants: [DownloadVariant(id: 'v1', label: 'audio')]);
-  }
-
-  @override
-  Future<DownloadInfo> createDownload(CreateDownloadRequest r) async {
-    calls.add('create:${r.mediaId}');
-    if (failCreate[r.mediaId] case final e?) throw e;
-    created.add(r);
-    final info = DownloadInfo(
-      downloadId: 'dl-${r.mediaId}',
-      pluginId: r.pluginId,
-      mediaId: r.mediaId,
-      title: r.title,
-      status: status,
-      progress: progress,
-      error: error,
-      fileUrl: 'http://127.0.0.1:$port/audio/${r.mediaId}.m4a',
-      fileBytes: Int64(body.length),
-      container: 'm4a',
-    );
-    downloads.add(info);
-    return info;
+  Future<CreateDownloadsResponse> createDownloads(
+      CreateDownloadsRequest r) async {
+    if (refusal.isNotEmpty) throw GrpcError.resourceExhausted(refusal);
+    asked.add(r);
+    for (final i in r.items) {
+      list['d-${i.mediaId}'] = DownloadInfo(
+          downloadId: 'd-${i.mediaId}',
+          pluginId: r.pluginId,
+          mediaId: i.mediaId,
+          title: i.title,
+          status: 'queued');
+    }
+    return CreateDownloadsResponse(
+        downloads: [for (final i in r.items) list['d-${i.mediaId}']!]);
   }
 
   @override
   Future<ListDownloadsResponse> listDownloads() async {
-    calls.add('list');
-    return ListDownloadsResponse(downloads: downloads);
+    if (down) throw const GrpcError.unavailable();
+    return ListDownloadsResponse(downloads: list.values);
   }
 
   @override
-  Future<bool> cancelDownload(String downloadId) async {
-    cancelled.add(downloadId);
+  Future<bool> deleteDownload(String id) async {
+    deleted.add(id);
+    list.remove(id);
     return true;
   }
-}
 
-AudioTrack song(String id, {String album = ''}) => AudioTrack(
-    pluginId: 'yt',
-    id: id,
-    title: 'Titolo $id',
-    cover: 'http://x/cover.jpg',
-    album: album.isEmpty ? 'Album $id' : album);
-
-AudioTrack episode(String id) => AudioTrack(
-    pluginId: 'pod',
-    id: id,
-    title: 'Puntata $id',
-    mediaType: 'podcast',
-    showId: 'show-1',
-    subtitle: 'Il podcast');
-
-Future<void> _waitUntil(bool Function() done, String what) async {
-  final deadline = DateTime.now().add(const Duration(seconds: 10));
-  while (!done()) {
-    if (DateTime.now().isAfter(deadline)) {
-      throw StateError('timeout attendendo: $what');
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-  }
+  @override
+  Future<bool> ackDownloadFetched(String id) async => true;
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  HttpOverrides.global = null;
-
-  final ad = AudioDownloads.instance;
-  late Directory dir;
+  final d = AudioDownloads.instance;
+  final auth = AuthInterceptor();
   late _Repo repo;
+  late Directory dir;
+  late HttpServer server;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final interceptor = AuthInterceptor()..setCredentials('jwt-a', 'A');
-    getIt
-      ..registerSingleton<SharedPreferences>(prefs)
-      ..registerSingleton<AuthInterceptor>(interceptor)
-      ..registerSingleton<MediaRepository>(repo = _Repo());
-
-    dir = await Directory.systemTemp.createTemp('pileus_audio_dl');
+    HttpOverrides.global = null;
+    dir = await Directory.systemTemp.createTemp('audio_dl');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('plugins.flutter.io/path_provider'),
-      (call) async =>
-          call.method == 'getApplicationSupportDirectory' ? dir.path : null,
-    );
-
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (_) async => dir.path);
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    port = server.port;
-    server.listen((req) async {
-      req.response
-        ..statusCode = HttpStatus.ok
-        ..contentLength = body.length
-        ..add(body);
-      await req.response.close();
+    server.listen((r) {
+      r.response
+        ..contentLength = 5
+        ..add([1, 2, 3, 4, 5])
+        ..close();
     });
-
-    ad
-      ..pollInterval = const Duration(milliseconds: 10)
-      ..maxPollFailures = 4;
-  });
-
-  tearDown(() async {
-    await server.close(force: true);
-    for (final d in repo.downloads) {
-      await DeviceDownloads.instance.cancel(d.downloadId);
-    }
-    await dir.delete(recursive: true);
+    SharedPreferences.setMockInitialValues({});
     await getIt.reset();
+    final prefs = await SharedPreferences.getInstance();
+    auth.setCredentials('jwt', 'anna');
+    getIt
+      ..registerSingleton<SharedPreferences>(prefs)
+      ..registerSingleton<AuthInterceptor>(auth)
+      ..registerSingleton<MediaRepository>(repo = _Repo(prefs, auth));
+    d
+      ..resetForTest()
+      ..pollEvery = const Duration(milliseconds: 20);
+  });
+  tearDown(() async {
+    d.resetForTest();
+    await server.close(force: true);
+    await dir.delete(recursive: true);
   });
 
-  test('annullato sul server: finisce come errore, non resta in corso',
+  void ready(String id) => repo.list['d-$id'] = (repo.list['d-$id']!.clone()
+    ..status = 'completed'
+    ..container = 'm4a'
+    ..fileBytes = Int64(5)
+    ..fileUrl = 'http://127.0.0.1:${server.port}/$id');
+
+  Future<void> until(bool Function() ok) async {
+    for (var i = 0; i < 150 && !ok(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(ok(), isTrue);
+  }
+
+  test('a song: asked for, copied here, played from here, taken away',
       () async {
-    repo.status = 'canceled';
-    await expectLater(
-        ad.download(song('c1')), throwsA(isA<AudioDownloadException>()));
-    expect(ad.state(song('c1')).phase, AudioDownloadPhase.failed);
-    expect(ad.watching, isFalse);
-  });
-
-  test('due tocchi insieme fanno una richiesta sola', () async {
-    await Future.wait([ad.download(song('c2')), ad.download(song('c2'))]);
-    expect(repo.calls.where((c) => c == 'create:c2'), hasLength(1));
-  });
-
-  test('rimosso mentre scarica: torna assente, non fallito', () async {
-    repo.status = 'running';
-    final d = ad.download(song('c3'));
-    await _waitUntil(() => ad.state(song('c3')).isInProgress, 'in corso');
-    await ad.remove(song('c3'));
-    await d;
-    expect(ad.state(song('c3')).phase, AudioDownloadPhase.absent);
-    expect(repo.cancelled, contains('dl-c3'));
-  });
-
-  test('scarica, copia sul telefono e poi non tiene nessun timer', () async {
-    final t = song('a', album: 'Disco');
-    await ad.download(t);
-
-    expect(ad.state(t).phase, AudioDownloadPhase.downloaded);
-    final path = ad.localPath(t);
-    expect(path, isNotNull);
-    expect(File(path!).existsSync(), isTrue);
-    // Nothing is left polling once the file is here.
-    expect(ad.watching, isFalse);
-
-    // The request carries the track's own id and its display metadata.
-    final r = repo.created.single;
-    expect(r.pluginId, 'yt');
-    expect(r.streamId, 'st-a');
-    expect(r.variantId, 'v1');
-    expect(r.mediaId, 'a');
-    expect(r.title, 'Titolo a');
-    expect(r.poster, 'http://x/cover.jpg');
-    expect(r.seriesTitle, 'Disco');
-    // A second tap does nothing: it is already on the device.
-    await ad.download(t);
-    expect(repo.created.length, 1);
-  });
-
-  test(
-      'una puntata di podcast porta lo show come padre e il podcast come serie',
-      () async {
-    final t = episode('e1');
-    await ad.download(t);
-    final r = repo.created.single;
-    expect(r.parentId, 'show-1');
-    expect(r.seriesTitle, 'Il podcast');
-  });
-
-  test('lo stato passa da "sul server" con avanzamento a "scaricato"',
-      () async {
-    repo.status = 'running';
-    repo.progress = 0.4;
-    final t = song('b');
-    final done = ad.download(t);
-    await _waitUntil(
-        () =>
-            ad.state(t).phase == AudioDownloadPhase.onServer &&
-            ad.state(t).progress == 0.4,
-        'avanzamento dal server');
-    expect(ad.watching, isTrue);
-
-    repo.downloads.single.status = 'completed';
-    await done;
-    expect(ad.state(t).phase, AudioDownloadPhase.downloaded);
-    expect(ad.watching, isFalse);
-  });
-
-  test('il server che dice "non scaricabile" lascia il suo motivo', () async {
-    repo.options = DownloadOptionsResponse(
-        available: false, unavailableReason: 'Solo in streaming');
-    final t = song('c');
-    await expectLater(
-        ad.download(t),
-        throwsA(isA<AudioDownloadException>()
-            .having((e) => e.reason, 'reason', 'Solo in streaming')));
-    expect(ad.state(t).error, 'Solo in streaming');
-    expect(ad.state(t).phase, AudioDownloadPhase.failed);
-    expect(repo.created, isEmpty);
-    expect(ad.watching, isFalse);
-  });
-
-  test('downloadAll salta chi c\'è già e continua dopo un errore', () async {
-    final a = song('a');
-    final b = song('b');
-    final c = song('c');
-    await ad.download(a);
-    repo.failCreate['b'] = 'il server ha rifiutato';
-
-    await ad.downloadAll([a, b, c]);
-
-    expect([for (final r in repo.created) r.mediaId], ['a', 'c']);
-    expect(ad.state(b).phase, AudioDownloadPhase.failed);
-    expect(ad.state(b).error, 'il server ha rifiutato');
-    expect(ad.state(c).phase, AudioDownloadPhase.downloaded);
-    expect(ad.watching, isFalse);
-  });
-
-  test('la copia è del profilo che l\'ha richiesta', () async {
-    final t = song('d');
-    await ad.download(t);
-    expect(ad.localPath(t), isNotNull);
-
-    getIt<AuthInterceptor>().setCredentials('jwt-b', 'B');
-    expect(ad.localPath(t), isNull);
-    expect(ad.state(t).phase, AudioDownloadPhase.absent);
-
-    getIt<AuthInterceptor>().setCredentials('jwt-a', 'A');
-    expect(ad.localPath(t), isNotNull);
-  });
-
-  test('la copia non parte per il profilo sbagliato e riprende al ritorno',
-      () async {
-    repo.status = 'running';
-    final t = song('f');
-    final done = ad.download(t);
-    await _waitUntil(
-        () => ad.state(t).phase == AudioDownloadPhase.onServer, 'sul server');
-
-    // Il server termina mentre l'utente è passato al profilo B.
-    getIt<AuthInterceptor>().setCredentials('jwt-b', 'B');
-    repo.downloads.single.status = 'completed';
-    await Future<void>.delayed(const Duration(milliseconds: 80));
-    expect(ad.localPath(t), isNull);
-    expect(DeviceDownloads.instance.localCopies(), isEmpty);
-
-    getIt<AuthInterceptor>().setCredentials('jwt-a', 'A');
-    await done;
-    expect(ad.localPath(t), isNotNull);
-    expect(DeviceDownloads.instance.localCopies().single.profileId, 'A');
-  });
-
-  test('remove cancella il file e lo stato', () async {
-    final t = song('e');
-    await ad.download(t);
-    final path = ad.localPath(t)!;
-    await ad.remove(t);
+    final t = _song(1);
+    expect(d.request([t]), 1);
+    expect(d.stateOf(t), AudioDownloadState.waiting);
+    expect(d.request([t]), 0, reason: 'already on its way');
+    await until(() => repo.asked.isNotEmpty);
+    final item = repo.asked.single.items.single;
+    expect((item.streamId, item.parentId, item.seriesTitle),
+        ('s1:aac', 'al', 'Disco'));
+    expect(d.fileFor(t), isNull);
+    ready('s1');
+    await until(() => d.stateOf(t) == AudioDownloadState.ready);
+    final path = d.fileFor(t)!;
+    expect(path, endsWith('.m4a'));
+    expect(File(path).lengthSync(), 5);
+    // With no server, after a restart.
+    repo.down = true;
+    d.resetForTest();
+    expect(d.fileFor(t), path);
+    expect(d.tracksOf('yt').single.album, 'Disco');
+    // Another profile has its own.
+    auth.setCredentials('jwt', 'bruno');
+    expect(d.stateOf(t), AudioDownloadState.none);
+    expect(d.tracksOf('yt'), isEmpty);
+    auth.setCredentials('jwt', 'anna');
+    await d.remove(t);
+    expect(d.stateOf(t), AudioDownloadState.none);
     expect(File(path).existsSync(), isFalse);
-    expect(ad.localPath(t), isNull);
-    expect(ad.state(t).phase, AudioDownloadPhase.absent);
-    // Un download già completato non viene annullato sul server.
-    expect(repo.cancelled, isEmpty);
+    expect(repo.deleted, ['d-s1']);
+  });
+
+  test('a long playlist goes in pieces; one without a source fails alone',
+      () async {
+    expect(d.request([for (var i = 0; i < 45; i++) _song(i)]), 45);
+    await until(() => repo.asked.length == 3);
+    expect([for (final r in repo.asked) r.items.length], [19, 20, 5]);
+    expect(d.stateOf(_song(9)), AudioDownloadState.failed);
+    expect(d.stateOf(_song(44)), AudioDownloadState.waiting);
+  });
+
+  test('no server: it waits, and goes on after a restart', () async {
+    repo.down = true;
+    final t = _song(1);
+    d.request([t]);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(d.stateOf(t), AudioDownloadState.waiting);
+    expect(repo.asked, isEmpty);
+    d.resetForTest();
+    repo.down = false;
+    expect(d.stateOf(t), AudioDownloadState.waiting);
+    await until(() => repo.asked.length == 1);
+  });
+
+  test('given up by the server: said, and can be asked again', () async {
+    final t = _song(1);
+    d.request([t]);
+    await until(() => repo.asked.isNotEmpty);
+    repo.list['d-s1'] = repo.list['d-s1']!.clone()..status = 'failed';
+    await until(() => d.stateOf(t) == AudioDownloadState.failed);
+    expect(d.request([t]), 1);
+    await until(() => repo.asked.length == 2);
+  });
+
+  test('an album is listed in its own order, the last request first', () {
+    d.request([_song(1), _song(2), _song(3)]);
+    d.request([_song(7), _song(8)]);
+    List<String> ids() => [for (final t in d.tracksOf('yt')) t.id];
+    expect(ids(), ['s7', 's8', 's1', 's2', 's3']);
+    d.resetForTest(); // a restart
+    expect(ids(), ['s7', 's8', 's1', 's2', 's3']);
+  });
+
+  test('a song that answers with an error doesn\'t hold back the others',
+      () async {
+    repo.broken.add('s1');
+    d.request([_song(1), _song(2)]);
+    await until(() => repo.asked.isNotEmpty);
+    expect(repo.asked.first.items.single.mediaId, 's2');
+    await until(() => d.stateOf(_song(1)) == AudioDownloadState.failed);
+    expect(d.errorOf(_song(1)), 'rotto');
+    expect(d.stateOf(_song(2)), AudioDownloadState.waiting);
+  });
+
+  test('the server says no: it stops asking, and its reason is kept',
+      () async {
+    repo.refusal = 'Spazio finito';
+    d.request([_song(1)]);
+    await until(() => d.stateOf(_song(1)) == AudioDownloadState.failed);
+    d.resetForTest(); // a restart
+    expect(d.errorOf(_song(1)), 'Spazio finito');
+    repo.refusal = '';
+    expect(d.request([_song(1)]), 1);
+    await until(() => repo.asked.length == 1);
+    expect(d.errorOf(_song(1)), '');
+  });
+
+  test('left halfway: it goes on once the profile is in', () async {
+    repo.down = true;
+    d.request([_song(1)]);
+    d.resetForTest();
+    repo.down = false;
+    await d.resumePending();
+    await until(() => repo.asked.length == 1);
+  });
+
+  testWidgets('the menu offers it only where the plugin does', (tester) async {
+    d.pollEvery = const Duration(minutes: 1);
+    final t = _song(1);
+    Future<void> menu() async {
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Builder(
+                builder: (context) => TrackTile(
+                    track: t, onMenu: () => showTrackSheet(context, t))))));
+    await menu();
+    expect(find.text('Scarica'), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 700)));
+    PluginKinds.of(
+        PluginInfo(pluginId: 'yt', capabilities: ['music', 'download']));
+    await menu();
+    await tester.tap(find.text('Scarica'));
+    await tester.pumpAndSettle();
+    expect(find.text('Download avviato'), findsOneWidget);
+    expect(find.byIcon(Icons.downloading_rounded), findsOneWidget);
+    d.resetForTest();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 }

@@ -57,6 +57,12 @@ class AudioSessionHandler extends BaseAudioHandler with SeekHandler {
         id: '${t.pluginId}/${t.id}',
         title: t.title,
         artist: t.subtitle,
+        // What a car shows under the title, with the artist.
+        album: t.isPodcast
+            ? t.subtitle
+            : t.album.isEmpty
+                ? null
+                : t.album,
         duration: duration > Duration.zero ? duration : null,
         artUri: t.cover.isEmpty
             ? null

@@ -50,7 +50,15 @@ class PluginKinds {
         _key, jsonEncode({for (final e in known.entries) e.key: e.value.name}));
   }
 
+  static final _downloads = <String>{};
+
+  /// Its songs and episodes can be kept on the device.
+  static bool canDownload(String pluginId) => _downloads.contains(pluginId);
+
   static MediaKind of(PluginInfo p) {
+    p.capabilities.contains('download')
+        ? _downloads.add(p.pluginId)
+        : _downloads.remove(p.pluginId);
     MediaKind? kind;
     if (p.capabilities.contains('music')) {
       kind = MediaKind.music;
@@ -91,5 +99,8 @@ class PluginKinds {
           : ofId(pluginId) == MediaKind.music ||
               ofId(pluginId) == MediaKind.podcast;
 
-  static void resetForTest() => _known = null;
+  static void resetForTest() {
+    _known = null;
+    _downloads.clear();
+  }
 }

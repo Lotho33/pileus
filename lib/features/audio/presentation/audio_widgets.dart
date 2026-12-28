@@ -8,6 +8,7 @@ import '../../media/my_list.dart';
 import '../audio_controller.dart';
 import '../audio_track.dart';
 import 'audio_actions.dart';
+import 'audio_motion.dart';
 import 'mini_player.dart';
 import 'track_tile.dart';
 
@@ -77,6 +78,17 @@ class ListCover extends StatelessWidget {
         ),
         child:
             Icon(Icons.favorite_rounded, color: Colors.white, size: size * .42),
+      );
+    }
+    if (item.id == kDownloadedId) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            color: const Color(0xFF1F6B57)),
+        child:
+            Icon(Icons.download_rounded, color: Colors.white, size: size * .46),
       );
     }
     return AudioCover(item.posterUrl,
@@ -259,6 +271,7 @@ class TrackSliver extends StatelessWidget {
         itemBuilder: (_, i) => TrackTile(
           track: tracks[i],
           number: numbered ? i + 1 : null,
+          swipe: true,
           onTap: () => onTap(tracks, i),
           onMenu: () => showTrackSheet(context, tracks[i]),
         ),
@@ -294,9 +307,12 @@ class BigPlayButton extends StatelessWidget {
                 backgroundColor: AppTheme.primary,
                 foregroundColor: Colors.white),
             iconSize: 34,
-            icon: Icon(here && c.playing
-                ? Icons.pause_rounded
-                : Icons.play_arrow_rounded),
+            icon: PopIcon(
+                here && c.playing
+                    ? Icons.pause_rounded
+                    : Icons.play_arrow_rounded,
+                color: tracks.isEmpty ? AppTheme.textLow : Colors.white,
+                size: 34),
           ),
         );
       },
@@ -358,9 +374,10 @@ class SaveButton extends StatelessWidget {
             onPressed: run,
             tooltip: on ? 'Togli dalla libreria' : 'Aggiungi alla libreria',
             iconSize: 28,
-            icon: Icon(
+            icon: PopIcon(
                 on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                color: on ? AppTheme.primary : AppTheme.textMid),
+                color: on ? AppTheme.primary : AppTheme.textMid,
+                size: 28),
           );
         },
       );
@@ -372,6 +389,38 @@ class AudioLoading extends StatelessWidget {
   Widget build(BuildContext context) => const Padding(
       padding: EdgeInsets.all(40),
       child: Center(child: CircularProgressIndicator()));
+}
+
+/// Rows of songs on their way: the shape of the results they stand in for.
+class AudioRowsSkeleton extends StatelessWidget {
+  final int rows;
+  const AudioRowsSkeleton({super.key, this.rows = 10});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bar(double w, double h) => Container(
+        width: w,
+        height: h,
+        decoration: BoxDecoration(
+            color: AppTheme.surface, borderRadius: BorderRadius.circular(4)));
+    return ListView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(top: 6),
+      itemCount: rows,
+      itemBuilder: (_, i) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 7, 16, 7),
+        child: Row(children: [
+          bar(58, 58),
+          const SizedBox(width: 13),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            bar(130 + (i * 37) % 70, 13),
+            const SizedBox(height: 9),
+            bar(90 + (i * 23) % 40, 11),
+          ]),
+        ]),
+      ),
+    );
+  }
 }
 
 class AudioMessage extends StatelessWidget {

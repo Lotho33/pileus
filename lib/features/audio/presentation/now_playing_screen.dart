@@ -3,11 +3,13 @@ import 'dart:math' as math;
 
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../../core/motion.dart';
+import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/utils/tap_guard.dart';
 import '../../media/data/media_repository.dart';
@@ -17,10 +19,11 @@ import '../audio_controller.dart';
 import '../audio_queue.dart';
 import '../audio_track.dart';
 import '../lyrics.dart';
-import 'artist_screen.dart';
 import 'audio_actions.dart';
+import 'audio_motion.dart';
 import 'audio_widgets.dart';
 import 'cover_art.dart';
+import 'episode.dart';
 import 'mini_player.dart';
 import 'track_tile.dart';
 
@@ -67,8 +70,25 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     super.dispose();
   }
 
+  // At the top the page itself follows the finger down, and closes.
   bool _onScroll(ScrollNotification n) {
-    if (n.metrics.axis != Axis.vertical) return false;
+    if (n.metrics.axis != Axis.vertical || n.depth != 0) return false;
+    final route = ModalRoute.of(context);
+    if (route is NowPlayingRoute) {
+      final height = MediaQuery.sizeOf(context).height;
+      if (n is OverscrollNotification &&
+          n.overscroll < 0 &&
+          n.dragDetails != null) {
+        route.drag(-n.overscroll, height);
+      } else if (n is ScrollUpdateNotification &&
+          n.dragDetails != null &&
+          route.dragged) {
+        route.drag(-(n.scrollDelta ?? 0), height);
+      } else if (n is ScrollEndNotification) {
+        route.release(n.dragDetails?.primaryVelocity ?? 0);
+      }
+      return false;
+    }
     if (n is ScrollStartNotification) _pulled = 0;
     if (n is OverscrollNotification &&
         n.overscroll < 0 &&
@@ -124,7 +144,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                           _ArtistCard(key: ValueKey(t.artistId), track: t),
                         const SizedBox(height: 24),
                       ] else if (t.notes.isNotEmpty)
-                        _NotesCard(t.notes),
+                        _NotesCard(t),
                     ],
                   ),
                 ),
@@ -149,6 +169,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   Widget _top(AudioTrack t) {
     final from = t.isPodcast ? t.subtitle : _c.context;
+    final source = t.isPodcast
+        ? t.showId.isEmpty
+            ? null
+            : showItem(t)
+        : _c.source;
     return Row(children: [
       IconButton(
         onPressed: () => Navigator.of(context).maybePop(),
@@ -157,23 +182,30 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             color: AppTheme.textHigh, size: 32),
       ),
       Expanded(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(from.isEmpty ? 'In riproduzione' : 'IN RIPRODUZIONE DA',
-              maxLines: 1,
-              style: TextStyle(
-                  color: AppTheme.textMid,
-                  fontSize: from.isEmpty ? 13 : 10.5,
-                  letterSpacing: from.isEmpty ? 0 : .8,
-                  fontWeight: FontWeight.w600)),
-          if (from.isNotEmpty)
-            Text(from,
+        // Back to the playlist, album or show it plays from.
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: source == null
+              ? null
+              : () => openAudioItem(context, t.pluginId, source),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(from.isEmpty ? 'In riproduzione' : 'IN RIPRODUZIONE DA',
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    color: AppTheme.textHigh,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700)),
-        ]),
+                style: TextStyle(
+                    color: AppTheme.textMid,
+                    fontSize: from.isEmpty ? 13 : 10.5,
+                    letterSpacing: from.isEmpty ? 0 : .8,
+                    fontWeight: FontWeight.w600)),
+            if (from.isNotEmpty)
+              Text(from,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: AppTheme.textHigh,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700)),
+          ]),
+        ),
       ),
       IconButton(
         onPressed: () => showTrackSheet(context, t),
@@ -189,31 +221,50 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: AppTheme.textHigh,
-                      fontSize: 21,
-                      height: 1.2,
-                      fontWeight: FontWeight.w800)),
-              const SizedBox(height: 3),
+              // The title leads to the album (or the episode), the name below
+              // to the artist (or the show).
               GestureDetector(
-                onTap: t.isPodcast || t.artistId.isEmpty
-                    ? null
-                    : () => pushAudioPage(
-                        context,
-                        ArtistScreen(
-                            pluginId: t.pluginId,
-                            artistId: t.artistId,
-                            name: t.subtitle)),
-                child: Text(
-                    t.isPodcast ? formatEpisodeDate(t.airDate) : t.subtitle,
-                    maxLines: 1,
+                behavior: HitTestBehavior.opaque,
+                onTap: () => t.isPodcast
+                    ? pushAudioPage(context, EpisodeScreen(t))
+                    : openAlbumOf(context, t),
+                child: Text(t.title,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        color: AppTheme.textMid, fontSize: 15.5)),
+                        color: AppTheme.textHigh,
+                        fontSize: 21,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800)),
               ),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: (t.isPodcast ? t.showId : t.artistId).isEmpty
+                    ? null
+                    : () => openAudioItem(context, t.pluginId,
+                        t.isPodcast ? showItem(t) : artistItem(t)),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 3, bottom: 4),
+                  child: Text(t.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: AppTheme.textMid, fontSize: 15.5)),
+                ),
+              ),
+              if (t.albumShown.isNotEmpty)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => openAlbumOf(context, t),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(t.albumShown,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: AppTheme.textLow, fontSize: 13)),
+                  ),
+                ),
             ]),
           ),
           FavouriteButton(track: t),
@@ -371,12 +422,30 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   }
 
   void _speedSheet() => _choices('Velocità', [
-        for (final v in const [0.8, 1.0, 1.2, 1.5, 1.8, 2.0])
+        for (final v in const [
+          .5,
+          .8,
+          1.0,
+          1.1,
+          1.2,
+          1.3,
+          1.5,
+          1.8,
+          2.0,
+          2.5,
+          3.0
+        ])
           (speedLabel(v), _c.speed == v, () => _c.setSpeed(v)),
+        if (AudioController.canSkipSilence)
+          (
+            'Accorcia i silenzi',
+            _c.skipSilence,
+            () => _c.setSkipSilence(!_c.skipSilence)
+          ),
       ]);
 
   void _sleepSheet() => _choices('Timer di spegnimento', [
-        for (final m in const [15, 30, 45, 60])
+        for (final m in const [5, 10, 15, 30, 45, 60])
           ('$m minuti', false, () => _c.sleep(Duration(minutes: m))),
         (
           _c.track?.isPodcast ?? false
@@ -424,13 +493,17 @@ class FavouriteButton extends StatelessWidget {
           if (!MyList.instance.supported) return const SizedBox.shrink();
           final on = MyList.instance.contains(track.pluginId, track.id);
           return IconButton(
-            onPressed: () => toggleFavourite(
-                ScaffoldMessenger.of(context), track.pluginId, track.toItem()),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              toggleFavourite(ScaffoldMessenger.of(context), track.pluginId,
+                  track.toItem());
+            },
             tooltip: on ? 'Togli dai preferiti' : 'Aggiungi ai preferiti',
             iconSize: size,
-            icon: Icon(
+            icon: PopIcon(
                 on ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                color: on ? AppTheme.primary : AppTheme.textHigh),
+                color: on ? AppTheme.primary : AppTheme.textHigh,
+                size: size),
           );
         },
       );
@@ -703,8 +776,8 @@ class _ArtistCardState extends State<_ArtistCard> {
 }
 
 class _NotesCard extends StatelessWidget {
-  final String notes;
-  const _NotesCard(this.notes);
+  final AudioTrack track;
+  const _NotesCard(this.track);
 
   @override
   Widget build(BuildContext context) => _Card(
@@ -714,10 +787,12 @@ class _NotesCard extends StatelessWidget {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('In questo episodio', style: _cardTitle),
+            if (track.airDate.isNotEmpty)
+              Text(formatEpisodeDate(track.airDate),
+                  style:
+                      const TextStyle(color: AppTheme.textMid, fontSize: 12.5)),
             const SizedBox(height: 8),
-            Text(notes,
-                style: const TextStyle(
-                    color: AppTheme.textMid, fontSize: 14, height: 1.5)),
+            EpisodeNotes(track: track, notes: track.notes),
           ]),
         ),
       );
@@ -850,6 +925,8 @@ class _SeekRowState extends State<_SeekRow> {
   }
 }
 
+/// What comes next: first what was queued by hand, then the rest of the
+/// album or playlist.
 class _QueueList extends StatelessWidget {
   const _QueueList();
 
@@ -862,70 +939,96 @@ class _QueueList extends StatelessWidget {
         final now = c.track;
         if (now == null) return const SizedBox.shrink();
         final next = c.queue.upcoming;
-        Widget label(String s) => Align(
-              alignment: Alignment.centerLeft,
+        final mine = next.takeWhile((e) => e.queued).length;
+        Widget label(String s, {Widget? action}) => SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                child: Text(s,
-                    style: const TextStyle(
-                        color: AppTheme.textLow,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700)),
-              ),
-            );
-        return Column(children: [
-          if (!now.isPodcast)
-            SwitchListTile(
-              dense: true,
-              title: const Text('Riproduzione automatica',
-                  style: TextStyle(color: AppTheme.textHigh, fontSize: 14)),
-              subtitle: const Text('Brani simili quando la coda finisce',
-                  style: TextStyle(color: AppTheme.textLow, fontSize: 12)),
-              value: c.autoplay,
-              onChanged: c.setAutoplay,
-            ),
-          label('In riproduzione'),
-          TrackTile(track: now),
-          label(next.isEmpty ? 'La coda finisce qui' : 'Dopo'),
-          Expanded(
-            child: ReorderableListView.builder(
-              itemCount: next.length,
-              onReorderItem: c.moveUpcoming,
-              itemBuilder: (_, i) => Dismissible(
-                key: ObjectKey(next[i]),
-                direction: DismissDirection.endToStart,
-                background: const ColoredBox(
-                  color: Color(0xFFB3261E),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Padding(
-                      padding: EdgeInsets.only(right: 20),
-                      child: Icon(Icons.delete_outline, color: Colors.white),
-                    ),
-                  ),
-                ),
-                onDismissed: (_) => c.removeFromQueue(next[i]),
+                padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
                 child: Row(children: [
                   Expanded(
-                    child: TrackTile(
-                        track: next[i].track, onTap: () => c.jumpTo(next[i])),
+                    child: Text(s,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: AppTheme.textHigh,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700)),
                   ),
-                  ReorderableDragStartListener(
-                    index: i,
-                    child: const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Icon(Icons.drag_handle_rounded,
-                          color: AppTheme.textLow),
-                    ),
-                  ),
+                  if (action != null) action,
                 ]),
               ),
+            );
+        return CustomScrollView(slivers: [
+          label('In riproduzione'),
+          SliverToBoxAdapter(child: TrackTile(track: now)),
+          if (mine > 0) ...[
+            label('In coda',
+                action: TextButton(
+                    onPressed: c.clearQueued, child: const Text('Svuota'))),
+            _rows(c, next, 0, mine),
+          ],
+          if (next.length > mine)
+            label(c.context.isEmpty ? 'Prossimi' : 'Prossimi da: ${c.context}')
+          else if (next.isEmpty)
+            label('La coda finisce qui'),
+          _rows(c, next, mine, next.length),
+          if (!now.isPodcast)
+            SliverToBoxAdapter(
+              child: SwitchListTile(
+                dense: true,
+                title: const Text('Riproduzione automatica',
+                    style: TextStyle(color: AppTheme.textHigh, fontSize: 14)),
+                subtitle: const Text('Brani simili quando la coda finisce',
+                    style: TextStyle(color: AppTheme.textLow, fontSize: 12)),
+                value: c.autoplay,
+                onChanged: c.setAutoplay,
+              ),
             ),
-          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 20)),
         ]);
       },
     );
   }
+
+  Widget _rows(AudioController c, List<QueueEntry> next, int from, int to) =>
+      SliverReorderableList(
+        itemCount: to - from,
+        onReorderStart: (_) => HapticFeedback.mediumImpact(),
+        onReorderItem: (a, b) => c.moveUpcoming(from + a, from + b),
+        itemBuilder: (_, i) {
+          final e = next[from + i];
+          return Dismissible(
+            key: ObjectKey(e),
+            direction: DismissDirection.endToStart,
+            background: const ColoredBox(
+              color: Color(0xFFB3261E),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: EdgeInsets.only(right: 20),
+                  child: Icon(Icons.delete_outline, color: Colors.white),
+                ),
+              ),
+            ),
+            onDismissed: (_) => c.removeFromQueue(e),
+            child: Material(
+              color: AppTheme.surface,
+              child: Row(children: [
+                Expanded(
+                  child: TrackTile(track: e.track, onTap: () => c.jumpTo(e)),
+                ),
+                ReorderableDragStartListener(
+                  index: i,
+                  child: const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Icon(Icons.drag_handle_rounded,
+                        color: AppTheme.textLow),
+                  ),
+                ),
+              ]),
+            ),
+          );
+        },
+      );
 }
 
 /// The words, following the song when they carry the timing: the line being
@@ -1027,7 +1130,10 @@ class _LyricsViewState extends State<LyricsView> {
       // the one it goes to.
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 120),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // Its own layer: following the song moves it, without repainting it.
+        child: RepaintBoundary(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           for (var i = 0; i < l.lines.length; i++)
             GestureDetector(
               key: _keys[i],
@@ -1036,8 +1142,8 @@ class _LyricsViewState extends State<LyricsView> {
                   l.lines[i].at == null ? null : () => _c.seek(l.lines[i].at!),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(
-                  l.lines[i].text.isEmpty && l.synced ? '♪' : l.lines[i].text,
+                child: AnimatedDefaultTextStyle(
+                  duration: AppScale.motion(const Duration(milliseconds: 250)),
                   style: TextStyle(
                     fontSize: l.synced ? 24 : 17,
                     height: 1.3,
@@ -1046,10 +1152,13 @@ class _LyricsViewState extends State<LyricsView> {
                     color:
                         !l.synced || i <= _line ? Colors.white : Colors.white38,
                   ),
+                  child: Text(l.lines[i].text.isEmpty && l.synced
+                      ? '♪'
+                      : l.lines[i].text),
                 ),
               ),
             ),
-        ]),
+        ])),
       ),
     );
   }

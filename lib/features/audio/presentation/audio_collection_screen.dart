@@ -5,18 +5,21 @@ import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../../core/grpc/grpc_errors.dart';
+import '../../../core/motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/utils/tap_guard.dart';
 import '../../media/data/media_repository.dart';
 import '../../media/my_list.dart';
 import '../audio_controller.dart';
-import '../audio_downloads.dart';
 import '../audio_history.dart';
+import '../audio_downloads.dart';
 import '../audio_playlists.dart';
 import '../audio_track.dart';
 import 'audio_actions.dart';
+import 'audio_library.dart' show AudioChip;
 import 'audio_widgets.dart';
 import 'cover_art.dart';
+import 'episode.dart';
 import 'mini_player.dart';
 import 'track_tile.dart';
 
@@ -36,6 +39,9 @@ class AudioCollectionScreen extends StatefulWidget {
   const AudioCollectionScreen.liked(this.pluginId, {super.key})
       : item = null,
         playlistId = null;
+  const AudioCollectionScreen.downloaded(this.pluginId, {super.key})
+      : item = null,
+        playlistId = kDownloadedId;
   const AudioCollectionScreen.own(this.pluginId, String this.playlistId,
       {super.key})
       : item = null;
@@ -54,17 +60,36 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
   String _title = '';
   String _cover = '';
   bool _aboutOpen = false;
+  // Podcast: which episodes, and from which end.
+  bool _toHear = false;
+  bool _oldest = false;
+  // The title in the bar, once the large one has scrolled away.
+  final _scrolled = ValueNotifier(false);
 
   bool get _remote => widget.item != null;
+  bool get _downloaded => widget.playlistId == kDownloadedId;
   bool get _podcast => widget.item?.mediaType == 'podcast';
 
   @override
   void initState() {
     super.initState();
-    if (widget.playlistId != null) _openOwn();
+    if (widget.playlistId != null && !_downloaded) _openOwn();
     if (!_remote) return;
     _load();
     if (_podcast) _loadAbout();
+  }
+
+  @override
+  void dispose() {
+    _scrolled.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
+      _scrolled.value = n.metrics.pixels > 250;
+    }
+    return false;
   }
 
   Future<void> _load() async {
@@ -121,16 +146,17 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
   Widget build(BuildContext context) {
     if (_remote) return _page(widget.item!, _tracks);
     return ListenableBuilder(
-      listenable: Listenable.merge([MyList.instance, AudioPlaylists.instance]),
+      listenable: Listenable.merge(
+          [MyList.instance, AudioPlaylists.instance, AudioDownloads.instance]),
       builder: (context, _) {
         final id = widget.playlistId;
         if (id == null) {
-          return _page(likedItem(), [
-            for (final i in MyList.instance.forPlugin(widget.pluginId))
-              if (i.mediaType == 'music')
-                if (MyList.toCatalogItem(i) case final c when !c.isDir)
-                  AudioTrack.fromItem(widget.pluginId, c)
-          ]);
+          return _page(likedItem(), likedSongs(widget.pluginId));
+        }
+        if (_downloaded) {
+          final tracks = AudioDownloads.instance.tracksOf(widget.pluginId);
+          return _page(
+              downloadedItem(tracks.firstOrNull?.isPodcast ?? false), tracks);
         }
         final own = AudioPlaylists.instance.find(id);
         if (own == null) {
@@ -160,49 +186,62 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
         AudioGrid(pluginId: widget.pluginId, items: _dirs),
       ]);
     }
-    // What the tint never touches: built once and handed to CoverTint as its
-    // `child`, which the fade passes through instead of rebuilding at each of
-    // its steps. Only the app bar and the gradient above it depend on it.
-    final below = <Widget>[
-      ..._list(shown, tracks, own),
-      const SliverToBoxAdapter(child: SizedBox(height: 24)),
-    ];
+    // Made once, not at each step of the tint's fade.
+    final header = RepaintBoundary(child: _header(shown, tracks, own));
+    final list = _list(shown, tracks, own);
     return WithMiniPlayer(
       child: Scaffold(
         backgroundColor: AppTheme.bg,
         body: CoverTint(
           url: cover,
-          builder: (context, tint, child) {
-            final top = item.id == kLikedId ? const Color(0xFF46359E) : tint;
-            return CustomScrollView(slivers: [
-              SliverAppBar(
-                pinned: true,
-                backgroundColor: Color.lerp(top, AppTheme.bg, .25),
-                surfaceTintColor: Colors.transparent,
-                foregroundColor: AppTheme.textHigh,
-                title: Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700)),
-                actions: [if (own != null) _ownMenu(own)],
-              ),
-              SliverToBoxAdapter(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color.lerp(top, AppTheme.bg, .25)!, AppTheme.bg],
+          builder: (context, tint, _) {
+            final top = switch (item.id) {
+              kLikedId => const Color(0xFF46359E),
+              kDownloadedId => const Color(0xFF1F6B57),
+              _ => tint,
+            };
+            return NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: CustomScrollView(slivers: [
+                  SliverAppBar(
+                    pinned: true,
+                    backgroundColor: Color.lerp(top, AppTheme.bg, .25),
+                    surfaceTintColor: Colors.transparent,
+                    foregroundColor: AppTheme.textHigh,
+                    title: ValueListenableBuilder(
+                      valueListenable: _scrolled,
+                      builder: (_, on, child) => AnimatedOpacity(
+                          opacity: on ? 1 : 0,
+                          duration:
+                              motionDuration(const Duration(milliseconds: 160)),
+                          child: child),
+                      child: Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w700)),
+                    ),
+                    actions: [if (own != null) _ownMenu(own)],
+                  ),
+                  SliverToBoxAdapter(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color.lerp(top, AppTheme.bg, .25)!,
+                            AppTheme.bg
+                          ],
+                        ),
+                      ),
+                      child: header,
                     ),
                   ),
-                  child: child,
-                ),
-              ),
-              ...below,
-            ]);
+                  ...list,
+                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                ]));
           },
-          child: _header(shown, tracks, own),
         ),
       ),
     );
@@ -221,6 +260,15 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
                 .where((s) => s.isNotEmpty)
                 .join(' · ');
     final list = tracks ?? const <AudioTrack>[];
+    // An album's artist is one tap away; a collection of several has none.
+    final by = audioKindOf(item) == 'album'
+        ? list
+            .where((t) =>
+                t.artistId.isNotEmpty &&
+                (subtitle.contains(t.subtitle) ||
+                    list.every((x) => x.artistId == t.artistId)))
+            .firstOrNull
+        : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 8, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -234,7 +282,7 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
                     blurRadius: 28,
                     offset: Offset(0, 10))
               ]),
-              child: item.id == kLikedId
+              child: item.id == kLikedId || item.id == kDownloadedId
                   ? ListCover(item, size: 200)
                   : FullCover(item.posterUrl, size: 220, podcast: _podcast),
             ),
@@ -247,12 +295,25 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
                 fontSize: 25,
                 height: 1.15,
                 fontWeight: FontWeight.w800)),
-        if (subtitle.isNotEmpty && own == null) ...[
-          const SizedBox(height: 6),
+        if (by != null)
+          InkWell(
+            onTap: () =>
+                openAudioItem(context, widget.pluginId, artistItem(by)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(by.subtitle,
+                  style: const TextStyle(
+                      color: AppTheme.textHigh,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700)),
+            ),
+          ),
+        if (subtitle.isNotEmpty && own == null && subtitle != by?.subtitle) ...[
+          SizedBox(height: by == null ? 6 : 0),
           Text(subtitle,
-              style: const TextStyle(
-                  color: AppTheme.textHigh,
-                  fontSize: 14,
+              style: TextStyle(
+                  color: by == null ? AppTheme.textHigh : AppTheme.textMid,
+                  fontSize: by == null ? 14 : 12.5,
                   fontWeight: FontWeight.w600)),
         ],
         if (facts.isNotEmpty) ...[
@@ -266,11 +327,13 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
         else
           Row(children: [
             if (_remote) SaveButton(pluginId: widget.pluginId, item: item),
+            IconButton(
+              onPressed: () => showListSheet(context, widget.pluginId, item),
+              tooltip: 'Altro',
+              icon:
+                  const Icon(Icons.more_vert_rounded, color: AppTheme.textMid),
+            ),
             const Spacer(),
-            // An album and a playlist can be taken whole; a podcast is taken
-            // episode by episode, from its own rows.
-            DownloadAllButton(tracks: list),
-            const SizedBox(width: 6),
             ShuffleButton(tracks: list, source: item),
             const SizedBox(width: 6),
             BigPlayButton(tracks: list, source: item),
@@ -310,38 +373,76 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
                 '«Aggiungi a una playlist».'
             : _remote
                 ? 'Nessun contenuto'
-                : 'Tocca il cuore su un brano per trovarlo qui.'))
+                : _downloaded
+                    ? 'Qui trovi quello che scarichi su questo dispositivo.'
+                    : 'Tocca il cuore su un brano per trovarlo qui.'))
       ];
     }
     if (own != null) return [_ownList(item, own, tracks)];
+    if (_podcast) return _episodes(tracks);
     final album = audioKindOf(item) == 'album';
-    Widget rows(Map<String, EpisodeProgress> done) => SliverList.builder(
-          itemCount: tracks.length,
-          itemBuilder: (_, i) => TrackTile(
-            track: tracks[i],
-            number: album ? i + 1 : null,
-            // Every song of an album has the same one.
-            showCover: !album,
-            progress: done[tracks[i].id],
-            onTap: () => _podcast
-                ? playAudio(context, [tracks[i]])
-                : playAudio(context, tracks, index: i, source: item),
-            onMenu: () => showTrackSheet(context, tracks[i]),
-          ),
-        );
-    // Only a podcast has a position to read back, and only its rows move with
-    // playback: everywhere else each row is already marked by the listener it
-    // has, so rebuilding the whole list on a pause or a buffering would read
-    // the positions and throw the result away.
-    if (!_podcast) return [rows(const <String, EpisodeProgress>{})];
-    // Rebuilt on play/pause: the episode's progress moves with it.
     return [
-      ListenableBuilder(
-        listenable: AudioController.instance,
-        builder: (context, _) => rows(AudioHistory.positions(widget.pluginId)),
+      SliverList.builder(
+        itemCount: tracks.length,
+        itemBuilder: (_, i) => TrackTile(
+          track: tracks[i],
+          number: album ? i + 1 : null,
+          // Every song of an album has the same one.
+          showCover: !album,
+          swipe: true,
+          onTap: () => playAudio(context, tracks, index: i, source: item),
+          onMenu: () => showTrackSheet(context, tracks[i]),
+        ),
       ),
     ];
   }
+
+  List<Widget> _episodes(List<AudioTrack> tracks) => [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 8, 0),
+            child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  AudioChip(
+                      label: 'Da ascoltare',
+                      on: _toHear,
+                      onTap: () => setState(() => _toHear = !_toHear)),
+                  TextButton.icon(
+                    onPressed: () => setState(() => _oldest = !_oldest),
+                    style:
+                        TextButton.styleFrom(foregroundColor: AppTheme.textMid),
+                    icon: const Icon(Icons.swap_vert_rounded, size: 20),
+                    label: Text(_oldest ? 'Meno recenti' : 'Più recenti'),
+                  ),
+                ]),
+          ),
+        ),
+        // Rebuilt on play/pause: the episode's progress moves with it.
+        ListenableBuilder(
+          listenable: Listenable.merge(
+              [AudioController.instance, AudioHistory.changes]),
+          builder: (context, _) {
+            final heard = AudioHistory.positions(widget.pluginId);
+            final shown = [
+              for (final t in _oldest ? tracks.reversed : tracks)
+                if (!_toHear || !(heard[t.id]?.done ?? false)) t
+            ];
+            if (shown.isEmpty) {
+              return const SliverToBoxAdapter(
+                  child: AudioMessage('Li hai ascoltati tutti.'));
+            }
+            return SliverList.builder(
+              itemCount: shown.length,
+              itemBuilder: (_, i) => EpisodeTile(
+                  key: ValueKey(shown[i].id),
+                  track: shown[i],
+                  progress: heard[shown[i].id]),
+            );
+          },
+        ),
+      ];
 
   // ── the user's own playlist ───────────────────────────────────────────────
 
@@ -363,6 +464,7 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
               Expanded(
                 child: TrackTile(
                   track: t,
+                  swipe: true,
                   onTap: () =>
                       playAudio(context, tracks, index: i, source: item),
                   onMenu: () => showTrackSheet(context, t,
@@ -438,66 +540,11 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
       AudioHistory.forgetList(own.pluginId, '$kPlaylistPrefix${own.id}');
       nav.pop();
     } else {
-      // Rifiutato dal server: la playlist è già al suo posto, e chi ha
-      // confermato deve saperlo invece di riprovare da zero.
+      // Refused by the server: the playlist is back in its place already, and
+      // whoever confirmed has to know instead of trying again from scratch.
       messenger.showSnackBar(const SnackBar(
           behavior: SnackBarBehavior.floating,
           content: Text('Non è stato possibile eliminare la playlist')));
     }
-  }
-}
-
-/// "Scarica tutto" for an album or a playlist: nothing at all where the
-/// device cannot keep files or on the TV/desktop UIs, "Già scaricato" (and
-/// not offered again) once every track is here, and the server's own reason
-/// when it refuses.
-class DownloadAllButton extends StatelessWidget {
-  final List<AudioTrack> tracks;
-
-  const DownloadAllButton({super.key, required this.tracks});
-
-  @override
-  Widget build(BuildContext context) {
-    final d = AudioDownloads.instance;
-    if (!d.offersDownload || tracks.isEmpty) return const SizedBox.shrink();
-    return ListenableBuilder(
-      listenable: d,
-      builder: (context, _) {
-        final states = [for (final t in tracks) d.state(t)];
-        final done = states.every((s) => s.isDownloaded);
-        final busy = states.any((s) => s.isInProgress);
-        return IconButton(
-          onPressed: done || busy ? null : () => _all(context, tracks),
-          tooltip: done
-              ? 'Già scaricato'
-              : busy
-                  ? 'Download in corso'
-                  : 'Scarica tutto',
-          iconSize: 28,
-          color: done ? AppTheme.primary : AppTheme.textMid,
-          disabledColor: AppTheme.textLow,
-          icon:
-              Icon(done ? Icons.download_done_rounded : Icons.download_rounded),
-        );
-      },
-    );
-  }
-
-  Future<void> _all(BuildContext context, List<AudioTrack> tracks) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final d = AudioDownloads.instance;
-    await d.downloadAll(tracks);
-    if (!context.mounted) return;
-    final ok = tracks.where((t) => d.state(t).isDownloaded).length;
-    final bad = tracks
-        .map(d.state)
-        .where((s) => s.phase == AudioDownloadPhase.failed)
-        .toList();
-    final text = bad.isEmpty
-        ? (ok == 1 ? 'Un brano sul telefono' : '$ok brani sul telefono')
-        : bad.first.error;
-    messenger.showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text(text.isEmpty ? 'Download non riuscito' : text)));
   }
 }

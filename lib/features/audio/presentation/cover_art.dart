@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../../core/motion.dart';
+import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/image_sizing.dart';
 
@@ -18,15 +19,16 @@ final _youtube =
     RegExp(r'^(https://i\d?\.ytimg\.com/vi(?:_webp)?/[^/]+/)[^/?]+(\.\w+)');
 
 /// The same picture as large as its host gives it. Lists carry thumbnails:
-/// across a whole phone they are a blur.
-String fullCoverUrl(String url) {
+/// across a whole phone they are a blur. [side]: how large, where the host
+/// can choose.
+String fullCoverUrl(String url, {int side = 1200}) {
   if (url.contains('googleusercontent.com') || url.contains('ggpht.com')) {
     return url
-        .replaceFirst(_google, '=w1200-h1200-l90-rj')
-        .replaceFirst(_googleSquare, '=s1200');
+        .replaceFirst(_google, '=w$side-h$side-l90-rj')
+        .replaceFirst(_googleSquare, '=s$side');
   }
   if (url.contains('mzstatic.com')) {
-    return url.replaceFirstMapped(_apple, (m) => '/1200x1200bb.${m[3]}');
+    return url.replaceFirstMapped(_apple, (m) => '/${side}x${side}bb.${m[3]}');
   }
   final yt = _youtube.firstMatch(url);
   if (yt != null) return '${yt[1]}maxresdefault${yt[2]}';
@@ -48,7 +50,8 @@ class FullCover extends StatelessWidget {
   /// through the server they would be compressed a second time. The others may
   /// link originals of several MB, and the web needs the server's CORS.
   static String _source(String url, int px) {
-    final full = fullCoverUrl(url);
+    // A TV's cover is half the size: a quarter to decode.
+    final full = fullCoverUrl(url, side: px <= 600 ? 600 : 1200);
     return !kIsWeb && full != url ? full : posterSrc(full, px);
   }
 
@@ -200,9 +203,11 @@ class _CoverTintState extends State<CoverTint> {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
         tween: ColorTween(end: _tint),
-        duration: motionDuration(const Duration(milliseconds: 450)),
+        duration: AppScale.motion(const Duration(milliseconds: 450)),
         builder: (context, c, child) =>
             widget.builder(context, c ?? _tint, child),
-        child: widget.child,
+        // Its own layer: the fade repaints the colour behind, not the page.
+        child:
+            widget.child == null ? null : RepaintBoundary(child: widget.child),
       );
 }

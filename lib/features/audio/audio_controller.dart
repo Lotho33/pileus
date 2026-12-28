@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/di/injection.dart';
 import '../../core/grpc/auth_interceptor.dart';
+import '../../core/grpc/clients/media_client.dart' show CatalogItem;
 import '../../core/grpc/grpc_errors.dart';
 import '../../core/perf_profile.dart' show tvUi;
 import '../../core/utils/perf_log.dart';
@@ -86,11 +87,16 @@ class AudioController extends ChangeNotifier {
   // What is being played from ("Playlist · Rock"), for the top of the page.
   String _context = '';
   String get context => _context;
+
+  /// The album, playlist or artist of [context], to go back to it.
+  CatalogItem? get source => _source;
+  CatalogItem? _source;
   // Songs whose radio was already added, or can't be: asked once each.
   final _extended = <String>{};
 
   static const _kSpeed = 'podcast_speed';
   static const _kAutoplay = 'audio_autoplay';
+  static const _kSilence = 'podcast_skip_silence';
   static SharedPreferences? get _prefs =>
       getIt.isRegistered<SharedPreferences>()
           ? getIt<SharedPreferences>()
@@ -128,6 +134,23 @@ class AudioController extends ChangeNotifier {
   double get speed =>
       track?.isPodcast ?? false ? _prefs?.getDouble(_kSpeed) ?? 1 : 1;
 
+  /// Podcasts, on Android only: the pauses between words are cut short.
+  bool get skipSilence => _prefs?.getBool(_kSilence) ?? false;
+  static bool get canSkipSilence =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  void setSkipSilence(bool on) {
+    _prefs?.setBool(_kSilence, on);
+    _applySilence();
+    _changed();
+  }
+
+  void _applySilence() {
+    if (!canSkipSilence) return;
+    unawaited(_player
+        ?.setSkipSilenceEnabled(skipSilence && (track?.isPodcast ?? false))
+        .catchError((Object _) {}));
+  }
+
   /// Similar songs go on when the queue ends.
   bool get autoplay => _prefs?.getBool(_kAutoplay) ?? true;
   void setAutoplay(bool on) {
@@ -142,8 +165,7 @@ class AudioController extends ChangeNotifier {
   Duration get position =>
       _loading || _loaded == null ? _startAt : _player?.position ?? _startAt;
   Duration get duration {
-    // Nothing on the player yet: it still holds the finished track.
-    final d = _loading || _loaded == null ? null : _player?.duration;
+    final d = _loading ? null : _player?.duration;
     return d != null && d > Duration.zero
         ? d
         : track?.duration ?? Duration.zero;
@@ -203,13 +225,12 @@ class AudioController extends ChangeNotifier {
       {int index = 0,
       bool shuffle = false,
       Duration? from,
-      String context = ''}) async {
+      String context = '',
+      CatalogItem? source}) async {
     if (tracks.isEmpty) return;
     _saveProgress();
-    // "At the end of this track" was about the track being left. A timer set
-    // for a time stays: who falls asleep to music may still change the album.
-    _sleepAtEnd = false;
     _context = context;
+    _source = source;
     _extended.clear();
     queue.set(tracks, index: index, shuffle: shuffle);
     PluginKinds.note(tracks[index].pluginId, tracks[index].mediaType);
@@ -263,6 +284,7 @@ class AudioController extends ChangeNotifier {
       if (songs.isEmpty || queue.current != entry) return false;
       queue.repeat = AudioRepeat.off;
       _context = context;
+      _source = null;
       _extended.clear();
       queue.goOnWith(songs);
       _queueChanged();
@@ -374,17 +396,29 @@ class AudioController extends ChangeNotifier {
     _queueChanged();
   }
 
-  void addToQueue(AudioTrack t) {
+  /// After the song playing, before the rest of its album or playlist.
+  /// Returns what was queued, to take it back: not those waiting there
+  /// already. null: nothing was playing, so it plays now.
+  List<QueueEntry>? addToQueue(List<AudioTrack> tracks) {
+    if (tracks.isEmpty) return const [];
     if (!active) {
-      play([t]);
-      return;
+      play(tracks);
+      return null;
     }
-    queue.addAll([t]);
+    final added = [for (final t in tracks) queue.enqueue(t)].nonNulls.toList();
+    _queueChanged();
+    return added;
+  }
+
+  void clearQueued() {
+    queue.clearQueued();
     _queueChanged();
   }
 
-  void removeFromQueue(QueueEntry e) {
-    queue.remove(e);
+  void removeFromQueue(QueueEntry e) => removeAllFromQueue([e]);
+
+  void removeAllFromQueue(Iterable<QueueEntry> entries) {
+    entries.forEach(queue.remove);
     _queueChanged();
   }
 
@@ -535,15 +569,44 @@ class AudioController extends ChangeNotifier {
     _finishedEpisode = false;
     _skipped = 0;
     unawaited(_player?.setSpeed(speed));
+    _applySilence();
     _applyRepeat();
     if (!t.isPodcast) AudioHistory.addRecent(t);
     unawaited(_extend());
+    unawaited(_findAlbum(entry));
     _heartbeat?.cancel();
     _heartbeat = t.isPodcast
         ? Timer.periodic(const Duration(seconds: 15), (_) {
             if (playing) _saveProgress();
           })
         : null;
+  }
+
+  /// How long a song plays before its album is looked for: whoever skips
+  /// through a list doesn't need it.
+  @visibleForTesting
+  Duration albumAfter = const Duration(seconds: 1);
+
+  /// A song from a search, or liked long ago, doesn't say its album; its
+  /// radio, which starts from the song itself, does.
+  Future<void> _findAlbum(QueueEntry entry) async {
+    final t = entry.track;
+    if (t.isPodcast || t.album.isNotEmpty || t.radioId.isEmpty) return;
+    await Future<void>.delayed(albumAfter);
+    if (queue.current != entry) return;
+    try {
+      final r = await getIt<MediaRepository>()
+          .browse(t.pluginId, t.radioId, '', cache: true);
+      final same = tracksOf(t.pluginId, r.items)
+          .where((x) => x.id == t.id && x.album.isNotEmpty)
+          .firstOrNull;
+      if (same == null || queue.current != entry) return;
+      entry.track = t.withAlbumOf(same);
+      AudioHistory.addRecent(entry.track);
+      _changed();
+    } catch (_) {
+      // Only a name: the song plays on without it.
+    }
   }
 
   void _fail(Object e, {bool auto = false}) {
@@ -600,7 +663,7 @@ class AudioController extends ChangeNotifier {
   /// gone or emptied (a copy that never finished) is not "downloaded": the
   /// network path is the one that still works.
   Future<AudioSource?> _localSource(QueueEntry entry) async {
-    final path = AudioDownloads.instance.localPath(entry.track);
+    final path = AudioDownloads.instance.fileFor(entry.track);
     if (path == null) return null;
     try {
       if (await localFileLength(path) <= 0) return null;
@@ -792,6 +855,22 @@ class AudioController extends ChangeNotifier {
     final a = mine.savedAt, b = other.savedAt;
     if (a != null && b != null) return b.isAfter(a) ? other : mine;
     return other.position > mine.position ? other : mine;
+  }
+
+  /// "Segna come ascoltato" and back.
+  void markListened(AudioTrack t, bool listened) {
+    if (listened) {
+      final d =
+          t.duration > Duration.zero ? t.duration : const Duration(minutes: 1);
+      AudioHistory.savePosition(t, d, d);
+    } else {
+      AudioHistory.forgetPosition(t);
+    }
+    AudioHistory.changes.value++;
+    unawaited(getIt<MediaRepository>()
+        .deleteProgress(providerID: t.pluginId, playableID: t.id)
+        .then((_) => _reloadContinue())
+        .catchError((Object _) {}));
   }
 
   void _saveProgress({bool ended = false}) {

@@ -11,6 +11,8 @@ import '../audio_controller.dart';
 import '../audio_downloads.dart';
 import '../audio_history.dart';
 import '../audio_track.dart';
+import 'audio_motion.dart';
+import 'episode.dart' show episodeFacts;
 
 /// A square cover: cropped to fill (a music video's still is 16:9).
 class AudioCover extends StatelessWidget {
@@ -68,6 +70,10 @@ class TrackTile extends StatelessWidget {
   /// Instead of the usual second line: an album or a show in a list.
   final String? caption;
   final bool showCover;
+
+  /// Dragged sideways it goes to the queue. Not where the list itself is
+  /// dragged that way.
+  final bool swipe;
   const TrackTile(
       {super.key,
       required this.track,
@@ -75,6 +81,7 @@ class TrackTile extends StatelessWidget {
       this.onMenu,
       this.number,
       this.showCover = true,
+      this.swipe = false,
       this.progress,
       this.caption});
 
@@ -82,32 +89,17 @@ class TrackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = track;
     final p = progress;
-    final left = p == null || p.done ? Duration.zero : p.duration - p.position;
     final meta = caption != null
         ? [caption!]
         : t.isPodcast
-            ? [
-                formatEpisodeDate(t.airDate),
-                if (p?.done ?? false)
-                  'Ascoltato'
-                else if (left > Duration.zero)
-                  'Restano ${formatEpisodeLength(left)}'
-                else
-                  formatEpisodeLength(t.duration),
-              ]
+            ? [episodeFacts(t, p)]
             : [
                 t.subtitle,
                 if (t.duration > Duration.zero) formatTrackTime(t.duration),
               ];
-    return ListenableBuilder(
-      listenable: Listenable.merge(
-          [AudioController.instance.nowPlaying, AudioDownloads.instance]),
+    final row = ListenableBuilder(
+      listenable: AudioController.instance.nowPlaying,
       builder: (context, _) {
-        // What is on this device (and what is on its way) is marked next to
-        // the title; nothing where downloading isn't offered at all.
-        final dl = AudioDownloads.instance.offersDownload
-            ? AudioDownloads.instance.state(t)
-            : AudioDownloadState.absent;
         final now = AudioController.instance.track;
         final on = now?.id == t.id && now?.pluginId == t.pluginId;
         return InkWell(
@@ -119,14 +111,22 @@ class TrackTile extends StatelessWidget {
               if (number != null)
                 SizedBox(
                   width: 28,
-                  child: Text('$number',
-                      style: const TextStyle(
-                          color: AppTheme.textLow,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700)),
+                  child: on && !showCover
+                      ? const Align(
+                          alignment: Alignment.centerLeft,
+                          child: PlayingBars(size: 16))
+                      : Text('$number',
+                          style: const TextStyle(
+                              color: AppTheme.textLow,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700)),
                 ),
               if (showCover) ...[
-                AudioCover(t.cover, size: 50, radius: 6, podcast: t.isPodcast),
+                PlayingCover(
+                    on: on,
+                    size: 50,
+                    child: AudioCover(t.cover,
+                        size: 50, radius: 6, podcast: t.isPodcast)),
                 const SizedBox(width: 12),
               ],
               Expanded(
@@ -134,37 +134,25 @@ class TrackTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(children: [
-                      Expanded(
-                        child: Text(t.title,
-                            maxLines: t.isPodcast ? 2 : 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color:
-                                    on ? AppTheme.primary : AppTheme.textHigh,
-                                fontSize: 14,
-                                height: 1.25,
-                                fontWeight: FontWeight.w600)),
-                      ),
-                      if (dl.isDownloaded)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 5),
-                          child: Icon(Icons.download_done_rounded,
-                              size: 14, color: AppTheme.primary),
-                        )
-                      else if (dl.isInProgress)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 5),
-                          child: Icon(Icons.download_rounded,
-                              size: 14, color: AppTheme.textMid),
-                        ),
-                    ]),
-                    const SizedBox(height: 2),
-                    Text(meta.where((s) => s.isNotEmpty).join(' · '),
-                        maxLines: 1,
+                    Text(t.title,
+                        maxLines: t.isPodcast ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: AppTheme.textLow, fontSize: 12)),
+                        style: TextStyle(
+                            color: on ? AppTheme.primary : AppTheme.textHigh,
+                            fontSize: 14,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Row(children: [
+                      DownloadMark(t),
+                      Flexible(
+                        child: Text(meta.where((s) => s.isNotEmpty).join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: AppTheme.textLow, fontSize: 12)),
+                      ),
+                    ]),
                     if (p != null && !p.done)
                       Padding(
                         padding: const EdgeInsets.only(top: 6, right: 12),
@@ -191,5 +179,68 @@ class TrackTile extends StatelessWidget {
         );
       },
     );
+    return swipe ? SwipeToQueue(track: t, child: row) : row;
   }
+}
+
+/// Before a track's second line: it is on this device, or on its way.
+class DownloadMark extends StatelessWidget {
+  final AudioTrack track;
+  const DownloadMark(this.track, {super.key});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: AudioDownloads.instance,
+        builder: (_, __) {
+          final (icon, color, label) =
+              switch (AudioDownloads.instance.stateOf(track)) {
+            AudioDownloadState.none => (null, AppTheme.textLow, ''),
+            AudioDownloadState.waiting => (
+                Icons.downloading_rounded,
+                AppTheme.textMid,
+                'Download in corso'
+              ),
+            AudioDownloadState.ready => (
+                Icons.download_done_rounded,
+                AppTheme.primary,
+                'Scaricato'
+              ),
+            AudioDownloadState.failed => (
+                Icons.error_outline_rounded,
+                const Color(0xFFFFB4AB),
+                'Download non riuscito'
+              ),
+          };
+          return icon == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(right: 5),
+                  child:
+                      Icon(icon, size: 15, color: color, semanticLabel: label));
+        },
+      );
+}
+
+/// A row's cover, with the moving bars over it while it plays.
+class PlayingCover extends StatelessWidget {
+  final bool on;
+  final double size;
+  final Widget child;
+  const PlayingCover(
+      {super.key, required this.on, required this.size, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        child,
+        if (on)
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(5)),
+              child: Center(
+                  child: PlayingBars(size: size * .38, color: Colors.white)),
+            ),
+          ),
+      ]);
 }

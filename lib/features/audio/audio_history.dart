@@ -60,14 +60,29 @@ class AudioHistory {
     if (key != null) _prefs?.setString(key, jsonEncode(value));
   }
 
-  static List<AudioTrack> recent(String pluginId) {
-    final list = _read('recent', pluginId);
-    if (list is! List) return const [];
-    return [
-      for (final j in list)
-        if (AudioTrack.fromJson(pluginId, j) case final t?) t
-    ];
+  // What was last made of a stored text: the lists ask on every rebuild, the
+  // episode rows once each, and reading 300 positions takes a while.
+  static final _made = <String, (String, Object)>{};
+  static T _once<T extends Object>(
+      String kind, String pluginId, T none, T Function(Object? json) make) {
+    final key = _key(kind, pluginId);
+    final raw = key == null ? null : _prefs?.getString(key);
+    if (raw == null) return none;
+    if (_made[key] case (final r, final T v) when r == raw) return v;
+    final v = make(_read(kind, pluginId));
+    _made[key!] = (raw, v);
+    return v;
   }
+
+  static List<AudioTrack> recent(String pluginId) => _once(
+      'recent',
+      pluginId,
+      const [],
+      (list) => List.unmodifiable([
+            if (list is List)
+              for (final j in list)
+                if (AudioTrack.fromJson(pluginId, j) case final t?) t
+          ]));
 
   static void addRecent(AudioTrack t) {
     final next = [
@@ -136,36 +151,22 @@ class AudioHistory {
     return m is Map<String, dynamic> ? m : {};
   }
 
-  // The resume points of one plugin for one profile, already decoded: the
-  // track lists ask for them once per row on every rebuild, and reading the
-  // store per row meant a full jsonDecode of up to maxPositions episodes to
-  // look up a single key. The row's text is kept beside the decoded map, so
-  // a row replaced behind our back is still seen; the key carries the
-  // profile, so a switch never serves another profile's map. The map handed
-  // out is shared: read it, never write to it.
-  static final Map<String, (String?, Map<String, EpisodeProgress>)>
-      _positionsMemo = {};
-
-  static Map<String, EpisodeProgress> positions(String pluginId) {
-    final key = _key('positions', pluginId);
-    final raw = key == null ? null : _prefs?.getString(key);
-    final memo = key == null ? null : _positionsMemo[key];
-    if (memo != null && memo.$1 == raw) return memo.$2;
-    final m = _decode(raw);
-    final src = m is Map<String, dynamic> ? m : const <String, dynamic>{};
-    final out = {
-      for (final e in src.entries)
-        if (e.value case [final int p, final int d, ...final rest])
-          e.key: EpisodeProgress(
-              Duration(seconds: p),
-              Duration(seconds: d),
-              rest.firstOrNull is int
-                  ? DateTime.fromMillisecondsSinceEpoch(rest.first as int)
-                  : null)
-    };
-    if (key != null) _positionsMemo[key] = (raw, out);
-    return out;
-  }
+  static Map<String, EpisodeProgress> positions(String pluginId) => _once(
+      'positions',
+      pluginId,
+      const {},
+      (m) => Map.unmodifiable({
+            if (m is Map<String, dynamic>)
+              for (final e in m.entries)
+                if (e.value case [final int p, final int d, ...final rest])
+                  e.key: EpisodeProgress(
+                      Duration(seconds: p),
+                      Duration(seconds: d),
+                      rest.firstOrNull is int
+                          ? DateTime.fromMillisecondsSinceEpoch(
+                              rest.first as int)
+                          : null)
+          }));
 
   static void savePosition(AudioTrack t, Duration position, Duration duration,
       {DateTime? savedAt}) {
@@ -180,6 +181,9 @@ class AudioHistory {
     }
     _write('positions', t.pluginId, m);
   }
+
+  static void forgetPosition(AudioTrack t) =>
+      _write('positions', t.pluginId, _positions(t.pluginId)..remove(t.id));
 }
 
 class EpisodeProgress {

@@ -5,13 +5,15 @@ import '../../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/media_type.dart';
 import '../../media/my_list.dart';
+import '../audio_controller.dart';
 import '../audio_downloads.dart';
 import '../audio_playlists.dart';
 import '../audio_track.dart';
 import 'audio_actions.dart';
+import 'audio_motion.dart';
 import 'audio_widgets.dart';
 import 'mini_player.dart';
-import 'track_tile.dart';
+import 'track_tile.dart' show PlayingCover;
 
 /// "La tua libreria" of one plugin: liked songs, own playlists, saved albums
 /// and playlists, artists followed. For podcasts, the shows followed and the
@@ -41,7 +43,7 @@ class _AudioLibraryState extends State<AudioLibrary> {
   ];
 
   static String _group(CatalogItem i) => switch (audioKindOf(i)) {
-        'liked' || 'own_playlist' || 'playlist' => 'playlist',
+        'liked' || 'downloaded' || 'own_playlist' || 'playlist' => 'playlist',
         final k => k,
       };
 
@@ -75,17 +77,19 @@ class _AudioLibraryState extends State<AudioLibrary> {
         ]),
         builder: (context, _) {
           final id = widget.pluginId;
-          // What this device already has: songs and episodes that play with
-          // no network at all, in the audio player (never the video one).
-          final offline = AudioDownloads.instance.onDevice(pluginId: id);
           final saved = [
             for (final i in MyList.instance.forPlugin(id))
               if (isAudioMediaType(i.mediaType)) MyList.toCatalogItem(i)
           ];
+          final downloaded = [
+            if (AudioDownloads.instance.tracksOf(id).isNotEmpty)
+              downloadedItem(widget.podcast)
+          ];
           final all = widget.podcast
-              ? saved
+              ? [...downloaded, ...saved]
               : [
                   likedItem(),
+                  ...downloaded,
                   for (final p in AudioPlaylists.instance.all(id))
                     ownPlaylistItem(p),
                   for (final i in saved)
@@ -137,46 +141,9 @@ class _AudioLibraryState extends State<AudioLibrary> {
               itemBuilder: (context, i) => AudioListRow(
                   pluginId: id, item: shown[i], caption: _caption(shown[i])),
             ),
-            if (offline.isNotEmpty) ...[
-              const SliverToBoxAdapter(child: _OfflineHeader()),
-              SliverList.builder(
-                itemCount: offline.length,
-                itemBuilder: (context, i) => TrackTile(
-                  track: offline[i],
-                  onTap: () => playAudio(context, offline, index: i),
-                  onMenu: () => showTrackSheet(context, offline[i]),
-                ),
-              ),
-            ],
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ]);
         },
-      );
-}
-
-/// The title of the "Scaricati" section: what is on this device and plays
-/// with no network. Nothing here is a movie, so the rows are the audio ones
-/// (square cover, audio player).
-class _OfflineHeader extends StatelessWidget {
-  const _OfflineHeader();
-
-  @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.fromLTRB(16, 24, 16, 6),
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Scaricati',
-                  style: TextStyle(
-                      color: AppTheme.textHigh,
-                      fontSize: 18,
-                      height: 1.2,
-                      fontWeight: FontWeight.w800)),
-              SizedBox(height: 2),
-              Text('Su questo telefono, si ascoltano anche senza rete',
-                  style: TextStyle(color: AppTheme.textLow, fontSize: 12)),
-            ]),
       );
 }
 
@@ -207,7 +174,8 @@ class AudioChip extends StatelessWidget {
       );
 }
 
-/// A list (album, artist, show…) as a row.
+/// A list (album, artist, show…) as a row; a song too, which can then be
+/// dragged to the queue.
 class AudioListRow extends StatelessWidget {
   final String pluginId;
   final CatalogItem item;
@@ -219,15 +187,29 @@ class AudioListRow extends StatelessWidget {
       required this.caption});
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) {
+    final row = ValueListenableBuilder(
+      valueListenable: AudioController.instance.nowPlaying,
+      builder: (context, now, _) => _row(context,
+          !item.isDir && now.$1?.id == item.id && now.$1?.pluginId == pluginId),
+    );
+    return item.isDir
+        ? row
+        : SwipeToQueue(track: AudioTrack.fromItem(pluginId, item), child: row);
+  }
+
+  void _menu(BuildContext context) => item.isDir
+      ? showListSheet(context, pluginId, item)
+      : showTrackSheet(context, AudioTrack.fromItem(pluginId, item));
+
+  Widget _row(BuildContext context, bool on) => InkWell(
         onTap: () => openAudioItem(context, pluginId, item),
-        onLongPress: () => item.isDir
-            ? showListSheet(context, pluginId, item)
-            : showTrackSheet(context, AudioTrack.fromItem(pluginId, item)),
+        onLongPress: () => _menu(context),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 7, 16, 7),
+          padding: EdgeInsets.fromLTRB(16, 7, item.isDir ? 16 : 4, 7),
           child: Row(children: [
-            ListCover(item, size: 58, radius: 5),
+            PlayingCover(
+                on: on, size: 58, child: ListCover(item, size: 58, radius: 5)),
             const SizedBox(width: 13),
             Expanded(
               child: Column(
@@ -237,8 +219,8 @@ class AudioListRow extends StatelessWidget {
                   Text(item.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: AppTheme.textHigh,
+                      style: TextStyle(
+                          color: on ? AppTheme.primary : AppTheme.textHigh,
                           fontSize: 15.5,
                           fontWeight: FontWeight.w600)),
                   if (caption.isNotEmpty)
@@ -250,6 +232,13 @@ class AudioListRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (!item.isDir)
+              IconButton(
+                onPressed: () => _menu(context),
+                tooltip: 'Altro',
+                icon: const Icon(Icons.more_vert_rounded,
+                    color: AppTheme.textMid, size: 20),
+              ),
           ]),
         ),
       );

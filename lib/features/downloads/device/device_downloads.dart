@@ -49,6 +49,12 @@ class DeviceDownloads extends ChangeNotifier {
 
   bool get supported => deviceFilesSupported;
 
+  /// Bumped when a copy is complete or removed (not while one goes on, as
+  /// this object's own listeners are).
+  final copies = ValueNotifier<int>(0);
+
+  bool exists(String path) => localFileExists(path);
+
   DownloadsLocalIndex get _index =>
       DownloadsLocalIndex(getIt<SharedPreferences>());
 
@@ -118,6 +124,7 @@ class DeviceDownloads extends ChangeNotifier {
     final r = _index.recordFor(downloadId);
     if (r != null) await deleteLocalFile(r.localPath);
     await _index.remove(downloadId);
+    copies.value++;
     notifyListeners();
   }
 
@@ -185,6 +192,7 @@ class DeviceDownloads extends ChangeNotifier {
         fileBytes: total > 0 ? total : await localFileLength(finalPath),
       );
       _transfers.remove(id);
+      copies.value++;
       notifyListeners();
       unawaited(_index.syncPendingAcks(getIt<MediaRepository>()));
     } catch (e) {

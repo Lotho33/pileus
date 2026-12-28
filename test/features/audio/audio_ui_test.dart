@@ -90,7 +90,7 @@ void main() {
     expect(find.text('4:06'), findsOneWidget);
     await tester.tap(find.byTooltip('Coda'));
     await tester.pumpAndSettle();
-    expect(find.text('Dopo'), findsOneWidget);
+    expect(find.text('Prossimi'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -20,11 +20,13 @@ import '../../audio_history.dart';
 import '../../audio_playlists.dart';
 import '../../audio_track.dart';
 import '../audio_actions.dart' show countSongs, kLikedId, playAudio;
+import '../audio_motion.dart' show PlayingBars;
 import '../audio_widgets.dart' show ListCover;
 import '../cover_art.dart';
 import '../track_tile.dart' show AudioCover;
 import 'tv_now_playing.dart';
 import 'tv_shelves.dart';
+import 'tv_track_menu.dart';
 
 /// OK on anything to listen to: a list opens its page, a song plays with the
 /// ones around it after it, an episode alone.
@@ -572,13 +574,17 @@ class TvTrackList extends StatefulWidget {
   final ValueChanged<int> onOpen;
   final VoidCallback? onLeft;
   final VoidCallback? onPastEnd;
+
+  /// The queue: its entries can be taken out from the menu.
+  final ValueChanged<int>? onRemove;
   const TvTrackList(
       {super.key,
       required this.tracks,
       required this.onOpen,
       this.start = 0,
       this.onLeft,
-      this.onPastEnd});
+      this.onPastEnd,
+      this.onRemove});
 
   @override
   State<TvTrackList> createState() => TvTrackListState();
@@ -611,10 +617,7 @@ class TvTrackListState extends State<TvTrackList> {
     final s = _scroll!;
     if (s.hasClients) {
       final to = _at(i).clamp(0.0, s.position.maxScrollExtent);
-      final d = AppScale.motion(const Duration(milliseconds: 140));
-      d == Duration.zero || (to - s.offset).abs() > _row * 3
-          ? s.jumpTo(to)
-          : s.animateTo(to, duration: d, curve: Curves.easeOutCubic);
+      glideTo(s, to, far: _row * 3, ms: 200);
     }
     if (_node(i).context != null) {
       _node(i).requestFocus();
@@ -626,13 +629,22 @@ class TvTrackListState extends State<TvTrackList> {
     WidgetsBinding.instance.scheduleFrame();
   }
 
+  // Songs are many and low: faster than the covers.
+  final _pace = HoldPace(const Duration(milliseconds: 110));
+
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
+    final step = _pace.allow(e);
     if (!isTvArrow(e)) return KeyEventResult.ignored;
     final k = e.logicalKey;
+    if (!step &&
+        (k == LogicalKeyboardKey.arrowDown ||
+            k == LogicalKeyboardKey.arrowUp)) {
+      return KeyEventResult.handled;
+    }
     if (k == LogicalKeyboardKey.arrowDown) {
       if (_i < widget.tracks.length - 1) {
         _go(_i + 1);
-      } else if (e is KeyDownEvent) {
+      } else if (!_pace.held) {
         widget.onPastEnd?.call();
       }
       return KeyEventResult.handled;
@@ -645,9 +657,16 @@ class TvTrackListState extends State<TvTrackList> {
       widget.onLeft?.call();
       return KeyEventResult.handled;
     }
-    return k == LogicalKeyboardKey.arrowRight
-        ? KeyEventResult.handled
-        : KeyEventResult.ignored;
+    if (k == LogicalKeyboardKey.arrowRight ||
+        k == LogicalKeyboardKey.contextMenu) {
+      if (e is KeyDownEvent && _i < widget.tracks.length) {
+        final i = _i, remove = widget.onRemove;
+        showTvTrackMenu(context, widget.tracks[i],
+            remove: remove == null ? null : () => remove(i));
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
@@ -732,11 +751,18 @@ class TvTrackListState extends State<TvTrackList> {
               ),
               SizedBox(width: u(14)),
               if (on)
-                Icon(Icons.volume_up_rounded,
-                    color: AppTheme.primary, size: u(28))
+                PlayingBars(size: u(26))
               else if (!t.isPodcast && t.duration > Duration.zero)
                 Text(formatTrackTime(t.duration),
                     style: TextStyle(color: AppTheme.textLow, fontSize: u(20))),
+              // → opens the menu: said by the focused row only.
+              SizedBox(
+                width: u(46),
+                child: focused
+                    ? Icon(Icons.more_vert_rounded,
+                        color: AppTheme.textHigh, size: u(30))
+                    : null,
+              ),
             ]),
           );
         },

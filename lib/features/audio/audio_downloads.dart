@@ -2,564 +2,407 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/di/injection.dart';
 import '../../core/grpc/auth_interceptor.dart';
-import '../../core/grpc/clients/media_client.dart'
-    show CreateDownloadRequest, DownloadInfo;
-import '../../core/grpc/episode_numbering.dart' show EpisodeNumberings;
+import '../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../core/grpc/grpc_errors.dart' show grpcMessage;
-import '../../core/perf_profile.dart' show tvUi;
-import '../../core/utils/media_type.dart' show MediaKind;
-import '../downloads/data/downloaded_index.dart';
-import '../downloads/data/downloads_local_index.dart'
-    show DownloadsLocalIndex, LocalDownloadRecord;
+import '../../core/utils/perf_log.dart';
 import '../downloads/device/device_downloads.dart';
-import '../downloads/device/device_files.dart' show localFileExists;
 import '../media/data/media_repository.dart';
 import '../media/plugin_kinds.dart';
 import '../player/source_preference.dart' show choosePlaySource;
 import 'audio_track.dart';
 
-/// Where one track stands: not on this device, being fetched (from the
-/// server or copied onto the disk), playable here, or the last try failed.
-enum AudioDownloadPhase { absent, onServer, copying, downloaded, failed }
+enum AudioDownloadState { none, waiting, ready, failed }
 
-@immutable
-class AudioDownloadState {
-  final AudioDownloadPhase phase;
+class _Entry {
+  final AudioTrack track;
 
-  /// 0..1 while [AudioDownloadPhase.onServer] (server prep) or
-  /// [AudioDownloadPhase.copying] (bytes onto the disk).
-  final double progress;
+  /// The server's download; '' until it was asked for.
+  String downloadId;
+  bool failed;
 
-  /// Why it failed — the server's own reason when it said "not
-  /// downloadable", the copy error otherwise.
-  final String error;
+  /// Why it failed, in the server's words; '' when it said nothing.
+  String error;
 
-  const AudioDownloadState(this.phase, {this.progress = 0, this.error = ''});
-
-  static const absent = AudioDownloadState(AudioDownloadPhase.absent);
-  static const downloaded =
-      AudioDownloadState(AudioDownloadPhase.downloaded, progress: 1);
-
-  bool get isDownloaded => phase == AudioDownloadPhase.downloaded;
-  bool get isInProgress =>
-      phase == AudioDownloadPhase.onServer ||
-      phase == AudioDownloadPhase.copying;
+  /// Which request it came with: the last one is listed first, each in the
+  /// order of its album or playlist.
+  final int batch;
+  int tries = 0, refusals = 0;
+  _Entry(this.track,
+      {this.downloadId = '',
+      this.failed = false,
+      this.error = '',
+      this.batch = 0});
 }
 
-/// The reason a download could not be started (server said no, or the call
-/// failed). Carries the server's own [reason] so the UI can show it.
-class AudioDownloadException implements Exception {
-  final String reason;
-  const AudioDownloadException(this.reason);
-
-  @override
-  String toString() => reason;
-}
-
-/// Offline songs and podcast episodes: ask the server to prepare the track
-/// and then copy it onto this device with [DeviceDownloads] (the very same
-/// machinery movies use), so [AudioController] can play the file with no
-/// network at all.
+/// Songs and episodes kept on this device. One tap does both halves of a
+/// download — the server prepares the file, then it is copied here — and the
+/// player takes the copy before asking the server for anything.
 ///
-/// The server download is per account, the copy per profile and per device:
-/// a track started by "anna" is filed under her profile and is invisible to
-/// another one ([localPath] only ever looks at the active profile).
-///
-/// Nothing here talks to the disk or to dart:io directly: every file detail
-/// goes through `device_files.dart`, which is a no-op stub in a web build
-/// (and then [supported] is false and every method here does nothing).
+/// What was asked for is kept per profile and per plugin, so it goes on
+/// after a restart and can be listed with no server.
 class AudioDownloads extends ChangeNotifier {
-  AudioDownloads._();
+  AudioDownloads._() {
+    DeviceDownloads.instance.copies.addListener(_onCopies);
+  }
   static final AudioDownloads instance = AudioDownloads._();
 
-  /// How often the server side of the downloads in progress is checked.
   @visibleForTesting
-  Duration pollInterval = const Duration(seconds: 3);
+  Duration pollEvery = const Duration(seconds: 5);
 
-  /// Poll rounds that may fail in a row before the track is given up on.
-  @visibleForTesting
-  int maxPollFailures = 4;
+  /// How many are asked for in one call: a long playlist goes in pieces.
+  static const _batch = 20;
 
-  final Map<String, _Pending> _pending = {};
-
-  // Asked for, the server hasn't answered yet: a second tap joins the first.
-  final Map<String, Future<void>> _starting = {};
-
-  // Failures stay visible until the track is tried again or removed.
-  final Map<String, AudioDownloadState> _failed = {};
-
+  String? _profile;
+  final _entries = <String, _Entry>{};
+  Map<String, String> _files = const {};
   Timer? _timer;
-  bool _polling = false;
-  int _pollFailures = 0;
+  bool _sending = false, _polling = false;
+  // Polls to let go by after the server didn't answer, more each time.
+  int _skip = 0, _errors = 0;
 
-  /// This device can keep files for later (false in a web build).
-  bool get supported => DeviceDownloads.instance.supported;
+  static String _k(String pluginId, String id) => '$pluginId\u0000$id';
+  static SharedPreferences? get _prefs =>
+      getIt.isRegistered<SharedPreferences>()
+          ? getIt<SharedPreferences>()
+          : null;
+  static String _prefix(String profile) => 'audio_downloads:$profile:';
 
-  /// Whether the "Scarica" entries are offered at all: the device can keep
-  /// files, and the screens that offer it are the phone's — the TV and
-  /// desktop audio UIs have none, so there the entries don't show up.
-  bool get offersDownload => supported && !tvUi;
+  /// Whether [pluginId] offers it, on a device that can keep files.
+  bool supported(String pluginId) =>
+      DeviceDownloads.instance.supported && PluginKinds.canDownload(pluginId);
 
-  /// True while a poll timer is running — no timer at all when nothing is
-  /// in progress.
-  @visibleForTesting
-  bool get watching => _timer != null;
-
-  /// For tests only: drops what is in memory, the way a new run of the app
-  /// does. The device's files and the saved list are left alone, so
-  /// [resumePending] has something to pick up.
-  @visibleForTesting
-  void resetForTest() {
+  void _load() {
+    final pid = getIt.isRegistered<AuthInterceptor>()
+        ? getIt<AuthInterceptor>().profileId ?? ''
+        : '';
+    if (pid == _profile) return;
+    _profile = pid;
+    _entries.clear();
     _timer?.cancel();
     _timer = null;
-    _pending.clear();
-    _starting.clear();
-    _failed.clear();
-    _polling = false;
-    _pollFailures = 0;
+    final prefs = _prefs;
+    if (pid.isEmpty || prefs == null) {
+      _files = const {};
+      return;
+    }
+    for (final key in prefs.getKeys()) {
+      if (!key.startsWith(_prefix(pid))) continue;
+      final plugin = key.substring(_prefix(pid).length);
+      try {
+        for (final j in jsonDecode(prefs.getString(key) ?? '[]') as List) {
+          final t = AudioTrack.fromJson(plugin, j);
+          if (t == null) continue;
+          _entries[_k(plugin, t.id)] = _Entry(t,
+              downloadId: '${j['dl'] ?? ''}',
+              failed: j['failed'] == true,
+              error: '${j['why'] ?? ''}',
+              batch: j['n'] is int ? j['n'] as int : 0);
+        }
+      } catch (_) {}
+    }
+    _readFiles();
+    // What a closed app left halfway goes on.
+    if (_waiting.isNotEmpty) scheduleMicrotask(_go);
+  }
+
+  void _save(String pluginId) {
+    final pid = _profile;
+    if (pid == null || pid.isEmpty) return;
+    _prefs?.setString(
+        '${_prefix(pid)}$pluginId',
+        jsonEncode([
+          for (final e in _entries.values)
+            if (e.track.pluginId == pluginId)
+              {
+                ...e.track.toJson(),
+                'dl': e.downloadId,
+                'n': e.batch,
+                if (e.failed) 'failed': true,
+                if (e.failed && e.error.isNotEmpty) 'why': e.error,
+              }
+        ]));
+  }
+
+  // Read once per copy that comes or goes, not for each row of a list.
+  void _readFiles() {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    _files = {
+      for (final r in DeviceDownloads.instance.localCopies())
+        _k(r.pluginId, r.mediaId): r.localPath
+    };
+  }
+
+  void _onCopies() {
+    if (_profile == null) return;
+    _readFiles();
     notifyListeners();
   }
 
-  static String _key(AudioTrack t) => '${t.pluginId}\u0000${t.id}';
-
-  static String? get _pid {
-    try {
-      return getIt<AuthInterceptor>().profileId;
-    } catch (_) {
-      return null;
-    }
+  AudioDownloadState stateOf(AudioTrack t) {
+    _load();
+    final k = _k(t.pluginId, t.id);
+    if (_files.containsKey(k)) return AudioDownloadState.ready;
+    final e = _entries[k];
+    return e == null
+        ? AudioDownloadState.none
+        : e.failed
+            ? AudioDownloadState.failed
+            : AudioDownloadState.waiting;
   }
 
-  /// The playable copy on this device for the active profile, or null (no
-  /// copy, another profile's copy, or the file went missing).
-  String? localPath(AudioTrack t) {
-    if (!supported || t.id.isEmpty) return null;
-    final pid = _pid;
-    if (pid == null || pid.isEmpty) return null;
-    try {
-      final records = DownloadsLocalIndex(getIt<SharedPreferences>()).copiesOf(
-        pid,
-        t.pluginId,
-        t.id,
-      );
-      for (final r in records) {
-        if (r.localPath.isNotEmpty && localFileExists(r.localPath)) {
-          return r.localPath;
-        }
-      }
-    } catch (_) {
-      // No prefs/index yet: the network path is the safe one.
-    }
+  /// Why [t] failed; '' when it didn't, or nobody said.
+  String errorOf(AudioTrack t) {
+    _load();
+    return _entries[_k(t.pluginId, t.id)]?.error ?? '';
+  }
+
+  /// Goes on with what an earlier run of the app left halfway: called once a
+  /// profile is in, without waiting for a screen that lists the downloads.
+  Future<void> resumePending() async {
+    if (DeviceDownloads.instance.supported) _load();
+  }
+
+  /// This device's copy of [t]; null: only on the server.
+  String? fileFor(AudioTrack t) {
+    _load();
+    final path = _files[_k(t.pluginId, t.id)];
+    if (path == null || DeviceDownloads.instance.exists(path)) return path;
+    // Gone from the disk behind the app's back.
+    _onCopies();
     return null;
   }
 
-  AudioDownloadState state(AudioTrack t) {
-    final k = _key(t);
-    if (_pending.containsKey(k)) return _pending[k]!.state;
-    if (localPath(t) != null) return AudioDownloadState.downloaded;
-    return _failed[k] ?? AudioDownloadState.absent;
-  }
-
-  /// The songs and episodes copied onto this device for the active profile
-  /// (only [pluginId]'s when one is given), newest first the way the local
-  /// index lists them. What is here plays with no network at all.
-  List<AudioTrack> onDevice({String pluginId = ''}) {
-    if (!supported) return const [];
-    try {
-      return [
-        for (final r in DeviceDownloads.instance.localCopies())
-          if (PluginKinds.isAudio(r.pluginId) &&
-              (pluginId.isEmpty || r.pluginId == pluginId))
-            audioTrackOf(r)
-      ];
-    } catch (_) {
-      // No prefs/index yet: nothing is on the device as far as we know.
-      return const [];
+  /// Everything asked for from [pluginId]: the last request first, an album
+  /// in its own order.
+  List<AudioTrack> tracksOf(String pluginId) {
+    _load();
+    final byBatch = <int, List<AudioTrack>>{};
+    for (final e in _entries.values) {
+      if (e.track.pluginId == pluginId) (byBatch[e.batch] ??= []).add(e.track);
     }
+    return [
+      for (final n in byBatch.keys.toList()..sort((a, b) => b.compareTo(a)))
+        ...byBatch[n]!
+    ];
   }
 
-  /// Queues this track on the server and, when it is ready, copies it onto
-  /// this device; completes when the file is here, throws when any step
-  /// fails. Already on the device (or already in flight): returns at once.
-  Future<void> download(AudioTrack t) {
-    final k = _key(t);
-    return _starting[k] ??= _download(t).whenComplete(() {
-      _starting.remove(k);
-    });
-  }
-
-  /// [knownId] skips the server round trip: it is a track a previous run of
-  /// the app had already asked for, so the download is polled as it is
-  /// instead of being asked for again ([resumePending]).
-  Future<void> _download(AudioTrack t, {String? knownId}) async {
-    if (!supported) return;
-    final k = _key(t);
-    final running = _pending[k];
-    if (running != null) return running.done.future;
-    if (localPath(t) != null) return;
-    _failed.remove(k);
-
-    try {
-      final p = _Pending(
-        knownId ?? (await _request(t)).downloadId,
-        track: t,
-        profileId: _pid ?? '',
-        state: const AudioDownloadState(AudioDownloadPhase.onServer),
-      );
-      _pending[k] = p;
-      if (knownId == null) _remember(t, p.downloadId);
-      DownloadedIndex.instance.markRequested(t.pluginId, [t.id]);
-      _watch();
-      notifyListeners();
-      await p.done.future;
-    } on _Removed {
-      // Taken away by the user: not a failure to show.
-    } catch (e) {
-      // Whatever went wrong — the server's "not downloadable", a refused
-      // CreateDownload, a copy that broke — stays visible on the track.
-      _failed[k] = AudioDownloadState(
-        AudioDownloadPhase.failed,
-        error: e is AudioDownloadException ? e.reason : grpcMessage(e),
-      );
-      _settle();
-      notifyListeners();
-      rethrow;
-    }
-  }
-
-  /// One at a time, so a whole album is not N server jobs at once. A track
-  /// that fails (or is not downloadable) does not stop the rest.
-  Future<void> downloadAll(List<AudioTrack> tracks) async {
-    if (!supported) return;
+  /// How many of [tracks] were actually asked for now.
+  int request(List<AudioTrack> tracks) {
+    _load();
+    if (_profile!.isEmpty) return 0;
+    var n = 0;
+    final batch =
+        _entries.values.fold(0, (m, e) => e.batch > m ? e.batch : m) + 1;
+    final plugins = <String>{};
     for (final t in tracks) {
-      if (localPath(t) != null) continue;
-      try {
-        await download(t);
-      } catch (_) {
-        // Kept in [state] for the UI; the next one still goes.
-      }
-    }
-  }
-
-  /// Picks up by itself what an earlier run of the app had asked for and had
-  /// not copied yet — the app was closed while the server was still
-  /// preparing it. The list is that profile's only, and with nothing on it
-  /// no timer is started at all.
-  Future<void> resumePending() async {
-    if (!supported) return;
-    final pid = _pid;
-    if (pid == null || pid.isEmpty) return;
-    final rows = _readPending(pid);
-    if (rows.isEmpty) return;
-    // One at a time, like [downloadAll], and a track that fails leaves its
-    // reason in [state] for whoever looks at it.
-    for (final r in rows) {
-      final k = _key(r.track);
-      if (localPath(r.track) != null) {
-        _forget(k); // it is here already: nothing to pick up
+      final s = stateOf(t);
+      if (s == AudioDownloadState.ready || s == AudioDownloadState.waiting) {
         continue;
       }
-      if (_pending.containsKey(k)) continue;
-      try {
-        await _download(r.track, knownId: r.downloadId);
-      } catch (_) {
-        // Nothing is waiting on this future: the sheet shows the reason.
-      }
+      _entries[_k(t.pluginId, t.id)] = _Entry(t, batch: batch);
+      plugins.add(t.pluginId);
+      n++;
     }
+    if (n == 0) return 0;
+    plugins.forEach(_save);
+    notifyListeners();
+    _go();
+    return n;
   }
 
-  /// Drops this device's copy of the track (and stops a copy in progress)
-  /// and gives up on a server download that is still going. The server's
-  /// copy of a completed download is left alone, like
-  /// [DeviceDownloads.removeLocal] does.
+  /// Off this device, and off the server, which had it only for this.
   Future<void> remove(AudioTrack t) async {
-    if (!supported) return;
-    final k = _key(t);
-    final pid = _pid ?? '';
-    final p = _pending.remove(k);
-    _failed.remove(k);
-    final ids = {
-      if (p != null) p.downloadId,
-      for (final r in DownloadsLocalIndex(getIt<SharedPreferences>())
-          .copiesOf(pid, t.pluginId, t.id))
-        r.downloadId,
-    };
-    for (final id in ids) {
-      await DeviceDownloads.instance.removeLocal(id);
-      if (p != null && id == p.downloadId) {
-        unawaited(getIt<MediaRepository>().cancelDownload(id));
-        if (!p.done.isCompleted) {
-          p.done.completeError(const _Removed());
-        }
-      }
+    _load();
+    final e = _entries.remove(_k(t.pluginId, t.id));
+    _save(t.pluginId);
+    notifyListeners();
+    var id = e?.downloadId ?? '';
+    if (id.isEmpty) {
+      id = DeviceDownloads.instance
+              .localCopies()
+              .where((r) => r.pluginId == t.pluginId && r.mediaId == t.id)
+              .firstOrNull
+              ?.downloadId ??
+          '';
     }
-    _forget(k);
-    _settle();
-    unawaited(DownloadedIndex.instance.refresh(force: true));
+    if (id.isEmpty) return;
+    await DeviceDownloads.instance.removeLocal(id);
+    await getIt<MediaRepository>().deleteDownload(id);
+  }
+
+  Iterable<_Entry> get _waiting => _entries.entries
+      .where((e) => !e.value.failed && !_files.containsKey(e.key))
+      .map((e) => e.value);
+
+  void _go() {
+    if (_waiting.isEmpty) return;
+    _timer ??= Timer.periodic(pollEvery, (_) => _poll());
+    unawaited(_send());
+  }
+
+  void _fail(_Entry e, Object why) {
+    perf('audio: download of ${e.track.id} failed: $why');
+    e.failed = true;
+    e.error = '$why';
+    _save(e.track.pluginId);
     notifyListeners();
   }
 
-  Future<DownloadInfo> _request(AudioTrack t) async {
+  /// The server can't be asked now, as opposed to its saying no.
+  static bool _unreachable(Object e) =>
+      e is TimeoutException ||
+      e is GrpcError &&
+          (e.code == StatusCode.unavailable ||
+              e.code == StatusCode.deadlineExceeded ||
+              e.code == StatusCode.cancelled ||
+              e.code == StatusCode.unauthenticated);
+
+  // An answer that is an error: a few more goes, then it is given up on, or
+  // one song would hold back all those after it.
+  static const _maxRefusals = 3;
+  void _refused(_Entry e, Object why) {
+    if (++e.refusals >= _maxRefusals) _fail(e, grpcMessage(why));
+  }
+
+  // Asks the server for what it wasn't asked yet, a few at a time.
+  Future<void> _send() async {
+    if (_sending) return;
+    _sending = true;
+    final profile = _profile;
     final repo = getIt<MediaRepository>();
-    final streams = await repo.getStreams(t.pluginId, t.id);
-    final source = choosePlaySource(streams.sources, pluginId: t.pluginId);
-    if (source == null) {
-      throw const AudioDownloadException('Nessuna sorgente disponibile');
-    }
-    final options = await repo.getDownloadOptions(t.pluginId, source.id);
-    if (!options.available || options.variants.isEmpty) {
-      throw AudioDownloadException(options.unavailableReason.isNotEmpty
-          ? options.unavailableReason
-          : 'Non scaricabile');
-    }
-    // The first variant: audio has no picture to choose, the server lists
-    // them best-first.
-    final parentId = t.isPodcast ? t.showId : t.albumId;
+    // Refused in this round: the next poll tries them again.
+    final later = <_Entry>{};
+    bool toAsk(_Entry e) => e.downloadId.isEmpty && !later.contains(e);
     try {
-      return await repo.createDownload(CreateDownloadRequest(
-        pluginId: t.pluginId,
-        streamId: source.id,
-        variantId: options.variants.first.id,
-        mediaId: t.id,
-        parentId: parentId,
-        title: t.title,
-        seriesTitle: t.isPodcast ? t.subtitle : t.album,
-        poster: t.cover,
-        episodeNumbering: EpisodeNumberings.of(t.pluginId, parentId),
-      ));
-    } catch (e) {
-      throw AudioDownloadException(grpcMessage(e));
-    }
-  }
-
-  /// What one profile asked for and does not have yet, so the copy resumes
-  /// at the next start: the server's download id (polled as it is, instead of
-  /// asked for again) and the track, to list, play and remove it.
-  static String _pendingKey(String profileId) =>
-      'audio.downloads.pending:$profileId';
-
-  static SharedPreferences get _prefs => getIt<SharedPreferences>();
-
-  List<_ResumeRow> _readPending(String profileId) {
-    try {
-      final list = jsonDecode(_prefs.getString(_pendingKey(profileId)) ?? '');
-      if (list is! List) return const [];
-      final rows = <_ResumeRow>[];
-      for (final e in list) {
-        if (e is! Map || e['download'] is! String) continue;
-        final t = AudioTrack.fromJson(e['plugin'] as String? ?? '', e['track']);
-        if (t != null && t.id.isNotEmpty) {
-          rows.add(_ResumeRow(e['download'] as String, t));
+      while (profile == _profile) {
+        final first = _waiting.where(toAsk).firstOrNull;
+        if (first == null) return;
+        final plugin = first.track.pluginId;
+        final group = _waiting
+            .where((e) => toAsk(e) && e.track.pluginId == plugin)
+            .take(_batch)
+            .toList();
+        final items = <CreateDownloadItem>[];
+        for (final e in group) {
+          final t = e.track;
+          final StreamsResponse streams;
+          try {
+            streams = await repo.getStreams(plugin, t.id);
+          } catch (why) {
+            if (_unreachable(why)) rethrow;
+            later.add(e);
+            _refused(e, why);
+            continue;
+          }
+          final id = choosePlaySource(streams.sources, pluginId: plugin)?.id;
+          if (id == null) {
+            _fail(e, 'Nessuna sorgente disponibile');
+            continue;
+          }
+          items.add(CreateDownloadItem(
+              streamId: id,
+              mediaId: t.id,
+              // The downloads page puts an album or a show together.
+              parentId: t.isPodcast ? t.showId : t.albumId,
+              seriesTitle: t.isPodcast ? t.subtitle : t.album,
+              title: t.title,
+              poster: t.cover));
         }
+        if (profile != _profile) return;
+        if (items.isEmpty) continue;
+        final CreateDownloadsResponse r;
+        try {
+          r = await repo.createDownloads(
+              CreateDownloadsRequest(pluginId: plugin, items: items));
+        } catch (why) {
+          if (_unreachable(why)) rethrow;
+          for (final e in group) {
+            if (e.failed || !later.add(e)) continue;
+            _refused(e, why);
+          }
+          continue;
+        }
+        if (profile != _profile) return;
+        final ids = {for (final d in r.downloads) d.mediaId: d.downloadId};
+        for (final e in group) {
+          if (e.failed || later.contains(e)) continue;
+          e.downloadId = ids[e.track.id] ?? '';
+          if (e.downloadId.isEmpty) _fail(e, 'Il server non lo ha accettato');
+          // Taken away while the server was being asked.
+          if (!_entries.containsValue(e) && e.downloadId.isNotEmpty) {
+            unawaited(repo.deleteDownload(e.downloadId));
+          }
+        }
+        _save(plugin);
       }
-      return rows;
-    } catch (_) {
-      // Unreadable: nothing to resume, and no reason to fail the start-up.
-      return const [];
+    } catch (e) {
+      // No server now: a later poll tries again.
+      _offline();
+      perf('audio: download request failed: $e');
+    } finally {
+      _sending = false;
     }
   }
 
-  void _remember(AudioTrack t, String downloadId) {
-    final pid = _pid;
-    if (pid == null || pid.isEmpty) return;
-    final k = _key(t);
-    _writePending(pid, [
-      for (final r in _readPending(pid))
-        if (_key(r.track) != k) r,
-      _ResumeRow(downloadId, t),
-    ]);
-  }
-
-  void _forget(String k, [String? profileId]) {
-    final pid = profileId ?? _pid;
-    if (pid == null || pid.isEmpty) return;
-    final rows = _readPending(pid);
-    final kept = rows.where((r) => _key(r.track) != k).toList();
-    if (kept.length == rows.length) return;
-    _writePending(pid, kept);
-  }
-
-  void _writePending(String profileId, List<_ResumeRow> rows) {
-    final key = _pendingKey(profileId);
-    try {
-      if (rows.isEmpty) {
-        unawaited(_prefs.remove(key));
-        return;
-      }
-      unawaited(_prefs.setString(
-        key,
-        jsonEncode([
-          for (final r in rows)
-            {
-              'download': r.downloadId,
-              'plugin': r.track.pluginId,
-              'track': r.track.toJson(),
-            }
-        ]),
-      ));
-    } catch (_) {
-      // No prefs to write to: only the resume is lost, not the download.
-    }
-  }
-
-  void _watch() {
-    _timer ??= Timer.periodic(pollInterval, (_) => unawaited(_tick()));
-  }
-
-  void _settle() {
-    if (_pending.isNotEmpty) return;
-    _timer?.cancel();
-    _timer = null;
-    _pollFailures = 0;
-  }
-
-  Future<void> _tick() async {
-    if (_pending.isEmpty) {
-      _settle();
+  Future<void> _poll() async {
+    if (_waiting.isEmpty) {
+      _timer?.cancel();
+      _timer = null;
       return;
     }
-    if (_polling) return;
+    if (_polling || _skip-- > 0) return;
+    _skip = 0;
     _polling = true;
+    final profile = _profile;
     try {
-      final listed = await getIt<MediaRepository>().listDownloads();
-      _pollFailures = 0;
-      final byId = {for (final d in listed.downloads) d.downloadId: d};
-      for (final e in _pending.entries.toList()) {
-        await _advance(e.key, e.value, byId[e.value.downloadId]);
-      }
-    } catch (e) {
-      if (++_pollFailures >= maxPollFailures) {
-        final why = AudioDownloadException(grpcMessage(e));
-        for (final e in _pending.entries.toList()) {
-          _fail(e.key, e.value, why);
+      if (_waiting.any((e) => e.downloadId.isEmpty)) unawaited(_send());
+      if (!_waiting.any((e) => e.downloadId.isNotEmpty)) return;
+      final list = await getIt<MediaRepository>().listDownloads();
+      if (profile != _profile) return;
+      _errors = 0;
+      final byId = {for (final d in list.downloads) d.downloadId: d};
+      final device = DeviceDownloads.instance;
+      for (final e in _waiting.toList()) {
+        if (e.downloadId.isEmpty) continue;
+        final d = byId[e.downloadId];
+        if (d == null) {
+          _fail(e, 'Il download non c\'è più sul server');
+        } else if (d.status == 'failed' || d.status == 'canceled') {
+          _fail(e, d.error);
+        } else if (d.status == 'completed') {
+          final t = device.transferFor(d.downloadId);
+          if (t != null && t.error.isEmpty) continue; // on its way
+          // Picks up from where it stopped; not for ever.
+          if (t != null && ++e.tries > 20) {
+            _fail(e, t.error);
+          } else {
+            device.start(d);
+          }
         }
       }
+    } catch (_) {
+      _offline();
     } finally {
       _polling = false;
-      _settle();
-      notifyListeners();
     }
   }
 
-  Future<void> _advance(String k, _Pending p, DownloadInfo? info) async {
-    final device = DeviceDownloads.instance;
-    if (info == null) {
-      // Gone from the server: nothing to pick up again at the next start.
-      _forget(k, p.profileId);
-      _fail(k, p, const AudioDownloadException('Il download non c\'è più'));
-      return;
-    }
-    switch (info.status) {
-      case 'completed':
-        // The server is done: hand the file to the same copier movies use.
-        // Not for a profile that came after the one that asked: the copy is
-        // filed under whoever is active right now (device_downloads.dart), so
-        // starting it here would hand it to the wrong profile. It waits for
-        // the one that asked to come back.
-        if ((_pid ?? '') != p.profileId) return;
-        if (device.localPathFor(info.downloadId) == null &&
-            p.state.phase != AudioDownloadPhase.copying) {
-          _set(p, const AudioDownloadState(AudioDownloadPhase.copying));
-          device.start(info);
-        }
-        final path = device.localPathFor(info.downloadId);
-        if (path != null) {
-          p.state = AudioDownloadState.downloaded;
-          _pending.remove(k);
-          _forget(k, p.profileId);
-          // Stop the polling before waking whoever is waiting, so a caller
-          // that returns here never sees a timer still running.
-          _settle();
-          if (!p.done.isCompleted) p.done.complete();
-          return;
-        }
-        final transfer = device.transferFor(info.downloadId);
-        if (transfer == null) return;
-        if (transfer.error.isNotEmpty) {
-          _fail(k, p, AudioDownloadException(transfer.error));
-          return;
-        }
-        _set(
-            p,
-            AudioDownloadState(
-              AudioDownloadPhase.copying,
-              progress: transfer.fraction,
-            ));
-      case 'failed':
-      case 'canceled':
-        // Final on the server: asking again is up to the user.
-        _forget(k, p.profileId);
-        _fail(
-          k,
-          p,
-          AudioDownloadException(
-              info.error.isNotEmpty ? info.error : 'Download non riuscito'),
-        );
-      default:
-        _set(
-            p,
-            AudioDownloadState(
-              AudioDownloadPhase.onServer,
-              progress: info.progress.clamp(0.0, 1.0).toDouble(),
-            ));
-    }
-  }
+  void _offline() => _skip = 1 << (++_errors).clamp(0, 5);
 
-  void _set(_Pending p, AudioDownloadState s) {
-    if (p.state.phase == s.phase && p.state.progress == s.progress) return;
-    p.state = s;
-  }
-
-  void _fail(String k, _Pending p, AudioDownloadException e) {
-    if (_pending[k] == p) _pending.remove(k);
-    _settle();
-    unawaited(DeviceDownloads.instance.cancel(p.downloadId));
-    if (!p.done.isCompleted) p.done.completeError(e);
+  @visibleForTesting
+  void resetForTest() {
+    _skip = _errors = 0;
+    _timer?.cancel();
+    _timer = null;
+    _profile = null;
+    _entries.clear();
+    _files = const {};
+    _sending = _polling = false;
   }
 }
-
-class _Removed implements Exception {
-  const _Removed();
-}
-
-/// A track a previous run asked for and this one has not copied yet.
-class _ResumeRow {
-  final String downloadId;
-  final AudioTrack track;
-
-  const _ResumeRow(this.downloadId, this.track);
-}
-
-class _Pending {
-  final String downloadId;
-  final AudioTrack track;
-
-  /// The profile that asked for it: only that profile's device gets the copy.
-  final String profileId;
-  final Completer<void> done = Completer<void>();
-  AudioDownloadState state;
-
-  _Pending(this.downloadId,
-      {required this.track, required this.profileId, required this.state});
-}
-
-/// The track a copy on the device stands for. The record carries no media
-/// type, so a podcast plugin's episodes are told apart by the plugin's kind.
-AudioTrack audioTrackOf(LocalDownloadRecord r) => AudioTrack(
-      pluginId: r.pluginId,
-      id: r.mediaId,
-      title: r.title,
-      subtitle: r.seriesTitle,
-      cover: r.poster,
-      mediaType: PluginKinds.ofId(r.pluginId) == MediaKind.podcast
-          ? 'podcast'
-          : 'music',
-      duration: Duration(seconds: r.durationSec.round()),
-      showId: r.parentId,
-      albumId: r.parentId,
-      album: r.seriesTitle,
-    );

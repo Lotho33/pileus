@@ -51,6 +51,30 @@ class AudioTrack {
 
   bool get isPodcast => mediaKindOf(mediaType) == MediaKind.podcast;
 
+  /// The album, where it says more than the title: a single is named after
+  /// its only song.
+  String get albumShown =>
+      isPodcast || album.toLowerCase() == title.toLowerCase() ? '' : album;
+
+  /// The same song with the album [other] knows.
+  AudioTrack withAlbumOf(AudioTrack other) => AudioTrack(
+        pluginId: pluginId,
+        id: id,
+        title: title,
+        subtitle: subtitle,
+        cover: cover,
+        mediaType: mediaType,
+        duration: duration,
+        showId: showId,
+        airDate: airDate,
+        notes: notes,
+        radioId: radioId,
+        artistId: artistId.isEmpty ? other.artistId : artistId,
+        albumId: other.albumId,
+        album: other.album,
+        shareUrl: shareUrl,
+      );
+
   /// [show]: the page the episode was listed on, for a plugin that doesn't
   /// repeat its name and cover on every episode.
   factory AudioTrack.fromItem(String pluginId, CatalogItem item,

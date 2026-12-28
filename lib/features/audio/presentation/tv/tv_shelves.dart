@@ -4,8 +4,11 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/grpc/clients/media_client.dart'
     hide ContinueWatchingItem;
+import '../../../../core/motion.dart';
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/utils/edge_scroll.dart';
+import '../../../../shared/utils/row_hold_pacer.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
 import '../../audio_track.dart';
 import '../audio_widgets.dart' show ListCover;
@@ -33,6 +36,55 @@ class TvShelf {
 
 /// Arrows, held down too: a remote's repeats arrive as either kind of event.
 bool isTvArrow(KeyEvent e) => e is KeyDownEvent || e is KeyRepeatEvent;
+
+/// A held arrow steps at an even pace the glide keeps up with, as in the
+/// film rows (RowHoldPacer); the remote's own repeat races ahead of it. A
+/// press of its own always steps at once.
+class HoldPace {
+  HoldPace(this.step, {Duration Function()? clock})
+      : _now = clock ?? (() => _watch.elapsed);
+  final Duration step;
+  final Duration Function() _now;
+  static final _watch = Stopwatch()..start();
+  // Some boxes report a held key as presses one after the other.
+  static const _cascade = Duration(milliseconds: 220);
+  LogicalKeyboardKey? _key;
+  Duration _event = Duration.zero, _stepped = Duration.zero;
+  bool _held = false;
+
+  /// The arrow last asked about is being held down.
+  bool get held => _held;
+
+  /// Every key event of the list goes through here, releases too.
+  bool allow(KeyEvent e) {
+    final k = e.logicalKey;
+    if (e is KeyUpEvent) {
+      if (_key == k) _key = null;
+      return false;
+    }
+    final t = _now();
+    _held = e is KeyRepeatEvent || (_key == k && t - _event < _cascade);
+    _key = k;
+    _event = t;
+    if (_held && t - _stepped < step) return false;
+    _stepped = t;
+    return true;
+  }
+}
+
+/// Glides to [to], or goes there at once when it is more than [far] away
+/// (nothing in between is built). Kept with Hardware modesto, like the film
+/// rows' glide: it only moves what is drawn already.
+void glideTo(ScrollController s, double to,
+    {required double far, int ms = 260}) {
+  final d = motionDuration(Duration(milliseconds: ms));
+  final by = (to - s.offset).abs();
+  if (d == Duration.zero || by > far) {
+    s.jumpTo(to);
+  } else if (by > .5) {
+    s.animateTo(to, duration: d, curve: Curves.easeOutCubic);
+  }
+}
 
 /// Rows of covers for the D-pad. Each row remembers where it was left; the
 /// focused one stays near the top, its cards slide under the focus.
@@ -62,6 +114,7 @@ class TvShelves extends StatefulWidget {
 class _TvShelvesState extends State<TvShelves> {
   final _scroll = ScrollController();
   final _rows = <String, GlobalKey<_ShelfRowState>>{};
+  final _pace = HoldPace(RowHoldPacer.step);
   String _at = '';
 
   static double rowHeight(BuildContext context) =>
@@ -114,10 +167,7 @@ class _TvShelvesState extends State<TvShelves> {
     if (_scroll.hasClients) {
       final to =
           (i * rowHeight(context)).clamp(0.0, _scroll.position.maxScrollExtent);
-      final d = AppScale.motion(const Duration(milliseconds: 220));
-      d == Duration.zero
-          ? _scroll.jumpTo(to)
-          : _scroll.animateTo(to, duration: d, curve: Curves.easeOutCubic);
+      glideTo(_scroll, to, far: double.infinity);
     }
     final row = _key(_at).currentState;
     if (row != null) {
@@ -130,9 +180,17 @@ class _TvShelvesState extends State<TvShelves> {
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent e) {
+    final step = _pace.allow(e);
     if (!isTvArrow(e)) return KeyEventResult.ignored;
     final k = e.logicalKey;
-    final fresh = e is KeyDownEvent;
+    if (!step &&
+        (k == LogicalKeyboardKey.arrowDown ||
+            k == LogicalKeyboardKey.arrowUp ||
+            k == LogicalKeyboardKey.arrowRight ||
+            k == LogicalKeyboardKey.arrowLeft)) {
+      return KeyEventResult.handled;
+    }
+    final fresh = !_pace.held;
     final i = _shelves.indexWhere((s) => s.id == _at);
     final row = _rows[_at]?.currentState;
     if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp) {
@@ -200,6 +258,8 @@ class _ShelfRowState extends State<_ShelfRow>
   final _scroll = ScrollController();
   final _nodes = <int, FocusNode>{};
   int _col = 0;
+  // First card in view (see edgeScrollFirst).
+  int _first = 0;
 
   // Where it was left is worth more than the few widgets it holds.
   @override
@@ -242,15 +302,20 @@ class _ShelfRowState extends State<_ShelfRow>
   void focus() {
     if (_scroll.hasClients) {
       final step = cover(context) + gap(context);
-      final to =
-          ((_col - 1) * step).clamp(0.0, _scroll.position.maxScrollExtent);
-      final d = AppScale.motion(const Duration(milliseconds: 180));
-      // Far behind (a key held down): catch up, or the card isn't built.
-      if (d == Duration.zero || (to - _scroll.offset).abs() > step * 2.5) {
-        _scroll.jumpTo(to);
-      } else {
-        _scroll.animateTo(to, duration: d, curve: Curves.easeOutCubic);
-      }
+      final p = _scroll.position;
+      // The row stays still while the focus crosses the cards in view.
+      _first = edgeScrollFirst(
+          first: _first,
+          focused: _col,
+          visible: ((p.viewportDimension -
+                      AppScale.space(context, 112) +
+                      gap(context)) /
+                  step)
+              .floor(),
+          count: _last + 1);
+      // Far behind: catch up, or the card isn't built.
+      glideTo(_scroll, (_first * step).clamp(0.0, p.maxScrollExtent),
+          far: step * 2.5);
     }
     final n = _node(_col);
     if (n.context != null) {
@@ -280,36 +345,41 @@ class _ShelfRowState extends State<_ShelfRow>
                 fontWeight: FontWeight.w800)),
       ),
       Expanded(
-        child: s.loading
-            ? ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: EdgeInsets.symmetric(
-                    horizontal: pad, vertical: AppScale.space(context, 14)),
-                itemCount: 7,
-                separatorBuilder: (_, __) => SizedBox(width: gap(context)),
-                itemBuilder: (_, __) => Align(
-                  alignment: Alignment.topCenter,
-                  child: Container(
-                      width: size,
-                      height: size,
-                      decoration: BoxDecoration(
-                          color: AppTheme.surface,
-                          borderRadius: BorderRadius.circular(8))),
-                ),
-              )
-            : ListView.builder(
-                controller: _scroll,
-                scrollDirection: Axis.horizontal,
-                physics: const NeverScrollableScrollPhysics(),
-                itemExtent: size + gap(context),
-                scrollCacheExtent:
-                    ScrollCacheExtent.pixels((size + gap(context)) * 2),
-                padding: EdgeInsets.symmetric(
-                    horizontal: pad, vertical: AppScale.space(context, 14)),
-                itemCount: s.items.length,
-                itemBuilder: (_, i) => _card(context, s, i, size),
-              ),
+        // The grey tiles give way to the covers, not all in one frame.
+        child: AnimatedSwitcher(
+            duration: AppScale.motion(const Duration(milliseconds: 220)),
+            switchInCurve: AppScale.fadeCurve,
+            child: s.loading
+                ? ListView.separated(
+                    key: const ValueKey('loading'),
+                    scrollDirection: Axis.horizontal,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: pad, vertical: AppScale.space(context, 14)),
+                    itemCount: 7,
+                    separatorBuilder: (_, __) => SizedBox(width: gap(context)),
+                    itemBuilder: (_, __) => Align(
+                      alignment: Alignment.topCenter,
+                      child: Container(
+                          width: size,
+                          height: size,
+                          decoration: BoxDecoration(
+                              color: AppTheme.surface,
+                              borderRadius: BorderRadius.circular(8))),
+                    ),
+                  )
+                : ListView.builder(
+                    controller: _scroll,
+                    scrollDirection: Axis.horizontal,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemExtent: size + gap(context),
+                    scrollCacheExtent:
+                        ScrollCacheExtent.pixels((size + gap(context)) * 2),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: pad, vertical: AppScale.space(context, 14)),
+                    itemCount: s.items.length,
+                    itemBuilder: (_, i) => _card(context, s, i, size),
+                  )),
       ),
     ]);
   }

@@ -200,7 +200,11 @@ class _Repo extends Fake implements MediaRepository {
           {bool cache = false}) async =>
       BrowseResponse(items: [
         for (final id in ['a', 'r1', 'r2'])
-          CatalogItem(id: id, title: id, mediaType: 'music')
+          CatalogItem(
+              id: id,
+              title: id,
+              mediaType: 'music',
+              extra: {'album': 'Album $id', 'album_id': 'MPREb$id'}.entries)
       ]);
 
   @override
@@ -325,6 +329,19 @@ void main() {
     await c.play([song('a', radio: 'RD')]);
     await settle();
     expect([for (final e in c.queue.entries) e.track.id], ['a', 'r1', 'r2']);
+  });
+
+  test('a song without its album gets it from its radio', () async {
+    c.albumAfter = Duration.zero;
+    addTearDown(() => c.albumAfter = const Duration(seconds: 1));
+    await c.play([song('a', radio: 'RD'), song('b')]);
+    await settle();
+    expect(c.track!.album, 'Album a');
+    expect(c.track!.albumId, 'MPREba');
+    expect(c.playing, isTrue);
+    // The same song all along: nothing was loaded again.
+    expect(repo.resolved, ['a']);
+    expect(AudioHistory.recent('yt').first.album, 'Album a');
   });
 
   test('the radio of the song playing leaves it playing', () async {

@@ -22,6 +22,7 @@ import '../audio_track.dart';
 import 'audio_actions.dart';
 import 'audio_library.dart';
 import 'audio_widgets.dart';
+import 'episode.dart';
 import 'track_tile.dart';
 
 /// "Buongiorno", "Buon pomeriggio", "Buonasera".
@@ -519,7 +520,10 @@ class _NewEpisodesState extends State<_NewEpisodes> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: AudioHistory.changes, builder: (context, _) => _row(context));
+
+  Widget _row(BuildContext context) {
     final heard = AudioHistory.positions(widget.pluginId);
     final list = [
       for (final t in _episodes)
@@ -530,12 +534,11 @@ class _NewEpisodesState extends State<_NewEpisodes> {
       title: 'Nuovi episodi',
       child: Column(children: [
         for (final t in list.take(5))
-          TrackTile(
-            track: t,
-            progress: heard[t.id],
-            onTap: () => playAudio(context, [t]),
-            onMenu: () => showTrackSheet(context, t),
-          ),
+          EpisodeTile(
+              key: ValueKey(t.id),
+              track: t,
+              progress: heard[t.id],
+              showCover: true),
       ]),
     );
   }
@@ -592,6 +595,16 @@ class _ContinueRow extends StatelessWidget {
         top: false,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           TrackTile(track: t),
+          ListTile(
+            leading: const Icon(Icons.check_circle_outline_rounded,
+                color: AppTheme.textMid),
+            title: const Text('Segna come ascoltato',
+                style: TextStyle(color: AppTheme.textHigh)),
+            onTap: () {
+              Navigator.of(sheet).pop();
+              AudioController.instance.markListened(t, true);
+            },
+          ),
           ListTile(
             leading:
                 const Icon(Icons.more_horiz_rounded, color: AppTheme.textMid),

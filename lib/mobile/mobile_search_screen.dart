@@ -14,11 +14,14 @@ import '../core/voice_search.dart';
 import '../shared/widgets/voice_search_flow.dart';
 import '../core/utils/media_type.dart';
 import '../features/audio/presentation/audio_library.dart';
+import '../features/audio/presentation/audio_widgets.dart'
+    show AudioRowsSkeleton;
 import '../features/media/active_plugin_controller.dart';
 import '../features/media/bloc/discovery_bloc.dart';
 import '../features/media/bloc/discovery_event.dart';
 import '../features/media/bloc/discovery_state.dart';
 import '../features/media/paging.dart';
+import '../features/media/plugin_kinds.dart';
 import '../features/media/bloc/plugin_bloc.dart';
 import '../features/media/bloc/plugin_event.dart';
 import '../features/media/bloc/plugin_state.dart';
@@ -465,6 +468,10 @@ class _MobileSearchScreenState extends State<MobileSearchScreen> {
                       );
                     }
                     if (s is DiscoveryLoading) {
+                      if (active != null &&
+                          PluginKinds.of(active) != MediaKind.standard) {
+                        return const AudioRowsSkeleton();
+                      }
                       // Same grid as the results it stands in for.
                       return const PosterGridSkeleton(
                         maxCrossAxisExtent: 118,
@@ -490,10 +497,12 @@ class _MobileSearchScreenState extends State<MobileSearchScreen> {
                           text: 'Nessun risultato.',
                         );
                       }
+                      final audio = s.items
+                          .every((i) => isAudioMediaType(i.mediaType));
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Padding(
+                          if (!audio) Padding(
                             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                             child: Text(
                               '${s.items.length} risultati',
@@ -508,13 +517,14 @@ class _MobileSearchScreenState extends State<MobileSearchScreen> {
                                   ScrollViewKeyboardDismissBehavior.onDrag,
                               slivers: [
                                 SliverPadding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(16, 6, 16, 8),
+                                  // The rows of songs have margins of their own,
+                                  // and are dragged from edge to edge.
+                                  padding: EdgeInsets.fromLTRB(
+                                      audio ? 0 : 16, 6, audio ? 0 : 16, 8),
                                   sliver: resultsAreLive(s.items)
                                       ? _liveGrid(context,
                                           active?.pluginId ?? '', s.items)
-                                      : s.items.every((i) =>
-                                              isAudioMediaType(i.mediaType))
+                                      : audio
                                           ? AudioSearchResults(
                                               pluginId: active?.pluginId ?? '',
                                               items: s.items)

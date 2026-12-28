@@ -13,10 +13,12 @@ import '../../audio_controller.dart';
 import '../../audio_queue.dart';
 import '../../audio_track.dart';
 import '../../lyrics.dart';
+import '../audio_motion.dart' show fadeSwitch;
 import '../cover_art.dart';
 import '../now_playing_screen.dart' show LyricsView;
 import 'tv_audio_pages.dart' show TvMessage, TvTrackList, TvTrackListState;
 import 'tv_shelves.dart';
+import 'tv_track_menu.dart';
 
 /// "In riproduzione" on a TV: the cover, the words (or the queue) beside it,
 /// the bar and the buttons below. Leaving it, the music goes on.
@@ -30,7 +32,9 @@ class TvNowPlaying extends StatefulWidget {
 class _TvNowPlayingState extends State<TvNowPlaying> {
   final _c = AudioController.instance;
   final _playFn = FocusNode(), _queueFn = FocusNode();
-  final _list = GlobalKey<TvTrackListState>();
+  // A new one each time: the old list is still there while it fades away.
+  var _list = GlobalKey<TvTrackListState>();
+  int _opened = 0;
   bool _queue = false;
   bool _lyrics = false;
   String _asked = '';
@@ -80,7 +84,13 @@ class _TvNowPlayingState extends State<TvNowPlaying> {
   }
 
   void _toggleQueue() {
-    setState(() => _queue = !_queue);
+    setState(() {
+      _queue = !_queue;
+      if (_queue) {
+        _opened++;
+        _list = GlobalKey<TvTrackListState>();
+      }
+    });
     if (_queue) {
       WidgetsBinding.instance
           .addPostFrameCallback((_) => _list.currentState?.focus());
@@ -145,8 +155,9 @@ class _TvNowPlayingState extends State<TvNowPlaying> {
 
   Widget _top(BuildContext context, AudioTrack t) {
     double u(double px) => AppScale.space(context, px);
+    Duration ms(int n) => AppScale.motion(Duration(milliseconds: n));
     final from = t.isPodcast ? '' : _c.context;
-    final text = Column(
+    final words = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -164,60 +175,88 @@ class _TvNowPlayingState extends State<TvNowPlaying> {
                   height: 1.15,
                   fontWeight: FontWeight.w800)),
           SizedBox(height: u(6)),
-          Text(t.subtitle,
+          Text(
+              [t.subtitle, t.albumShown]
+                  .where((s) => s.isNotEmpty)
+                  .join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: Colors.white70, fontSize: u(28))),
         ]);
     final Widget? side = _queue
-        ? _upcoming(context)
+        ? KeyedSubtree(
+            key: ValueKey('queue $_opened'), child: _upcoming(context))
         : _lyrics
-            ? LyricsView(key: ValueKey(t.id), track: t)
-            : null;
-    if (side == null) {
-      return Row(children: [
-        FullCover(t.cover, size: u(560), radius: u(18), podcast: t.isPodcast),
-        SizedBox(width: u(64)),
-        Expanded(
-          child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                text,
-                if (t.notes.isNotEmpty)
-                  Flexible(
-                    child: Padding(
-                      padding: EdgeInsets.only(top: u(24)),
-                      child: Text(t.notes,
-                          maxLines: 9,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: Colors.white70,
-                              height: 1.4,
-                              fontSize: u(22))),
-                    ),
-                  ),
-              ]),
+            // The words follow the song by themselves: no focus in there.
+            ? ExcludeFocus(
+                key: ValueKey('words ${t.id}'), child: LyricsView(track: t))
+            : t.notes.isNotEmpty
+                ? Align(
+                    key: ValueKey('notes ${t.id}'),
+                    alignment: Alignment.centerLeft,
+                    child: Text(t.notes,
+                        maxLines: 14,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: Colors.white70,
+                            height: 1.4,
+                            fontSize: u(24))),
+                  )
+                : null;
+    final size = u(460), column = u(620);
+    return LayoutBuilder(
+      builder: (context, box) => Stack(children: [
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: column,
+          // The cover in the middle; it makes room when the words arrive.
+          // Moved as a layer: the picture isn't laid out or decoded again.
+          child: AnimatedSlide(
+            offset: Offset(
+                side == null ? (box.maxWidth - size) / 2 / column : 0, 0),
+            duration: ms(360),
+            curve: Curves.easeInOutCubic,
+            child: RepaintBoundary(
+              child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // One cover fades into the next.
+                    AnimatedSwitcher(
+                        duration: ms(320),
+                        transitionBuilder: fadeSwitch,
+                        child: FullCover(t.cover,
+                            key: ValueKey(t.cover),
+                            size: size,
+                            radius: u(18),
+                            podcast: t.isPodcast)),
+                    SizedBox(height: u(26)),
+                    words,
+                  ]),
+            ),
+          ),
         ),
-      ]);
-    }
-    return Row(children: [
-      SizedBox(
-        width: u(620),
-        child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FullCover(t.cover,
-                  size: u(430), radius: u(18), podcast: t.isPodcast),
-              SizedBox(height: u(26)),
-              text,
+        Positioned(
+          left: column + u(56),
+          top: 0,
+          bottom: 0,
+          right: 0,
+          child: AnimatedSwitcher(
+            duration: ms(260),
+            reverseDuration: ms(140),
+            transitionBuilder: fadeSwitch,
+            switchInCurve: AppScale.fadeCurve,
+            layoutBuilder: (now, old) => Stack(fit: StackFit.expand, children: [
+              ...old,
+              if (now != null) now,
             ]),
-      ),
-      SizedBox(width: u(56)),
-      // The words follow the song by themselves: no focus in there.
-      Expanded(child: _queue ? side : ExcludeFocus(child: side)),
-    ]);
+            child: side ?? const SizedBox.shrink(),
+          ),
+        ),
+      ]),
+    );
   }
 
   Widget _upcoming(BuildContext context) {
@@ -228,6 +267,9 @@ class _TvNowPlayingState extends State<TvNowPlaying> {
       tracks: [for (final e in next) e.track],
       onLeft: _queueFn.requestFocus,
       onPastEnd: _playFn.requestFocus,
+      onRemove: (i) {
+        if (i < next.length) _c.removeFromQueue(next[i]);
+      },
       onOpen: (i) {
         _c.jumpTo(next[i]);
         _toggleQueue();
@@ -284,6 +326,8 @@ class _TvNowPlayingState extends State<TvNowPlaying> {
             on: on);
       },
     );
+    final more =
+        b(Icons.more_vert_rounded, 'Altro', () => showTvTrackMenu(context, t));
     if (t.isPodcast) {
       const speeds = [1.0, 1.25, 1.5, 1.75, 2.0, .75];
       final at = speeds.indexOf(_c.speed);
@@ -300,6 +344,7 @@ class _TvNowPlayingState extends State<TvNowPlaying> {
             icon: Icons.speed_rounded,
             label: '${_c.speed}×'.replaceAll('.0×', '×').replaceAll('.', ','),
             onTap: () => _c.setSpeed(speeds[(at + 1) % speeds.length])),
+        more,
       ]);
     }
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -323,6 +368,7 @@ class _TvNowPlayingState extends State<TvNowPlaying> {
       b(Icons.queue_music_rounded, _queue ? 'Chiudi la coda' : 'Coda',
           _toggleQueue,
           on: _queue, node: _queueFn),
+      more,
     ]);
   }
 }

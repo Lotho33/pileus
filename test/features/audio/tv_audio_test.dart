@@ -19,7 +19,9 @@ import 'package:pileus/features/audio/audio_playlists.dart';
 import 'package:pileus/features/audio/audio_track.dart';
 import 'package:pileus/features/audio/presentation/tv/tv_audio_home.dart';
 import 'package:pileus/features/audio/presentation/tv/tv_audio_pages.dart';
+import 'package:pileus/core/perf_profile.dart';
 import 'package:pileus/features/audio/presentation/tv/tv_now_playing.dart';
+import 'package:pileus/features/audio/presentation/tv/tv_shelves.dart';
 import 'package:pileus/features/media/bloc/continue_watching_bloc.dart';
 import 'package:pileus/features/media/bloc/discovery_bloc.dart';
 import 'package:pileus/features/media/bloc/discovery_state.dart';
@@ -186,7 +188,7 @@ void main() {
     DiscoveryLoaded of(List<CatalogItem> items) => DiscoveryLoaded(items);
     for (final (id, s) in [
       ('new', of([for (var i = 0; i < 20; i++) _song(i)])),
-      ('slow', DiscoveryLoading()),
+      ('slow', const DiscoveryLoading()),
       ('albums', of([for (var i = 0; i < 9; i++) _album(i)])),
     ]) {
       getIt.registerSingleton<DiscoveryBloc>(_Row(repo, s),
@@ -301,6 +303,122 @@ void main() {
     await press(tester, up);
     await press(tester, right);
     expect(find.text('0:10'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a song\'s menu: → on its row, back on it after', (tester) async {
+    c.queue.set([AudioTrack.fromItem('yt', _song(40))]);
+    await show(tester, TvAudioList('yt', _album(1)));
+    for (var i = 0; i < 4 && !focused().contains('Canzone'); i++) {
+      await press(tester, right);
+    }
+    await press(tester, down, 2);
+    await press(tester, right);
+    expect(focused(), 'Aggiungi alla coda');
+    await shot(tester, 'tv_menu');
+    await press(tester, LogicalKeyboardKey.select);
+    expect([for (final e in c.queue.entries) e.track.id], ['s40', 's2']);
+    expect(focused(), contains('Canzone numero 2'));
+    // Closed without choosing.
+    await press(tester, right);
+    await press(tester, left);
+    expect(focused(), contains('Canzone numero 2'));
+    expect(c.queue.entries.length, 2);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  test('a held arrow keeps a pace, a press never waits', () {
+    var t = 0;
+    final p = HoldPace(const Duration(milliseconds: 170),
+        clock: () => Duration(milliseconds: t));
+    const phys = PhysicalKeyboardKey.arrowRight;
+    KeyEvent ev(String kind) => switch (kind) {
+          'down' => const KeyDownEvent(
+              physicalKey: phys, logicalKey: right, timeStamp: Duration.zero),
+          'repeat' => const KeyRepeatEvent(
+              physicalKey: phys, logicalKey: right, timeStamp: Duration.zero),
+          _ => const KeyUpEvent(
+              physicalKey: phys, logicalKey: right, timeStamp: Duration.zero),
+        };
+    for (final again in ['repeat', 'down']) {
+      t += 1000;
+      final steps = <int>[];
+      for (var i = 0; i <= 12; i++) {
+        if (p.allow(ev(i == 0 ? 'down' : again))) steps.add(i * 50);
+        t += 50;
+      }
+      expect(steps, [0, 200, 400, 600], reason: again);
+      expect(p.held, isTrue);
+      p.allow(ev('up'));
+    }
+    // Two quick presses are two steps.
+    expect(p.allow(ev('down')), isTrue);
+    p.allow(ev('up'));
+    t += 30;
+    expect(p.allow(ev('down')), isTrue);
+    expect(p.held, isFalse);
+  });
+
+  testWidgets('a row stays still until the focus nears its edge, then glides',
+      (tester) async {
+    lowPowerUi = true; // The glide stays with Hardware modesto.
+    addTearDown(() => lowPowerUi = false);
+    final node = FocusNode();
+    addTearDown(node.dispose);
+    await show(
+        tester,
+        Scaffold(
+            body: TvShelves(entry: node, shelves: [
+          TvShelf(
+              id: 'a',
+              title: 'Album',
+              items: [for (var i = 0; i < 20; i++) _album(i)],
+              onOpen: (_, __) {})
+        ])));
+    double at() => tester
+        .state<ScrollableState>(find.byType(Scrollable).last)
+        .position
+        .pixels;
+    await press(tester, right, 3);
+    expect(focused(), contains('Album 3'));
+    expect(at(), 0);
+    await press(tester, right, 2);
+    expect(at(), 0);
+    await tester.sendKeyEvent(right);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    final midway = at();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(focused(), contains('Album 6'));
+    expect(midway, inExclusiveRange(0, at()));
+  });
+
+  testWidgets('player: the queue opened and closed in a hurry', (tester) async {
+    c.queue.set([
+      for (var i = 0; i < 5; i++)
+        AudioTrack.fromItem('yt', _song(i)..posterUrl = 'https://a.it/$i.jpg')
+    ]);
+    await show(tester, const TvNowPlaying());
+    await press(tester, right, 3);
+    for (var i = 0; i < 5; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 30));
+      if (focused().contains('Canzone')) {
+        await tester.sendKeyEvent(left);
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+    }
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TvTrackList), findsOneWidget);
+    // Forward and back between two covers, faster than their fade.
+    for (var i = 0; i < 4; i++) {
+      c.jumpTo(c.queue.entries[(i + 1) % 2]);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pump(const Duration(milliseconds: 600));
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 1));
   });
