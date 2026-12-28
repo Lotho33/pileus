@@ -1596,6 +1596,7 @@ class MediaRepository {
                 poster: i.poster,
                 progressTime: i.progressTime,
                 totalTime: i.totalTime,
+                lastUpdated: ContinueWatchingItem.parseStamp(i.lastUpdated),
                 rating: i.rating,
                 genres: i.genres,
                 plot: i.plot,

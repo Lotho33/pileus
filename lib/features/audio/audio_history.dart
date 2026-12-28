@@ -129,7 +129,8 @@ class AudioHistory {
     }
   }
 
-  // id → [position, duration] in seconds, oldest write first.
+  // id → [position, duration, when] (seconds, seconds, epoch milliseconds),
+  // oldest write first. Rows written before the hour was kept have two.
   static Map<String, dynamic> _positions(String pluginId) {
     final m = _read('positions', pluginId);
     return m is Map<String, dynamic> ? m : {};
@@ -154,16 +155,26 @@ class AudioHistory {
     final src = m is Map<String, dynamic> ? m : const <String, dynamic>{};
     final out = {
       for (final e in src.entries)
-        if (e.value case [final int p, final int d])
-          e.key: EpisodeProgress(Duration(seconds: p), Duration(seconds: d))
+        if (e.value case [final int p, final int d, ...final rest])
+          e.key: EpisodeProgress(
+              Duration(seconds: p),
+              Duration(seconds: d),
+              rest.firstOrNull is int
+                  ? DateTime.fromMillisecondsSinceEpoch(rest.first as int)
+                  : null)
     };
     if (key != null) _positionsMemo[key] = (raw, out);
     return out;
   }
 
-  static void savePosition(AudioTrack t, Duration position, Duration duration) {
+  static void savePosition(AudioTrack t, Duration position, Duration duration,
+      {DateTime? savedAt}) {
     final m = _positions(t.pluginId)..remove(t.id);
-    m[t.id] = [position.inSeconds, duration.inSeconds];
+    m[t.id] = [
+      position.inSeconds,
+      duration.inSeconds,
+      (savedAt ?? DateTime.now()).millisecondsSinceEpoch,
+    ];
     while (m.length > maxPositions) {
       m.remove(m.keys.first);
     }
@@ -174,7 +185,11 @@ class AudioHistory {
 class EpisodeProgress {
   final Duration position;
   final Duration duration;
-  const EpisodeProgress(this.position, this.duration);
+
+  /// When this point was written; null when not known.
+  final DateTime? savedAt;
+
+  const EpisodeProgress(this.position, this.duration, [this.savedAt]);
 
   double get fraction => duration > Duration.zero
       ? (position.inSeconds / duration.inSeconds).clamp(0.0, 1.0)

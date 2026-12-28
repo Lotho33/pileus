@@ -757,8 +757,9 @@ class AudioController extends ChangeNotifier {
     }
   }
 
-  /// Where the episode was left: on any device if it's the show's last one
-  /// listened to (what the server keeps), else on this one.
+  /// Where the episode was left: wherever it was listened to last, on any
+  /// device if it's the show's last one (what the server keeps), else on
+  /// this one.
   Future<Duration> _resumePoint(AudioTrack t) async {
     var at = AudioHistory.positions(t.pluginId)[t.id];
     if (t.showId.isNotEmpty) {
@@ -768,17 +769,29 @@ class AudioController extends ChangeNotifier {
             .timeout(const Duration(seconds: 3));
         for (final r in rows) {
           if (r.playableID != t.id || r.progressTime <= 0) continue;
-          final other = EpisodeProgress(
-              Duration(seconds: r.progressTime.round()),
-              Duration(seconds: r.totalTime.round()));
-          // Neither one has seen what the other saw: the one further on
-          // wins, so a save that never reached the server doesn't rewind
-          // anyone, and an episode finished here stays finished.
-          if (at == null || other.position > at.position) at = other;
+          at = _newer(
+              at,
+              EpisodeProgress(Duration(seconds: r.progressTime.round()),
+                  Duration(seconds: r.totalTime.round()), r.lastUpdated));
         }
       } catch (_) {}
     }
     return at == null || at.done ? Duration.zero : at.position;
+  }
+
+  /// Whose point to keep: the one written last, so an episode started again
+  /// from the beginning on another device doesn't leave this one on the old
+  /// point. An episode listened to in full stays finished. With no hour on
+  /// one side there's nothing to order the two by, so the one further on
+  /// wins: a save that never reached the server mustn't rewind anyone.
+  static EpisodeProgress _newer(EpisodeProgress? mine, EpisodeProgress other) {
+    if (mine == null) return other;
+    // Finished on one device and half-listened on the other: nothing to
+    // resume, it was heard to the end.
+    if (mine.done || other.done) return mine.done ? mine : other;
+    final a = mine.savedAt, b = other.savedAt;
+    if (a != null && b != null) return b.isAfter(a) ? other : mine;
+    return other.position > mine.position ? other : mine;
   }
 
   void _saveProgress({bool ended = false}) {

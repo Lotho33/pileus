@@ -301,9 +301,12 @@ void main() {
     // …but the point Anna reached goes to Anna, not to Bafo.
     expect(repo.writes, [(id: 'e1', seconds: 100, profile: 'anna')]);
     // The local row is keyed by the interceptor's id at write time, so it is
-    // read straight from SharedPreferences: [position, duration] in seconds.
-    expect(jsonDecode(prefs.getString('audio_positions:anna:pod')!)['e1'],
-        [100, 200]);
+    // read straight from SharedPreferences: [position, duration] in seconds,
+    // and since the resume point is picked by recency, when it was written.
+    final saved =
+        jsonDecode(prefs.getString('audio_positions:anna:pod')!)['e1'];
+    expect(saved.take(2), [100, 200]);
+    expect(saved[2], isA<int>());
     // What Bafo finds now: nothing of Anna's.
     expect(AudioHistory.positions('bafo'), isEmpty);
     expect(prefs.getKeys().where((k) => k.startsWith('audio_positions:bafo')),
