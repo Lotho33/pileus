@@ -632,6 +632,11 @@ class _PluginContentState extends State<_PluginContent> {
                     item: s.items.first,
                   );
                 }
+                // Nothing to feature: its row below says why (or, empty,
+                // isn't there). The box is only for a load on its way.
+                if (s is DiscoveryError || s is DiscoveryLoaded) {
+                  return const SizedBox.shrink();
+                }
                 return SizedBox(
                   height: (MediaQuery.sizeOf(context).height * 0.56)
                       .clamp(420.0, 560.0),
