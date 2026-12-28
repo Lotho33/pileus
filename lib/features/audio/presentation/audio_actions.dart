@@ -16,6 +16,7 @@ import '../audio_downloads.dart';
 import '../audio_history.dart';
 import '../audio_playlists.dart';
 import '../audio_track.dart';
+import '../list_pages.dart';
 import 'artist_screen.dart';
 import 'audio_collection_screen.dart';
 import 'audio_motion.dart';
@@ -131,8 +132,10 @@ List<AudioTrack> likedSongs(String pluginId) => [
             AudioTrack.fromItem(pluginId, c)
     ];
 
-/// The songs or episodes of any list, without opening its page.
-Future<List<AudioTrack>> tracksIn(String pluginId, CatalogItem item) async {
+/// The songs or episodes of any list, without opening its page. Not [whole]:
+/// the first page will do (a podcast's latest episode).
+Future<List<AudioTrack>> tracksIn(String pluginId, CatalogItem item,
+    {bool whole = true}) async {
   if (item.id == kLikedId) return likedSongs(pluginId);
   if (item.id == kDownloadedId) {
     return AudioDownloads.instance.tracksOf(pluginId);
@@ -142,9 +145,10 @@ Future<List<AudioTrack>> tracksIn(String pluginId, CatalogItem item) async {
     await AudioPlaylists.instance.open(id);
     return AudioPlaylists.instance.find(id)?.tracks ?? const [];
   }
-  final r =
-      await getIt<MediaRepository>().browse(pluginId, item.id, '', cache: true);
-  return tracksOf(pluginId, r.items, show: item);
+  final pages = ListPages(pluginId, item.id);
+  await pages.first();
+  if (whole) await pages.all();
+  return tracksOf(pluginId, pages.items, show: item);
 }
 
 /// Queues [tracks] and says so, with a way back.
@@ -255,9 +259,10 @@ Future<void> showListSheet(
   final own =
       downloaded || item.id == kLikedId || item.id.startsWith(kPlaylistPrefix);
   final follow = podcast || isArtistItem(item);
-  Future<void> load(void Function(List<AudioTrack>) then) async {
+  Future<void> load(void Function(List<AudioTrack>) then,
+      {bool whole = true}) async {
     try {
-      final tracks = await tracksIn(pluginId, item);
+      final tracks = await tracksIn(pluginId, item, whole: whole);
       if (tracks.isEmpty) {
         _say(messenger, podcast ? 'Nessun episodio' : 'Nessun brano');
       } else {
@@ -327,7 +332,7 @@ Future<void> showListSheet(
             action(
                 Icons.play_arrow_rounded,
                 podcast ? 'Riproduci l\'ultimo episodio' : 'Riproduci',
-                () => load(play)),
+                () => load(play, whole: !podcast)),
             if (!podcast) ...[
               action(Icons.shuffle_rounded, 'Riproduzione casuale',
                   () => load((t) => play(t, shuffle: true))),

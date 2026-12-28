@@ -19,6 +19,7 @@ import '../../audio_controller.dart';
 import '../../audio_history.dart';
 import '../../audio_playlists.dart';
 import '../../audio_track.dart';
+import '../../list_pages.dart';
 import '../audio_actions.dart' show countSongs, kLikedId, playAudio;
 import '../audio_motion.dart' show PlayingBars;
 import '../audio_widgets.dart' show ListCover;
@@ -177,6 +178,8 @@ class _TvAudioListState extends State<TvAudioList> {
       ? widget.item.id.substring(kPlaylistPrefix.length)
       : '';
   bool get _liked => widget.item.id == kLikedId;
+  // What comes from the server, read on as the list is gone through.
+  ListPages? _pages;
 
   @override
   void initState() {
@@ -186,6 +189,7 @@ class _TvAudioListState extends State<TvAudioList> {
 
   @override
   void dispose() {
+    _pages?.dispose();
     _play.dispose();
     _shelves.dispose();
     super.dispose();
@@ -210,8 +214,11 @@ class _TvAudioListState extends State<TvAudioList> {
         repo.getDetails(widget.pluginId, id).then((d) {
           if (mounted) setState(() => _about = d.item);
         }, onError: (Object _) {});
-        _items =
-            (await repo.browse(widget.pluginId, id, '', cache: true)).items;
+        final pages = _pages ??= ListPages(widget.pluginId, id)
+          ..addListener(() {
+            if (mounted) setState(() => _items = _pages!.items);
+          });
+        await pages.first();
       }
       if (mounted) setState(() {});
     } catch (e) {
@@ -272,6 +279,8 @@ class _TvAudioListState extends State<TvAudioList> {
                               tracks: tracks,
                               about: about?.extra['plot'] ?? '',
                               canSave: !_liked && _own.isEmpty,
+                              more: _pages?.more ?? false,
+                              onNearEnd: _pages?.next,
                               play: _play),
         ),
       ),
@@ -450,6 +459,10 @@ class _TrackPage extends StatefulWidget {
   final List<AudioTrack> tracks;
   final String about;
   final bool canSave;
+
+  /// Others come after [tracks]: asked for with [onNearEnd].
+  final bool more;
+  final VoidCallback? onNearEnd;
   final FocusNode play;
   const _TrackPage(
       {required this.pluginId,
@@ -457,6 +470,8 @@ class _TrackPage extends StatefulWidget {
       required this.tracks,
       required this.about,
       required this.canSave,
+      this.more = false,
+      this.onNearEnd,
       required this.play});
 
   @override
@@ -523,9 +538,11 @@ class _TrackPageState extends State<_TrackPage> {
               Text(
                   [
                     podcast
-                        ? '${tracks.length} episodi'
-                        : countSongs(tracks.length),
-                    if (!podcast) formatEpisodeLength(total),
+                        ? '${tracks.length}${widget.more ? '+' : ''} episodi'
+                        : widget.more
+                            ? '${tracks.length}+ brani'
+                            : countSongs(tracks.length),
+                    if (!podcast && !widget.more) formatEpisodeLength(total),
                   ].where((s) => s.isNotEmpty).join(' · '),
                   style: TextStyle(color: AppTheme.textMid, fontSize: u(23))),
               SizedBox(height: u(22)),
@@ -558,6 +575,7 @@ class _TrackPageState extends State<_TrackPage> {
           tracks: tracks,
           start: _start,
           onLeft: widget.play.requestFocus,
+          onNearEnd: widget.more ? widget.onNearEnd : null,
           onOpen: (i) => podcast
               ? playTvAudio(context, [tracks[i]])
               : playTvAudio(context, tracks, index: i, source: item),
@@ -575,6 +593,9 @@ class TvTrackList extends StatefulWidget {
   final VoidCallback? onLeft;
   final VoidCallback? onPastEnd;
 
+  /// Told as the cursor comes within ten rows of the end.
+  final VoidCallback? onNearEnd;
+
   /// The queue: its entries can be taken out from the menu.
   final ValueChanged<int>? onRemove;
   const TvTrackList(
@@ -584,6 +605,7 @@ class TvTrackList extends StatefulWidget {
       this.start = 0,
       this.onLeft,
       this.onPastEnd,
+      this.onNearEnd,
       this.onRemove});
 
   @override
@@ -614,6 +636,7 @@ class TvTrackListState extends State<TvTrackList> {
 
   void _go(int i) {
     _i = i;
+    if (i >= widget.tracks.length - 10) widget.onNearEnd?.call();
     final s = _scroll!;
     if (s.hasClients) {
       final to = _at(i).clamp(0.0, s.position.maxScrollExtent);

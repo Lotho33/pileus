@@ -570,6 +570,13 @@ class MediaRepository {
     return future;
   }
 
+  /// A page after the first of a long folder (a podcast's older episodes):
+  /// asked for once, by whoever scrolls down to it.
+  Future<BrowseResponse> browsePage(
+          String pluginId, String parentId, int page) =>
+      _client.browse(
+          BrowseRequest(pluginId: pluginId, parentId: parentId, page: page));
+
   Future<BrowseResponse> _fetchAndCacheBrowse(
       String pluginId, String parentId, String childId, String key) async {
     final client = _client;

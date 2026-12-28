@@ -15,6 +15,7 @@ import '../audio_history.dart';
 import '../audio_downloads.dart';
 import '../audio_playlists.dart';
 import '../audio_track.dart';
+import '../list_pages.dart';
 import 'audio_actions.dart';
 import 'audio_library.dart' show AudioChip;
 import 'audio_widgets.dart';
@@ -52,6 +53,8 @@ class AudioCollectionScreen extends StatefulWidget {
 
 class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
   List<AudioTrack>? _tracks;
+  late final ListPages _pages =
+      ListPages(widget.pluginId, widget.item?.id ?? '')..addListener(_onPages);
   List<CatalogItem> _dirs = const [];
   String? _error;
   // Podcast: what the show is about.
@@ -69,6 +72,7 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
   bool get _remote => widget.item != null;
   bool get _downloaded => widget.playlistId == kDownloadedId;
   bool get _podcast => widget.item?.mediaType == 'podcast';
+  bool get _goesOn => _remote && _pages.more;
 
   @override
   void initState() {
@@ -82,6 +86,7 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
   @override
   void dispose() {
     _scrolled.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
@@ -94,21 +99,37 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
 
   Future<void> _load() async {
     try {
-      final r = await getIt<MediaRepository>()
-          .browse(widget.pluginId, widget.item!.id, '', cache: true);
-      if (!mounted) return;
-      setState(() {
-        _error = null;
-        _tracks = tracksOf(widget.pluginId, r.items, show: widget.item);
-        _dirs = [
-          for (final i in r.items)
-            if (i.isDir) i
-        ];
-      });
+      await _pages.first();
     } catch (e) {
       if (mounted) setState(() => _error = grpcMessage(e));
     }
   }
+
+  void _onPages() {
+    if (!mounted) return;
+    setState(() {
+      _error = null;
+      _tracks = tracksOf(widget.pluginId, _pages.items, show: widget.item);
+      _dirs = [
+        for (final i in _pages.items)
+          if (i.isDir) i
+      ];
+    });
+  }
+
+  // Under a list that goes on: asks for the next page as it comes near. Not a
+  // plain sliver, whose child is built however far below it is.
+  Widget _more() => SliverLayoutBuilder(
+        builder: (_, c) => SliverToBoxAdapter(
+          child: _pages.failed
+              ? AudioMessage('Non è stato possibile caricare il resto.',
+                  onRetry: _pages.next)
+              : c.remainingCacheExtent > 0
+                  ? _NextPage(
+                      key: ValueKey(_pages.items.length), ask: _pages.next)
+                  : const SizedBox(height: 80),
+        ),
+      );
 
   Future<void> _openOwn() async {
     try {
@@ -184,6 +205,7 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
     if (tracks != null && tracks.isEmpty && _dirs.isNotEmpty) {
       return AudioPage(title: title, slivers: [
         AudioGrid(pluginId: widget.pluginId, items: _dirs),
+        if (_remote && _pages.more) _more(),
       ]);
     }
     // Made once, not at each step of the tint's fade.
@@ -255,10 +277,11 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
     final facts = tracks == null || tracks.isEmpty
         ? ''
         : _podcast
-            ? '${tracks.length} episodi'
-            : [countSongs(tracks.length), formatEpisodeLength(total)]
-                .where((s) => s.isNotEmpty)
-                .join(' · ');
+            ? '${tracks.length}${_goesOn ? '+' : ''} episodi'
+            : [
+                _goesOn ? '${tracks.length}+ brani' : countSongs(tracks.length),
+                if (!_goesOn) formatEpisodeLength(total)
+              ].where((s) => s.isNotEmpty).join(' · ');
     final list = tracks ?? const <AudioTrack>[];
     // An album's artist is one tap away; a collection of several has none.
     final by = audioKindOf(item) == 'album'
@@ -394,6 +417,7 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
           onMenu: () => showTrackSheet(context, tracks[i]),
         ),
       ),
+      if (_goesOn) _more(),
     ];
   }
 
@@ -410,7 +434,11 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
                       on: _toHear,
                       onTap: () => setState(() => _toHear = !_toHear)),
                   TextButton.icon(
-                    onPressed: () => setState(() => _oldest = !_oldest),
+                    onPressed: () {
+                      setState(() => _oldest = !_oldest);
+                      // The first ones are on the last page.
+                      if (_oldest) _pages.all();
+                    },
                     style:
                         TextButton.styleFrom(foregroundColor: AppTheme.textMid),
                     icon: const Icon(Icons.swap_vert_rounded, size: 20),
@@ -419,29 +447,39 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
                 ]),
           ),
         ),
-        // Rebuilt on play/pause: the episode's progress moves with it.
-        ListenableBuilder(
-          listenable: Listenable.merge(
-              [AudioController.instance, AudioHistory.changes]),
-          builder: (context, _) {
-            final heard = AudioHistory.positions(widget.pluginId);
-            final shown = [
-              for (final t in _oldest ? tracks.reversed : tracks)
-                if (!_toHear || !(heard[t.id]?.done ?? false)) t
-            ];
-            if (shown.isEmpty) {
-              return const SliverToBoxAdapter(
-                  child: AudioMessage('Li hai ascoltati tutti.'));
-            }
-            return SliverList.builder(
-              itemCount: shown.length,
-              itemBuilder: (_, i) => EpisodeTile(
-                  key: ValueKey(shown[i].id),
-                  track: shown[i],
-                  progress: heard[shown[i].id]),
-            );
-          },
-        ),
+        if (_oldest && _goesOn)
+          SliverToBoxAdapter(
+              child: _pages.failed
+                  ? AudioMessage('Non è stato possibile caricare il resto.',
+                      onRetry: _pages.all)
+                  : const AudioLoading())
+        else ...[
+          // Rebuilt on play/pause: the episode's progress moves with it.
+          ListenableBuilder(
+            listenable: Listenable.merge(
+                [AudioController.instance, AudioHistory.changes]),
+            builder: (context, _) {
+              final heard = AudioHistory.positions(widget.pluginId);
+              final shown = [
+                for (final t in _oldest ? tracks.reversed : tracks)
+                  if (!_toHear || !(heard[t.id]?.done ?? false)) t
+              ];
+              if (shown.isEmpty) {
+                if (_goesOn) return const SliverToBoxAdapter();
+                return const SliverToBoxAdapter(
+                    child: AudioMessage('Li hai ascoltati tutti.'));
+              }
+              return SliverList.builder(
+                itemCount: shown.length,
+                itemBuilder: (_, i) => EpisodeTile(
+                    key: ValueKey(shown[i].id),
+                    track: shown[i],
+                    progress: heard[shown[i].id]),
+              );
+            },
+          ),
+          if (_goesOn) _more(),
+        ],
       ];
 
   // ── the user's own playlist ───────────────────────────────────────────────
@@ -547,4 +585,27 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
           content: Text('Non è stato possibile eliminare la playlist')));
     }
   }
+}
+
+/// Built when the end of the list comes near: that is when it asks.
+class _NextPage extends StatefulWidget {
+  final VoidCallback ask;
+  const _NextPage({super.key, required this.ask});
+
+  @override
+  State<_NextPage> createState() => _NextPageState();
+}
+
+class _NextPageState extends State<_NextPage> {
+  @override
+  void initState() {
+    super.initState();
+    // After the frame: the answer may redraw the page being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.ask();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const AudioLoading();
 }
