@@ -269,8 +269,8 @@ void main() {
     });
 
     test('una riga vecchia senza ora resta leggibile, ma senza ora', () {
-      getIt<SharedPreferences>().setString(
-          'audio_positions:anna:pod', '{"e1":[90,200]}');
+      getIt<SharedPreferences>()
+          .setString('audio_positions:anna:pod', '{"e1":[90,200]}');
       final p = AudioHistory.positions('pod')['e1']!;
       expect(p.position.inSeconds, 90);
       expect(p.duration.inSeconds, 200);
@@ -301,8 +301,8 @@ void main() {
         () async {
       // Il telefono si era fermato a 150 due ore fa; la TV ha ricominciato
       // da capo e il server ha la riga di pochi minuti fa.
-      AudioHistory.savePosition(episode('e1'), const Duration(seconds: 150),
-          _length,
+      AudioHistory.savePosition(
+          episode('e1'), const Duration(seconds: 150), _length,
           savedAt: now.subtract(const Duration(hours: 2)));
       repo.rows = [row('e1', 12, lastUpdated: serverStamp(now))];
       await c.play([episode('e1')]);
@@ -311,13 +311,13 @@ void main() {
           reason: 'vince il punto più recente, non il più avanti');
     });
 
-    test('il punto del telefono più recente non cede a uno del server '
+    test(
+        'il punto del telefono più recente non cede a uno del server '
         'più avanti ma vecchio', () async {
-      AudioHistory.savePosition(episode('e1'), const Duration(seconds: 150),
-          _length);
+      AudioHistory.savePosition(
+          episode('e1'), const Duration(seconds: 150), _length);
       repo.rows = [
-        row('e1',
-            170,
+        row('e1', 170,
             lastUpdated: serverStamp(now.subtract(const Duration(hours: 2))))
       ];
       await c.play([episode('e1')]);
@@ -327,8 +327,8 @@ void main() {
 
     test('senza ora da una parte resta la regola di oggi: il più avanti',
         () async {
-      AudioHistory.savePosition(episode('e1'), const Duration(seconds: 40),
-          _length);
+      AudioHistory.savePosition(
+          episode('e1'), const Duration(seconds: 40), _length);
       repo.rows = [row('e1', 120)];
       await c.play([episode('e1')]);
       await settle();
@@ -337,8 +337,8 @@ void main() {
 
     test('una riga locale vecchia senza ora si confronta per posizione',
         () async {
-      getIt<SharedPreferences>().setString(
-          'audio_positions:anna:pod', '{"e1":[90,200]}');
+      getIt<SharedPreferences>()
+          .setString('audio_positions:anna:pod', '{"e1":[90,200]}');
       repo.rows = [row('e1', 40, lastUpdated: serverStamp(now))];
       await c.play([episode('e1')]);
       await settle();
@@ -346,8 +346,8 @@ void main() {
     });
 
     test('una puntata finita resta finita', () async {
-      AudioHistory.savePosition(episode('e1'), const Duration(seconds: 199),
-          _length,
+      AudioHistory.savePosition(
+          episode('e1'), const Duration(seconds: 199), _length,
           savedAt: now.subtract(const Duration(hours: 2)));
       repo.rows = [row('e1', 30, lastUpdated: serverStamp(now))];
       await c.play([episode('e1')]);
@@ -357,8 +357,8 @@ void main() {
     });
 
     test('l\'episodio arrivato in fondo riparte dall\'inizio', () async {
-      AudioHistory.savePosition(episode('e1'), const Duration(seconds: 199),
-          _length);
+      AudioHistory.savePosition(
+          episode('e1'), const Duration(seconds: 199), _length);
       repo.rows = [row('e1', 40, lastUpdated: serverStamp(now))];
       await c.play([episode('e1')]);
       await settle();

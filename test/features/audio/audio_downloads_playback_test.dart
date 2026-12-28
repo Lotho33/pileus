@@ -11,6 +11,7 @@ import 'package:pileus/core/grpc/auth_interceptor.dart';
 import 'package:pileus/core/grpc/clients/media_client.dart'
     hide ContinueWatchingItem;
 import 'package:pileus/features/audio/audio_controller.dart';
+import 'package:pileus/features/audio/audio_downloads.dart';
 import 'package:pileus/features/audio/audio_history.dart';
 import 'package:pileus/features/audio/audio_track.dart';
 import 'package:pileus/features/auth/bloc/auth_bloc.dart';
@@ -237,6 +238,7 @@ void main() {
       ..registerSingleton<AuthInterceptor>(
           AuthInterceptor()..setCredentials('jwt-a', 'A'))
       ..registerSingleton<MediaRepository>(repo = _Repo());
+    AudioDownloads.instance.resetForTest();
   });
 
   tearDown(() async {

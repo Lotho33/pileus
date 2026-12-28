@@ -176,9 +176,7 @@ class _TvNowPlayingState extends State<TvNowPlaying> {
                   fontWeight: FontWeight.w800)),
           SizedBox(height: u(6)),
           Text(
-              [t.subtitle, t.albumShown]
-                  .where((s) => s.isNotEmpty)
-                  .join(' · '),
+              [t.subtitle, t.albumShown].where((s) => s.isNotEmpty).join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: Colors.white70, fontSize: u(28))),

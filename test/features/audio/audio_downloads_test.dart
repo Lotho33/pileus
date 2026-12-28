@@ -215,8 +215,7 @@ void main() {
     expect(d.stateOf(_song(2)), AudioDownloadState.waiting);
   });
 
-  test('the server says no: it stops asking, and its reason is kept',
-      () async {
+  test('the server says no: it stops asking, and its reason is kept', () async {
     repo.refusal = 'Spazio finito';
     d.request([_song(1)]);
     await until(() => d.stateOf(_song(1)) == AudioDownloadState.failed);

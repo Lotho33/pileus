@@ -31,6 +31,7 @@ import 'package:pileus/features/audio/audio_playlists.dart';
 import 'package:pileus/features/audio/audio_track.dart';
 import 'package:pileus/features/audio/presentation/audio_collection_screen.dart';
 import 'package:pileus/features/audio/presentation/audio_widgets.dart';
+import 'package:pileus/features/audio/presentation/episode.dart';
 import 'package:pileus/features/audio/presentation/track_tile.dart';
 import 'package:pileus/features/media/bloc/continue_watching_bloc.dart';
 import 'package:pileus/features/media/data/media_repository.dart';
@@ -152,7 +153,7 @@ Future<Uint8List> _png(WidgetTester tester, Color c) async {
 /// What the podcast rows say is left to listen to.
 List<String> _left(WidgetTester tester) => tester
     .widgetList<Text>(find.descendant(
-        of: find.byType(TrackTile), matching: find.textContaining('Restano')))
+        of: find.byType(EpisodeTile), matching: find.textContaining('Restano')))
     .map((t) => t.data ?? '')
     .toList();
 
@@ -276,7 +277,7 @@ void main() {
         episode, const Duration(seconds: 30), const Duration(seconds: 200));
     await show(
         tester, AudioCollectionScreen(pluginId: 'pod', item: _podcast()));
-    expect(find.byType(TrackTile), findsWidgets);
+    expect(find.byType(EpisodeTile), findsWidgets);
     final before = _left(tester);
     expect(before, isNotEmpty,
         reason: 'la riga dell\'episodio non mostra quanto resta');
