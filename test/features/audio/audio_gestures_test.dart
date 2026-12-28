@@ -11,6 +11,7 @@ import 'package:pileus/core/di/injection.dart';
 import 'package:pileus/core/grpc/auth_interceptor.dart';
 import 'package:pileus/core/grpc/clients/media_client.dart'
     hide ContinueWatchingItem;
+import 'package:pileus/core/motion.dart';
 import 'package:pileus/core/theme/app_theme.dart';
 import 'package:pileus/features/audio/audio_controller.dart';
 import 'package:pileus/features/audio/audio_history.dart';
@@ -84,6 +85,8 @@ class _Repo extends MediaRepository {
   Future<void> setInMyList(MyListItem item, {required bool inList}) async {}
   @override
   Future<List<Playlist>> getPlaylists() async => const [];
+  @override
+  void releasePlayback() {}
   @override
   Future<bool> deleteProgress(
       {required String providerID,
@@ -303,6 +306,138 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NowPlayingScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('mini player: pulled down', () {
+    final page = find.byKey(const ValueKey('page'));
+    double room(WidgetTester t) => t.getSize(find.byType(MiniPlayer)).height;
+
+    Future<double> open(WidgetTester tester) async {
+      playing([_song(1), _song(2)]);
+      await show(tester,
+          const WithMiniPlayer(child: SizedBox.expand(key: ValueKey('page'))));
+      await rest(tester);
+      return room(tester);
+    }
+
+    // Finger down on the card and [by] px further, past the slop.
+    Future<TestGesture> pull(WidgetTester tester, double by) async {
+      final g = await tester
+          .startGesture(tester.getCenter(find.text('Canzone numero 1')));
+      await g.moveBy(const Offset(0, 20));
+      await g.moveBy(Offset(0, by));
+      await tester.pump();
+      return g;
+    }
+
+    testWidgets('the page fills the room it leaves, under the finger',
+        (tester) async {
+      final full = await open(tester);
+      final top = tester.getTopLeft(find.text('Canzone numero 1')).dy;
+      final g = await pull(tester, 10);
+      final a = room(tester);
+      expect(a, lessThan(full));
+      await g.moveBy(const Offset(0, 15));
+      await tester.pump();
+      expect(room(tester), moreOrLessEquals(a - 15));
+      expect(tester.getSize(page).height, 720 - room(tester));
+      expect(tester.getTopLeft(find.text('Canzone numero 1')).dy,
+          moreOrLessEquals(top + full - room(tester)));
+      // Let go before the threshold: back in place, never past it.
+      await tester.pump(const Duration(milliseconds: 300));
+      await g.up();
+      var last = room(tester);
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(room(tester), inInclusiveRange(last - .01, full));
+        last = room(tester);
+      }
+      expect(room(tester), full);
+      expect(c.active, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('closes in one go, and the music at once', (tester) async {
+      final full = await open(tester);
+      final g = await pull(tester, 45);
+      await tester.pump(const Duration(milliseconds: 300));
+      var last = room(tester);
+      expect(last, lessThan(full));
+      await g.up();
+      expect(c.active, isFalse);
+      var frames = 0;
+      while (room(tester) > 0) {
+        await tester.pump(const Duration(milliseconds: 8));
+        expect(room(tester), lessThanOrEqualTo(last));
+        expect(tester.getSize(page).height, 720 - room(tester));
+        last = room(tester);
+        expect(++frames, lessThan(40));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Canzone numero 1'), findsNothing);
+      expect(room(tester), 0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a fast finger closes it sooner', (tester) async {
+      Future<int> frames(double speed) async {
+        await tester.pumpWidget(const SizedBox());
+        await open(tester);
+        await tester.fling(
+            find.text('Canzone numero 1'), const Offset(0, 50), speed);
+        expect(c.active, isFalse);
+        var n = 0;
+        while (room(tester) > 0 && n < 100) {
+          await tester.pump(const Duration(milliseconds: 8));
+          n++;
+        }
+        await tester.pumpAndSettle();
+        return n;
+      }
+
+      final slow = await frames(450);
+      expect(await frames(2500), lessThan(slow));
+    });
+
+    testWidgets('a song started while it goes away brings it back',
+        (tester) async {
+      final full = await open(tester);
+      final g = await pull(tester, 45);
+      await tester.pump(const Duration(milliseconds: 300));
+      await g.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      final low = room(tester);
+      expect(low, inExclusiveRange(0, full));
+      playing([_song(5)]);
+      c.notifyListeners();
+      await tester.pump();
+      expect(room(tester), moreOrLessEquals(low, epsilon: 1));
+      expect(find.text('Canzone numero 5'), findsOneWidget);
+      expect(find.text('Canzone numero 1'), findsNothing);
+      await tester.pumpAndSettle();
+      expect(room(tester), full);
+      // And it closes again.
+      await tester.fling(
+          find.text('Canzone numero 5'), const Offset(0, 50), 900);
+      await tester.pumpAndSettle();
+      expect(room(tester), 0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no animations: it follows the finger, then is gone',
+        (tester) async {
+      final full = await open(tester);
+      uiAnimations = false;
+      addTearDown(() => uiAnimations = true);
+      final g = await pull(tester, 45);
+      expect(room(tester), inExclusiveRange(0, full));
+      await tester.pump(const Duration(milliseconds: 300));
+      await g.up();
+      await tester.pump();
+      expect(room(tester), 0);
+      expect(find.text('Canzone numero 1'), findsNothing);
+    });
   });
 
   testWidgets('queue: by hand first, emptied on its own', (tester) async {
