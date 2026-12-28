@@ -410,6 +410,7 @@ class _PluginSectionState extends State<_PluginSection> {
   PluginPrefs _prefs = const PluginPrefs();
   List<String> _order = [];
   bool _loaded = false;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -427,9 +428,20 @@ class _PluginSectionState extends State<_PluginSection> {
         _prefs = prefs;
         _order = all.map((p) => p.pluginId).toList();
         _loaded = true;
+        _failed = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loaded = true);
+      // A load that failed is not a section with no plugins: `_loaded` has to
+      // go true so the spinner drops, but without `_failed` the pane is
+      // indistinguishable from "the server has no plugins" and the only way
+      // back is leaving the section and re-entering it — initState is the
+      // only other caller of _load.
+      if (mounted) {
+        setState(() {
+          _loaded = true;
+          _failed = true;
+        });
+      }
     }
   }
 
@@ -468,12 +480,34 @@ class _PluginSectionState extends State<_PluginSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionTitle('Plugin'),
-        const Text(
-          'Trascina per riordinare. L\'occhio nasconde un plugin dalla home '
-          'e dalla ricerca.',
-          style: TextStyle(color: AppTheme.textLow, fontSize: 12),
-        ),
-        const SizedBox(height: 12),
+        // Same shape as _DesktopSeasons' failed-season row (desktop_details_
+        // screen.dart): a failed load shows what happened and offers «Riprova»
+        // instead of the drag hint over an empty list.
+        if (_failed)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text('Plugin non caricati.',
+                      style: TextStyle(color: AppTheme.textMid)),
+                ),
+                TextButton.icon(
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Riprova'),
+                ),
+              ],
+            ),
+          )
+        else ...[
+          const Text(
+            'Trascina per riordinare. L\'occhio nasconde un plugin dalla home '
+            'e dalla ricerca.',
+            style: TextStyle(color: AppTheme.textLow, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+        ],
         ReorderableListView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
