@@ -14,11 +14,15 @@ class _InPlayerErrorOverlay extends StatefulWidget {
   final VoidCallback onRetry;
   final VoidCallback onExit;
 
+  /// Another attempt is planned (see PlaybackAutoRetry).
+  final bool retrying;
+
   const _InPlayerErrorOverlay({
     super.key,
     required this.error,
     required this.onRetry,
     required this.onExit,
+    this.retrying = false,
   });
 
   @override
@@ -64,11 +68,17 @@ class _InPlayerErrorOverlayState extends State<_InPlayerErrorOverlay> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.error_outline_rounded,
-                    color: Colors.red, size: AppScale.space(context, 56)),
+                Icon(
+                    widget.retrying
+                        ? Icons.wifi_off_rounded
+                        : Icons.error_outline_rounded,
+                    color: widget.retrying ? Colors.white70 : Colors.red,
+                    size: AppScale.space(context, 56)),
                 SizedBox(height: AppScale.space(context, 20)),
                 Text(
-                  'Stream non disponibile',
+                  widget.retrying
+                      ? 'Riproduzione interrotta'
+                      : 'Stream non disponibile',
                   style: TextStyle(
                       color: Colors.white,
                       fontSize: AppScale.space(context, 22),
@@ -76,7 +86,9 @@ class _InPlayerErrorOverlayState extends State<_InPlayerErrorOverlay> {
                 ),
                 SizedBox(height: AppScale.space(context, 12)),
                 Text(
-                  widget.error,
+                  widget.retrying
+                      ? 'La sorgente non risponde: riprovo da solo tra poco.'
+                      : widget.error,
                   style: TextStyle(
                       color: Colors.white54,
                       fontSize: AppScale.space(context, 14),

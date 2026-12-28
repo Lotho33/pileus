@@ -55,6 +55,7 @@ import '../episode_prefetch.dart';
 import '../models/playback_args.dart';
 import '../models/skip_interval.dart';
 import '../next_episode_countdown.dart';
+import '../playback_auto_retry.dart';
 import '../player_tuning.dart';
 import '../progress_heartbeat.dart';
 import '../../media/episode_kind.dart';

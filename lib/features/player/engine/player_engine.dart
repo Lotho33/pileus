@@ -54,6 +54,8 @@ abstract class PlayerEngine extends ChangeNotifier {
   /// weak TV boxes), libmpv everywhere else (desktop dev, web) — the only
   /// backend that runs there.
   factory PlayerEngine.create() {
+    final fake = createForTest;
+    if (fake != null) return fake();
     if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
       return _ExoPlayerEngine();
     }
@@ -61,6 +63,11 @@ abstract class PlayerEngine extends ChangeNotifier {
   }
 
   PlayerEngine._();
+
+  /// Stands in for the native player, so a test can mount a whole player
+  /// screen and make its stream fail.
+  @visibleForTesting
+  static PlayerEngine Function()? createForTest;
 
   /// Device-level Android video options (Preferenze → Player), read when
   /// the next native player is created. No effect on the mpv backend.

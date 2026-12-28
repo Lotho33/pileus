@@ -111,6 +111,14 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // longer than kBackgroundReleaseTimeout.
   Timer? _backgroundReleaseTimer;
   final _errorGrace = ErrorGrace();
+  // Same as the phone player: a title cut off WHILE it was playing goes on by
+  // itself once the source is back, without anyone pressing "Riprova".
+  final _autoRetry = PlaybackAutoRetry();
+  bool _interrupted = false;
+  DateTime? _stoppedAt;
+  // Where playback got to in this stream. Not _lastEnginePos: that falls back
+  // to 0 at every reopen, so a second attempt would restart from the top.
+  Duration _lastPos = Duration.zero;
   // Catches the case a plain error/buffering event never covers — ExoPlayer
   // (or mpv) reporting playing=true with no error at all while the position
   // has genuinely stopped advancing (e.g. an HLS live edge blip that lands
@@ -444,6 +452,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
   }
 
   void _onPlayingChanged(bool playing) {
+    if (!playing) _stoppedAt = DateTime.now();
     // A transient error (common on live streams: manifest/segment fetch
     // failing once before the connection stabilizes) can recover on its own
     // a moment later — "playing" reporting true again is the strongest
@@ -485,6 +494,15 @@ class _PlaybackViewState extends State<_PlaybackView> {
       _onPlaybackTakenOver('');
       return;
     }
+    // The engine drops "playing" together with the error, before or after
+    // telling us: what counts is the state it was in until then. A stop older
+    // than that is the user's pause.
+    final stopped = _stoppedAt;
+    if (_lastEnginePlaying ||
+        (stopped != null &&
+            DateTime.now().difference(stopped) < const Duration(seconds: 3))) {
+      _interrupted = _lastPos > Duration.zero && !looksLikeDecoderError(err);
+    }
     // Never blank the screen synchronously. An error is very often one
     // failed segment/manifest fetch the player then retries successfully.
     // Hold the message and let the grace timer decide: it only surfaces if,
@@ -503,7 +521,10 @@ class _PlaybackViewState extends State<_PlaybackView> {
         return;
       }
       if (_tryLiveFailover()) return;
-      setState(() => _playbackError = _pendingErrorText);
+      setState(() {
+        _playbackError = _pendingErrorText;
+        _scheduleAutoRetry();
+      });
       // Root Focus(autofocus:true) at Scaffold level already holds real
       // focus in this scope by now, same as the skip-intro/next-episode
       // banners above — the Riprova button's own autofocus is a no-op
@@ -512,6 +533,64 @@ class _PlaybackViewState extends State<_PlaybackView> {
         if (mounted) _errorOverlayKey.currentState?.requestInitialFocus();
       });
     });
+  }
+
+  // ── Going on by itself after an interruption ───────────────────────────
+
+  void _scheduleAutoRetry() {
+    if (!_interrupted || _takeoverPrompt != null) return;
+    _autoRetry.schedule(_runAutoRetry, at: _lastPos);
+  }
+
+  void _runAutoRetry() {
+    if (!mounted || _takeoverPrompt != null || _resolvingEpisode) return;
+    // Recovered, or moved on to something else, in the meantime.
+    if (_playbackError == null) return;
+    // Nothing starts playing behind another app.
+    if (AppLifecycleReactor.instance.isBackgrounded) {
+      _autoRetry.postpone(_runAutoRetry);
+      return;
+    }
+    perf('screen: auto retry at ${_lastPos.inSeconds}s');
+    _reopenAfterError();
+  }
+
+  /// Another title, source or device: what was interrupted is over.
+  void _forgetInterruption() {
+    _autoRetry.reset();
+    _interrupted = false;
+  }
+
+  /// Reopens where playback actually got to before the error, not at
+  /// widget.args.seekTo — that's immutable, the resume point this SCREEN was
+  /// first opened with. It's used only when nothing has ticked yet for this
+  /// stream (a failure before the very first frame).
+  void _reopenAfterError() {
+    _autoRetry.cancel();
+    setState(() {
+      _playbackError = null;
+      _pendingErrorText = null;
+    });
+    final sameTitle = _currentMediaId == widget.mediaId;
+    final retrySec = _lastPos > Duration.zero
+        ? _lastPos.inSeconds
+        : (sameTitle ? widget.args.seekTo : 0);
+    // Re-armed with the same target, same pattern as _onPlaybackTakenOver's
+    // "Riprendi qui" — otherwise _startPlayback's engine.open() call would
+    // still honour whatever stale target this controller was built with
+    // (possibly already _confirmed from earlier in the session, which skips
+    // seeking entirely).
+    _resumeSeek =
+        ResumeSeekController(targetSec: retrySec, isLive: widget.args.isLive);
+    final direct = sameTitle ? widget.args.directUrl : null;
+    if (direct != null && direct.isNotEmpty) {
+      context.read<PlaybackBloc>().add(UseDirectUrlEvent(
+          url: direct,
+          httpHeaders: widget.args.directUrlHeaders,
+          format: widget.args.directUrlFormat));
+    } else {
+      _reresolveCurrent(startSec: widget.args.isLive ? 0 : retrySec);
+    }
   }
 
   // ── Live node switch (manual, or automatic on failure) ─────────────────
@@ -561,6 +640,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // the lease by themselves.
   void _onPlaybackTakenOver(String playingOn) {
     if (!mounted || _takeoverPrompt != null) return; // already showing
+    _forgetInterruption();
     _errorGrace.cancel();
     _stallWatchdog?.cancel();
     _pendingErrorText = null;
@@ -681,8 +761,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
       // path, not a rare fallback. Live has no resume-position concept.
       void reinitialize() {
         if (!isLive) {
-          final retrySec =
-              _lastEnginePos > Duration.zero ? _lastEnginePos.inSeconds : 0;
+          final retrySec = _lastPos > Duration.zero ? _lastPos.inSeconds : 0;
           _resumeSeek =
               ResumeSeekController(targetSec: retrySec, isLive: false);
           _reresolveCurrent(startSec: retrySec);
@@ -829,6 +908,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
     perf('screen: manual player restart in place');
     _stallStrikes = 0;
     _errorGrace.cancel();
+    _autoRetry.cancel();
     setState(() {
       _playbackError = null;
       _pendingErrorText = null;
@@ -1029,6 +1109,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
     perf('screen: dispose (videoStarted=$_videoStarted)');
     _backgroundReleaseTimer?.cancel();
     _errorGrace.cancel();
+    _autoRetry.cancel();
     _stallWatchdog?.cancel();
     _optimisticSeekClearTimer?.cancel();
     _remoteSeekCommit?.cancel();
@@ -1234,6 +1315,14 @@ class _PlaybackViewState extends State<_PlaybackView> {
     // target (PlayerEngine.open's own startPosition) or issues the
     // fallback seek, and either way _videoStarted below must wait for it.
     _maybeResumeSeek(pos);
+    // Not the ticks from 0 of a stream still on its way to the resume point.
+    if (_resumeSeek.isDone && pos > Duration.zero && !_transitioningEpisode) {
+      _lastPos = pos;
+      if (_interrupted && _videoStarted && _engine.playing) {
+        _autoRetry.progressed(pos);
+        if (!_autoRetry.started) _interrupted = false;
+      }
+    }
 
     // Primo frame — gated on the resume seek being done (confirmed landed,
     // or never applicable) too, not just "some position arrived": without
@@ -1769,6 +1858,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
       _transitioningEpisode = true;
       _currentStreamId = prefetched.streamId;
       _errorGrace.cancel();
+      _forgetInterruption();
+      _lastPos = Duration.zero;
       _engine.stop();
       _uiCubit.setNextEpisodeSecs(null);
       setState(() {
@@ -1847,6 +1938,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
       _transitioningEpisode = true;
       _currentStreamId = match.id;
       _errorGrace.cancel();
+      _forgetInterruption();
+      _lastPos = Duration.zero;
       _engine.stop();
       _uiCubit.setNextEpisodeSecs(null);
       setState(() {
@@ -1947,6 +2040,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
     final old = _currentStreamId;
     if (src.id == old) return;
     final at = _lastEnginePos.inSeconds;
+    _forgetInterruption();
     _closeSettings();
     _currentStreamId = src.id;
     _currentSourceLabel = src.label;
@@ -2335,7 +2429,10 @@ class _PlaybackViewState extends State<_PlaybackView> {
           }
           if (state is PlaybackFailed) {
             if (_tryLiveFailover()) return;
-            setState(() => _playbackError = state.errorMessage);
+            setState(() {
+              _playbackError = state.errorMessage;
+              _scheduleAutoRetry();
+            });
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) _errorOverlayKey.currentState?.requestInitialFocus();
             });
@@ -2347,6 +2444,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
             _transitioningEpisode = false;
           }
           if (state is PlaybackPlayingElsewhere) {
+            _forgetInterruption();
             setState(() {
               _takeoverPrompt = _TakeoverPrompt(
                 message: state.message,
@@ -2417,7 +2515,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
                   IgnorePointer(
                     child: AnimatedOpacity(
                       opacity: _videoStarted ? 0.0 : 1.0,
-                      duration: AppScale.motion(const Duration(milliseconds: 400)),
+                      duration:
+                          AppScale.motion(const Duration(milliseconds: 400)),
                       child: widget.args.isAudio
                           ? Container(color: Colors.black)
                           : PlayerLoadingBackdrop(
@@ -2558,7 +2657,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                 ignoring: !visible,
                                 child: AnimatedOpacity(
                                   opacity: visible ? 1.0 : 0.0,
-                                  duration: AppScale.motion(const Duration(milliseconds: 300)),
+                                  duration: AppScale.motion(
+                                      const Duration(milliseconds: 300)),
                                   child: overlay,
                                 ),
                               ),
@@ -2761,43 +2861,10 @@ class _PlaybackViewState extends State<_PlaybackView> {
                     _InPlayerErrorOverlay(
                       key: _errorOverlayKey,
                       error: _playbackError!,
+                      retrying: _autoRetry.pending,
                       onRetry: () {
-                        setState(() => _playbackError = null);
-                        final sameTitle = _currentMediaId == widget.mediaId;
-                        // Resume from wherever playback actually got to
-                        // before the error, not widget.args.seekTo — that's
-                        // immutable, the resume point this SCREEN was first
-                        // opened with. A stall well into an episode used to
-                        // retry straight back to that original open-time
-                        // position (or, once an in-session episode switch
-                        // had made `sameTitle` false, straight to 0),
-                        // throwing away everything watched since. Only falls
-                        // back to the old logic when nothing has actually
-                        // ticked yet for this stream (a failure before the
-                        // very first frame) — there's nothing more recent to
-                        // resume to.
-                        final retrySec = _lastEnginePos > Duration.zero
-                            ? _lastEnginePos.inSeconds
-                            : (sameTitle ? widget.args.seekTo : 0);
-                        // Re-arm with the same target, same pattern as
-                        // _onPlaybackTakenOver's "Riprendi qui" above —
-                        // otherwise _startPlayback's engine.open() call would
-                        // still honour whatever stale target this controller
-                        // was built with (possibly already _confirmed from
-                        // earlier in the session, which skips seeking
-                        // entirely).
-                        _resumeSeek = ResumeSeekController(
-                            targetSec: retrySec, isLive: widget.args.isLive);
-                        final direct = sameTitle ? widget.args.directUrl : null;
-                        if (direct != null && direct.isNotEmpty) {
-                          context.read<PlaybackBloc>().add(UseDirectUrlEvent(
-                              url: direct,
-                              httpHeaders: widget.args.directUrlHeaders,
-                              format: widget.args.directUrlFormat));
-                        } else {
-                          _reresolveCurrent(
-                              startSec: widget.args.isLive ? 0 : retrySec);
-                        }
+                        _autoRetry.reset();
+                        _reopenAfterError();
                       },
                       onExit: _exitPlayer,
                     ),
