@@ -85,9 +85,10 @@ Future<bool> canReachGrpcPort(String host, int port) =>
 ///    an open port with no Mycelium behind it doesn't win.
 /// 3. If every candidate fails, wait out the UDP window, then fall back to
 ///    the saved host (or loopback).
-/// 4. Cache the winning host (and its gRPC port, when learned via the UDP
-///    reply or already known for the saved host) in the active
-///    DeviceSession for next launch.
+/// 4. Cache the winning host (and its gRPC/HTTP ports, when learned via the
+///    UDP reply, already known for the saved host, or simply the defaults a
+///    non-saved candidate answered on) in the active DeviceSession for the
+///    next launch.
 ///
 /// `mycelium.local` used to be a candidate here — dropped
 /// alongside the server's own mDNS responder for it (see
@@ -177,11 +178,12 @@ Future<String> resolveGrpcHost({int port = ServerPorts.grpc}) async {
   final tcpFallback = savedHost ?? loopback;
 
   final completer = Completer<String>();
-  // Set only when the winning candidate's real gRPC port became known
-  // during this resolve (the UDP reply carried one, or the saved host won
-  // on its own previously-learned port) — persisted alongside the host
-  // below. Left null (not reset to the default) when nothing new was
-  // learned, so a stale-but-correct persisted port isn't clobbered.
+  // Set only when the winning candidate's real ports became known during
+  // this resolve (the UDP reply carried them, the saved host won on its own
+  // previously-learned ones, or a candidate answered on the defaults the
+  // probe below tried) — persisted alongside the host below. Left null (not
+  // reset to the default) when nothing new was learned, so a stale-but-
+  // correct persisted port isn't clobbered.
   int? discoveredGrpcPort;
   // Same for the HTTP port: the UDP reply announces it (a server moved off
   // 8000, e.g. another service already there).
@@ -225,8 +227,19 @@ Future<String> resolveGrpcHost({int port = ServerPorts.grpc}) async {
           // and the pairing flow takes it from there.
           fingerprint: pinned),
     ]).then((r) => r[0] && r[1]).then((ok) {
-      if (ok) {
-        if (isSaved) discoveredGrpcPort = savedPort;
+      if (ok && !completer.isCompleted) {
+        if (isSaved) {
+          discoveredGrpcPort = savedPort;
+        } else {
+          // A candidate other than the saved one was probed on the default
+          // gRPC port and ServerPorts.http, so those are the only ports it
+          // is proven to answer on. Whatever the row still carries belongs
+          // to the previous server (one that moved to this address with
+          // non-standard ports) and injection.dart's _serverMoved rebuilds
+          // every client from exactly those two fields.
+          discoveredGrpcPort = port;
+          discoveredHttpPort = ServerPorts.http;
+        }
         win(host);
       }
       if (--pending == 0 && !completer.isCompleted) {
