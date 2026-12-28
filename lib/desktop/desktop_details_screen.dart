@@ -940,13 +940,20 @@ class _DesktopSeasonsState extends State<_DesktopSeasons> {
 
   /// See mobile_details_screen.dart's _SeasonsState._batchGroupsFrom —
   /// identical reasoning ("Scarica la stagione" / "i prossimi N episodi",
-  /// contract: "per le serie").
-  List<DownloadBatchGroup> _batchGroupsFrom(List<EpisodeInfo> eps, int i) {
+  /// contract: "per le serie"). [seasonCandidates] is the whole season's list,
+  /// built once per build and shared by every card: rebuilding it inside the
+  /// grid's itemBuilder cost one full-season list per shown episode. Nothing
+  /// downstream mutates it (the options sheet only reads candidates).
+  List<DownloadBatchGroup> _batchGroupsFrom(
+    List<EpisodeInfo> eps,
+    int i,
+    List<DownloadBatchCandidate> seasonCandidates,
+  ) {
     final groups = <DownloadBatchGroup>[];
     if (eps.length > 1) {
       groups.add(DownloadBatchGroup(
         label: 'Scarica la stagione (${eps.length} episodi)',
-        candidates: eps.map(_episodeCandidate).toList(),
+        candidates: seasonCandidates,
       ));
     }
     final remaining = eps.length - i;
@@ -1024,6 +1031,12 @@ class _DesktopSeasonsState extends State<_DesktopSeasons> {
     final season = widget.seasons[_sel];
     final eps = _cache[season.directoryId] ?? const [];
     final shown = eps.take(_shown).toList();
+    // Built once per build, outside the grid's itemBuilder: the whole-season
+    // candidate list is the same for every card, and the grid builds all
+    // shown ones in a single pass (shrinkWrap, no culling), so rebuilding it
+    // per card cost one full-season list per shown episode.
+    final List<DownloadBatchCandidate> seasonCandidates =
+        eps.length > 1 ? eps.map(_episodeCandidate).toList() : const [];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1107,7 +1120,7 @@ class _DesktopSeasonsState extends State<_DesktopSeasons> {
               onPlay: () => widget.onPlay(season, eps, i),
               pluginId: widget.pluginId,
               target: _episodeTarget(shown[i]),
-              batchGroups: _batchGroupsFrom(eps, i),
+              batchGroups: _batchGroupsFrom(eps, i, seasonCandidates),
             ),
           ),
           if (eps.length > _shown)
