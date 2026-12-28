@@ -136,6 +136,9 @@ class _MobileProfilesScreenState extends State<MobileProfilesScreen> {
       child: Scaffold(
         backgroundColor: AppTheme.bg,
         body: Stack(
+          // The page as wide as the screen: left loose, it shrinks to its
+          // widest child and everything sits off-centre to the left.
+          fit: StackFit.expand,
           children: [
             // The TV picker's glow, toned down for a phone: a soft accent
             // light behind the title instead of a flat page.

@@ -30,6 +30,7 @@ import '../features/player/episode_nav.dart' show stepToAdjacentSeason;
 import '../features/player/player_languages.dart';
 import '../features/player/episode_prefetch.dart';
 import '../features/player/live_stall_watchdog.dart';
+import '../features/player/playback_auto_retry.dart';
 import '../features/player/models/playback_args.dart';
 import '../features/player/models/skip_interval.dart';
 import '../core/utils/metrics.dart';
@@ -158,6 +159,12 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   final _stillWatching = StillWatchingGuard();
   Timer? _hideTimer;
   final _errorGrace = ErrorGrace();
+  final _autoRetry = PlaybackAutoRetry();
+  // Set by an error that stopped a title while it was playing: only then is it
+  // reopened by itself (never one the user had paused, see _onEngineError).
+  bool _interrupted = false;
+  bool _wasPlaying = false;
+  DateTime? _stoppedAt;
   late final _heartbeat = ProgressHeartbeat(
       isLive: widget.args.isLive, onSave: _saveProgressGuarded);
   // Backstop for _started's own resume-confirmation gate (see _onEngine) —
@@ -453,6 +460,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     AppLifecycleReactor.instance.state.removeListener(_onLifecycle);
     _hideTimer?.cancel();
     _errorGrace.cancel();
+    _autoRetry.cancel();
     _resumeCoverSafetyTimer?.cancel();
     _posSub?.cancel();
     _stallWatchdog?.disarm();
@@ -485,6 +493,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     if (!mounted) return;
     final playing = _engine.playing;
     var needsRebuild = false;
+    if (_wasPlaying && !playing) _stoppedAt = DateTime.now();
+    _wasPlaying = playing;
 
     // Leaving the app while a video plays keeps it in a PiP window; a
     // video paused from the window's own button stays in it.
@@ -564,13 +574,46 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       _onPlaybackTakenOver('');
       return;
     }
+    perf('mobile: engine error: $msg');
+    // The engine drops "playing" together with the error: a stop older than
+    // that is the user's pause.
+    final stopped = _stoppedAt;
+    if (_engine.playing ||
+        (stopped != null &&
+            DateTime.now().difference(stopped) < const Duration(seconds: 3))) {
+      _interrupted = _lastPos > Duration.zero && !looksLikeDecoderError(msg);
+    }
     _errorGrace.cancel();
     _errorGrace.arm(() {
       if (mounted && !_engine.playing) {
         if (_tryLiveFailover()) return;
+        _scheduleAutoRetry();
         setState(() => _playbackError = msg);
       }
     });
+  }
+
+  void _scheduleAutoRetry() {
+    if (!_interrupted || _takeoverPrompt != null) return;
+    _autoRetry.schedule(_runAutoRetry, at: _lastPos);
+  }
+
+  void _runAutoRetry() {
+    if (!mounted || _takeoverPrompt != null) return;
+    // Recovered, or moved on to something else, in the meantime.
+    if (_playbackError == null &&
+        context.read<PlaybackBloc>().state is! PlaybackFailed) {
+      return;
+    }
+    // Nothing starts playing behind another app.
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life != null &&
+        life != AppLifecycleState.resumed &&
+        !Pip.active.value) {
+      _autoRetry.postpone(_runAutoRetry);
+      return;
+    }
+    _reopenCurrent();
   }
 
   // Contract "One device playing per profile": another device took over.
@@ -634,9 +677,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     await _engine.open(s.resolvedUrl,
         headers: s.httpHeaders,
         startPosition: _progress.pendingStartPosition,
-        format: widget.args.isAudio
-            ? s.format.forAudio(s.resolvedUrl)
-            : s.format);
+        format:
+            widget.args.isAudio ? s.format.forAudio(s.resolvedUrl) : s.format);
     _progress.markStarted(_engine);
     // The cold path's counterpart to the warm path's own clear in
     // _resolveEpisodeAt — this is the "new stream confirmed open" signal
@@ -644,7 +686,10 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     _transitioningEpisode = false;
   }
 
-  void _retry() => _reopenCurrent();
+  void _retry() {
+    _autoRetry.reset();
+    _reopenCurrent();
+  }
 
   // Picture frozen while audio goes on, after the native surface re-attach
   // already failed (see PlayerEngine.onVideoFrozen). No restart-in-place
@@ -688,6 +733,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   ///    old one is long confirmed, which made the reopen start at 0).
   void _reopenCurrent({int? atSec, bool takeOver = false}) {
     _errorGrace.cancel();
+    _autoRetry.cancel();
     final bloc = context.read<PlaybackBloc>();
     final isLive = widget.args.isLive;
     // A direct URL (offline download) only applies to the title the screen
@@ -1019,6 +1065,10 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     _stallWatchdog?.recordProgress();
     _liveFailover?.playing();
     if (pos > Duration.zero && !_transitioningEpisode) _lastPos = pos;
+    if (_interrupted && _engine.playing) {
+      _autoRetry.progressed(pos);
+      if (!_autoRetry.started) _interrupted = false;
+    }
     if (widget.args.isLive) return;
 
     final active = activeSkipInterval(_skipIntervals, pos);
@@ -1463,7 +1513,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
           // save disabled for the rest of the session.
           if (s is PlaybackFailed) {
             _transitioningEpisode = false;
-            _tryLiveFailover();
+            // Another attempt planned: the overlay says so.
+            if (!_tryLiveFailover()) setState(_scheduleAutoRetry);
           }
           if (s is PlaybackPlayingElsewhere) {
             _transitioningEpisode = false;
@@ -1527,6 +1578,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                             key: const ValueKey('error'),
                             child: _ErrorOverlay(
                               message: _playbackError!,
+                              retrying: _autoRetry.pending,
                               onBack: _exit,
                               onRetry: _retry,
                             ),
@@ -1536,6 +1588,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                             key: const ValueKey('error'),
                             child: _ErrorOverlay(
                               message: s.errorMessage,
+                              retrying: _autoRetry.pending,
                               onBack: _exit,
                               onRetry: _retry,
                             ),
@@ -2175,8 +2228,14 @@ class _ErrorOverlay extends StatelessWidget {
   final String message;
   final VoidCallback onBack;
   final VoidCallback? onRetry;
+
+  /// Another attempt is planned (see PlaybackAutoRetry).
+  final bool retrying;
   const _ErrorOverlay(
-      {required this.message, required this.onBack, this.onRetry});
+      {required this.message,
+      required this.onBack,
+      this.onRetry,
+      this.retrying = false});
 
   @override
   Widget build(BuildContext context) {
@@ -2188,16 +2247,25 @@ class _ErrorOverlay extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline_rounded,
-                  color: Color(0xFFFF5252), size: 48),
+              Icon(
+                  retrying
+                      ? Icons.wifi_off_rounded
+                      : Icons.error_outline_rounded,
+                  color: retrying ? Colors.white70 : const Color(0xFFFF5252),
+                  size: 48),
               const SizedBox(height: 14),
-              const Text(
-                'Riproduzione non riuscita',
-                style:
-                    TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              Text(
+                retrying
+                    ? 'Riproduzione interrotta'
+                    : 'Riproduzione non riuscita',
+                style: const TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
-              Text(message,
+              Text(
+                  retrying
+                      ? 'La sorgente non risponde: riprovo da solo tra poco.'
+                      : friendlyPlaybackError(message),
                   textAlign: TextAlign.center,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
