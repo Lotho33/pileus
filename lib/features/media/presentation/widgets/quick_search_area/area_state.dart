@@ -18,6 +18,10 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
   // migrated onto the shared utility so the same defense doesn't need
   // re-deriving here by hand a second time.
   final _firstResultFocus = SafeFocusRef();
+  // Same pattern for the «Riprova» chip shown when a search fails
+  // (_QuickSearchErrorRow): keyboard Down falls through to it when there
+  // are no results to land on, so the retry is reachable by D-pad alone.
+  final _errorRetryFocus = SafeFocusRef();
   final _seeAllFn = FocusNode();
   // The visible TextField's own focus node — deliberately never reachable
   // by D-pad (canRequestFocus: false). It used to be widget.barFocusNode
@@ -270,6 +274,14 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
     ));
   }
 
+  // «Riprova» on the error row: _search() below early-returns when the
+  // query hasn't changed since the last attempt, so the failed query has
+  // to be cleared first or the retry would be a silent no-op.
+  void _retrySearch() {
+    _lastQuery = '';
+    _search(_controller.text);
+  }
+
   // Closing search (Escape/Back or the close button, both funnel into
   // _QuickSearchBar's onDismiss) used to leave the query and its results
   // sitting in the controller/bloc — reopening quick search later showed
@@ -457,7 +469,9 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
                             _barKey.currentState?._closeFn.requestFocus(),
                         onNavigateDown: () {
                           if (!_firstResultFocus.requestFocus()) {
-                            _recentFirstFocus.requestFocus();
+                            if (!_errorRetryFocus.requestFocus()) {
+                              _recentFirstFocus.requestFocus();
+                            }
                           }
                         },
                       ),
@@ -505,6 +519,19 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
                                   size: AppScale.spinnerS(context),
                                   color: AppTheme.primary,
                                 ),
+                              );
+                            }
+                            if (state is DiscoveryError) {
+                              // A failed search used to fall through to
+                              // plain empty space — no reason, no way to
+                              // retry. Show the friendly reason and a
+                              // D-pad-reachable «Riprova» instead.
+                              return _QuickSearchErrorRow(
+                                message: friendlyOperationErrorMessage(
+                                    state.errorCode),
+                                retryFocus: _errorRetryFocus,
+                                onRetry: _retrySearch,
+                                onNavigateUp: _focusKeyboard,
                               );
                             }
                             return const SizedBox.shrink();

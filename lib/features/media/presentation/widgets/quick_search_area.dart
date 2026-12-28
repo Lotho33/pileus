@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/motion.dart';
 import '../../../../core/di/injection.dart';
+import '../../../auth/friendly_error.dart';
 import '../../../../core/grpc/clients/media_client.dart' show CatalogItem;
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -32,6 +33,7 @@ import '../../bloc/discovery_state.dart';
 part 'quick_search_area/area_state.dart';
 part 'quick_search_area/search_bar.dart';
 part 'quick_search_area/recent_row.dart';
+part 'quick_search_area/error_row.dart';
 part 'quick_search_area/see_all_button.dart';
 
 // ── quick search ─────────────────────────────────────────────────────────

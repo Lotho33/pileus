@@ -76,12 +76,18 @@ class ReconnectableChannel implements ClientChannel {
       _inner.onConnectionStateChanged;
 }
 
-/// Treats a unary call dying on its deadline as a hint that the connection
-/// under it may be the half-open kind described on [ReconnectableChannel],
-/// and asks for a fresh one. Cheap when wrong (one new TCP+TLS handshake;
-/// in-flight calls keep the old channel), and it covers the cases the wake
-/// detector in AppLifecycleReactor can't see — a Wi-Fi roam or DHCP change
-/// with no suspend at all. The call's own error still reaches the caller.
+/// Treats a unary call dying on its deadline — or failing fast with
+/// UNAVAILABLE — as a hint that the connection under it may be the
+/// half-open kind described on [ReconnectableChannel], and asks for a fresh
+/// one. Cheap when wrong (one new TCP+TLS handshake; in-flight calls keep
+/// the old channel), and it covers the cases the wake detector in
+/// AppLifecycleReactor can't see — a Wi-Fi roam or DHCP change with no
+/// suspend at all. UNAVAILABLE matters on top of the deadline: when the
+/// server moved address the old one refuses connections outright, so the
+/// call dies fast and the deadline hint never fires — without this the app
+/// keeps calling the dead address until restart instead of re-resolving
+/// the host (reconnectGrpcChannel → _rediscoverIfUnreachable). The call's
+/// own error still reaches the caller.
 class StaleConnectionInterceptor extends ClientInterceptor {
   StaleConnectionInterceptor(this._onStale);
 
@@ -94,6 +100,8 @@ class StaleConnectionInterceptor extends ClientInterceptor {
     response.then<void>((_) {}, onError: (Object e) {
       if (e is GrpcError && e.code == StatusCode.deadlineExceeded) {
         _onStale('deadline ${method.path}');
+      } else if (e is GrpcError && e.code == StatusCode.unavailable) {
+        _onStale('unavailable ${method.path}');
       }
     });
     return response;

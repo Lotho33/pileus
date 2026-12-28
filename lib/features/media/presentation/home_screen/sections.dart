@@ -284,17 +284,39 @@ class _CatalogSection extends StatelessWidget {
           // DiscoveryBloc (GrpcError and friends) despite the name —
           // this row sat it straight into the home feed, in small red
           // text, with no explanation and no retry. Same class of bug
-          // friendly_error.dart already fixes elsewhere; this row still
-          // has no retry affordance of its own (the 30s PluginBloc poll
-          // is the only thing that un-sticks it), so at least the text
-          // itself should read as something a non-technical user can
-          // make sense of.
+          // friendly_error.dart already fixes elsewhere; the desktop row
+          // (desktop_home_screen.dart) and the mobile row
+          // (_RowErrorBody) already pair the message with «Riprova»,
+          // and the TV row does too now: DiscoveryBloc's silent 10 s
+          // retry is invisible to the user, so the button is the
+          // affordance they can actually see and use.
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 56, vertical: 20),
-            child: Text(friendlyOperationErrorMessage(state.errorCode),
-                style: TextStyle(
-                    color: Colors.red.withValues(alpha: 0.6),
-                    fontSize: AppScale.space(context, 13))),
+            child: Row(
+              children: [
+                Icon(Icons.error_outline_rounded,
+                    color: Colors.red.withValues(alpha: 0.6), size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    friendlyOperationErrorMessage(state.errorCode),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.red.withValues(alpha: 0.6),
+                        fontSize: AppScale.space(context, 13)),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => bloc.add(LoadCatalogEvent(
+                    pluginId: pluginId,
+                    catalogId: catalogDef.id,
+                    cacheTtlSeconds: catalogDef.cacheTtlSeconds,
+                  )),
+                  child: const Text('Riprova'),
+                ),
+              ],
+            ),
           );
         }
         if (state is DiscoveryLoaded) {

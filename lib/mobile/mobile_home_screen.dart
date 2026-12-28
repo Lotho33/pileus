@@ -826,6 +826,10 @@ class _CwRail extends StatelessWidget {
         // plugin belongs on that plugin's home, not here.
         final items = s.items.where((i) => i.providerID == pluginId).toList();
         if (items.isEmpty) return const SizedBox.shrink();
+        // Caption of _CwCard: the 6 px gap plus its two lines (series
+        // overline at 11, title at 13), scaled like the rest of the app.
+        final captionReserve = captionBoxHeight(context, 11, lines: 1) +
+            captionBoxHeight(context, 13, lines: 1);
         return Padding(
           padding: const EdgeInsets.only(top: 20),
           child: Column(
@@ -845,7 +849,13 @@ class _CwRail extends StatelessWidget {
               SizedBox(
                 // +14 over the old constant: room for the series-name
                 // overline the card can now show above the episode title.
-                height: 240 * 9 / 16 + 58,
+                // A fixed reserve only covers it at 100%: with the system
+                // text enlarged the overline + title no longer fit inside
+                // the box (RenderFlex overflowed on the bottom), so — as
+                // _CatalogRow does on the same home — the reserve follows
+                // the text scale.
+                height:
+                    240 * 9 / 16 + (captionReserve > 58 ? captionReserve : 58),
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
