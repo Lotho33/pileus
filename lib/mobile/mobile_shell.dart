@@ -2,10 +2,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/di/injection.dart';
 import '../core/theme/app_theme.dart';
 import '../core/update/update_prompt.dart';
 import '../core/utils/metrics.dart';
 import '../features/audio/presentation/mini_player.dart';
+import '../features/media/bloc/plugin_bloc.dart';
 import '../features/media/presentation/calendar_screen.dart';
 import 'mobile_live_sheet.dart';
 import '../shared/widgets/offline_banner.dart';
@@ -33,6 +35,27 @@ class _MobileShellState extends State<MobileShell> {
   int _calendarVisits = 0;
   DateTime? _lastBack;
 
+  // PluginBloc's 30s poll feeds the home's plugin rows, and this shell keeps
+  // every tab alive in one IndexedStack under a single route: a hidden tab
+  // has no ModalRoute.isCurrent and no lifecycle event to stop it (see
+  // LiveRowsRefresher's guards). So the poll is bracketed by the tab index,
+  // through the same depth counter the player and AppLifecycleReactor use.
+  bool _pollPaused = false;
+
+  void _applyPollPause(int tab) {
+    if (!getIt.isRegistered<PluginBloc>()) return;
+    final bloc = getIt<PluginBloc>();
+    if (tab == 0) {
+      if (_pollPaused) {
+        bloc.resumePolling();
+        _pollPaused = false;
+      }
+    } else if (!_pollPaused) {
+      bloc.pausePolling();
+      _pollPaused = true;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +73,7 @@ class _MobileShellState extends State<MobileShell> {
     // Back from another tab lands on Home first.
     if (_tab != 0) {
       setState(() => _tab = 0);
+      _applyPollPause(0);
       return;
     }
     final now = DateTime.now();
@@ -64,6 +88,15 @@ class _MobileShellState extends State<MobileShell> {
       duration: Duration(seconds: 2),
       behavior: SnackBarBehavior.floating,
     ));
+  }
+
+  @override
+  void dispose() {
+    // The shell can go away while a tab other than Home is showing (logout
+    // lands on /login): release the pause this state took, or the counter it
+    // incremented would keep the poll down for the whole session.
+    if (_pollPaused) _applyPollPause(0);
+    super.dispose();
   }
 
   @override
@@ -114,10 +147,11 @@ class _MobileShellState extends State<MobileShell> {
             child: NavigationBar(
               height: 62,
               selectedIndex: _tab,
-              onDestinationSelected: (i) => setState(() {
+              onDestinationSelected: (i) {
                 if (i == _calendarTab) _calendarVisits++;
-                _tab = i;
-              }),
+                setState(() => _tab = i);
+                _applyPollPause(i);
+              },
               destinations: const [
                 NavigationDestination(
                   icon: Icon(Icons.home_outlined, color: AppTheme.textMid),
