@@ -493,8 +493,11 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     if (!mounted) return;
     final playing = _engine.playing;
     var needsRebuild = false;
-    if (_wasPlaying && !playing) _stoppedAt = DateTime.now();
-    _wasPlaying = playing;
+    // Waiting for data is still playing: with the source gone the engine
+    // spends several seconds there before it gives up.
+    final active = playing || _engine.buffering;
+    if (_wasPlaying && !active) _stoppedAt = DateTime.now();
+    _wasPlaying = active;
 
     // Leaving the app while a video plays keeps it in a PiP window; a
     // video paused from the window's own button stays in it.
@@ -575,10 +578,11 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       return;
     }
     perf('mobile: engine error: $msg');
-    // The engine drops "playing" together with the error: a stop older than
-    // that is the user's pause.
+    // The engine drops "playing" together with the error, before or after
+    // telling us: what counts is the state it was in until then. A stop older
+    // than that is the user's pause.
     final stopped = _stoppedAt;
-    if (_engine.playing ||
+    if (_wasPlaying ||
         (stopped != null &&
             DateTime.now().difference(stopped) < const Duration(seconds: 3))) {
       _interrupted = _lastPos > Duration.zero && !looksLikeDecoderError(msg);
