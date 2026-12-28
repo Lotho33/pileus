@@ -177,9 +177,18 @@ class PluginBloc extends Bloc<PluginEvent, PluginState> {
       ReorderPluginEvent event, Emitter<PluginState> emit) async {
     final current = state;
     if (current is! PluginsLoaded) return;
-    final list = List<PluginInfo>.from(current.plugins);
-    final PluginInfo item = list.removeAt(event.fromIndex);
-    list.insert(event.toIndex, item);
+    // The order arrives as plugin ids (see ReorderPluginEvent), resolved
+    // here against the live list: what the dialog still knows keeps the
+    // sequence it asked for, plugins that showed up since it opened are kept
+    // at the end, and ones that went away are skipped instead of throwing
+    // out of the handler.
+    final unseen = {for (final p in current.plugins) p.pluginId: p};
+    final list = <PluginInfo>[];
+    for (final id in event.pluginIds) {
+      final plugin = unseen.remove(id);
+      if (plugin != null) list.add(plugin);
+    }
+    list.addAll(unseen.values);
     try {
       await _repo.savePluginOrder(list.map((p) => p.pluginId).toList());
       emit(PluginsLoaded(list, offline: current.offline));

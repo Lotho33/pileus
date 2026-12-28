@@ -49,9 +49,14 @@ class SavePluginSettingEvent extends PluginEvent {
 }
 
 class ReorderPluginEvent extends PluginEvent {
-  final int fromIndex;
-  final int toIndex;
-  const ReorderPluginEvent(this.fromIndex, this.toIndex);
+  /// The whole order the reorder dialog is showing, by plugin id — not a
+  /// (fromIndex, toIndex) pair. The dialog drags a copy of the list taken
+  /// when it opened, while the 30 s poll keeps replacing [PluginBloc]'s own
+  /// list: indices computed on that stale copy would be applied to a
+  /// different list (moving the wrong plugins), or run past its end once a
+  /// plugin has disappeared.
+  final List<String> pluginIds;
+  const ReorderPluginEvent(this.pluginIds);
   @override
-  List<Object?> get props => [fromIndex, toIndex];
+  List<Object?> get props => [pluginIds];
 }

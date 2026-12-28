@@ -51,7 +51,7 @@ class _PluginReorderDialogState extends State<PluginReorderDialog> {
   int _focusIdx = 0;
   bool _grabbed = false;
   // Row index the current grab started from, and a snapshot of the list at
-  // that moment — so OK commits the net move as one (from, to) and Back
+  // that moment — so OK commits the net move as one write and Back
   // (Esc while grabbed) restores the pre-grab order instead of leaving a
   // half-finished drag applied.
   int _grabOrigin = 0;
@@ -75,7 +75,12 @@ class _PluginReorderDialogState extends State<PluginReorderDialog> {
         _preGrabOrder = null;
       });
       if (from != to) {
-        context.read<PluginBloc>().add(ReorderPluginEvent(from, to));
+        // The order this dialog is showing, by plugin id: the 30 s poll can
+        // replace PluginBloc's list while the drag is going on, so (from, to)
+        // would be applied to a different list than the one being dragged.
+        context
+            .read<PluginBloc>()
+            .add(ReorderPluginEvent([for (final p in _order) p.pluginId]));
       }
     } else {
       setState(() {
