@@ -11,6 +11,7 @@ import '../core/di/injection.dart';
 import '../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../core/theme/app_theme.dart';
 import '../core/utils/image_sizing.dart';
+import '../core/utils/media_type.dart';
 import '../features/auth/bloc/auth_bloc.dart';
 import '../features/auth/bloc/auth_event.dart';
 import '../features/auth/friendly_error.dart';
@@ -58,6 +59,8 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
   List<CatalogDef> get _catalogs => widget.plugin.catalogs;
 
   CatalogDef? get _heroCatalog {
+    // Songs and podcasts have no backdrop to fill the film hero with.
+    if (PluginKinds.of(widget.plugin) != MediaKind.standard) return null;
     for (final c in _catalogs) {
       // The "Nuovi episodi" row rides in as a catalog of its own, but it is
       // a row: on a live-first plugin it sits ahead of the plugin's own
