@@ -160,12 +160,19 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
         AudioGrid(pluginId: widget.pluginId, items: _dirs),
       ]);
     }
+    // What the tint never touches: built once and handed to CoverTint as its
+    // `child`, which the fade passes through instead of rebuilding at each of
+    // its steps. Only the app bar and the gradient above it depend on it.
+    final below = <Widget>[
+      ..._list(shown, tracks, own),
+      const SliverToBoxAdapter(child: SizedBox(height: 24)),
+    ];
     return WithMiniPlayer(
       child: Scaffold(
         backgroundColor: AppTheme.bg,
         body: CoverTint(
           url: cover,
-          builder: (context, tint, _) {
+          builder: (context, tint, child) {
             final top = item.id == kLikedId ? const Color(0xFF46359E) : tint;
             return CustomScrollView(slivers: [
               SliverAppBar(
@@ -189,13 +196,13 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
                       colors: [Color.lerp(top, AppTheme.bg, .25)!, AppTheme.bg],
                     ),
                   ),
-                  child: _header(shown, tracks, own),
+                  child: child,
                 ),
               ),
-              ..._list(shown, tracks, own),
-              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+              ...below,
             ]);
           },
+          child: _header(shown, tracks, own),
         ),
       ),
     );
@@ -308,29 +315,30 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
     }
     if (own != null) return [_ownList(item, own, tracks)];
     final album = audioKindOf(item) == 'album';
+    Widget rows(Map<String, EpisodeProgress> done) => SliverList.builder(
+          itemCount: tracks.length,
+          itemBuilder: (_, i) => TrackTile(
+            track: tracks[i],
+            number: album ? i + 1 : null,
+            // Every song of an album has the same one.
+            showCover: !album,
+            progress: done[tracks[i].id],
+            onTap: () => _podcast
+                ? playAudio(context, [tracks[i]])
+                : playAudio(context, tracks, index: i, source: item),
+            onMenu: () => showTrackSheet(context, tracks[i]),
+          ),
+        );
+    // Only a podcast has a position to read back, and only its rows move with
+    // playback: everywhere else each row is already marked by the listener it
+    // has, so rebuilding the whole list on a pause or a buffering would read
+    // the positions and throw the result away.
+    if (!_podcast) return [rows(const <String, EpisodeProgress>{})];
+    // Rebuilt on play/pause: the episode's progress moves with it.
     return [
-      // Rebuilt on play/pause: the episode's progress moves with it.
       ListenableBuilder(
         listenable: AudioController.instance,
-        builder: (context, _) {
-          final done = _podcast
-              ? AudioHistory.positions(widget.pluginId)
-              : const <String, EpisodeProgress>{};
-          return SliverList.builder(
-            itemCount: tracks.length,
-            itemBuilder: (_, i) => TrackTile(
-              track: tracks[i],
-              number: album ? i + 1 : null,
-              // Every song of an album has the same one.
-              showCover: !album,
-              progress: done[tracks[i].id],
-              onTap: () => _podcast
-                  ? playAudio(context, [tracks[i]])
-                  : playAudio(context, tracks, index: i, source: item),
-              onMenu: () => showTrackSheet(context, tracks[i]),
-            ),
-          );
-        },
+        builder: (context, _) => rows(AudioHistory.positions(widget.pluginId)),
       ),
     ];
   }
