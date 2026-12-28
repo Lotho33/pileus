@@ -108,61 +108,40 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
   // wired all the way down to CardCarouselBlockView's rows and
   // _ContinueWatchingStrip — only the top-level wiring was missing) instead
   // of relying on the platform to repeat the key itself.
-  Timer? _carouselHoldTimer;
-  LogicalKeyboardKey? _carouselHeldKey;
-  static const _carouselHoldInitialDelay = Duration(milliseconds: 380);
-  // Comfortably above _catalogSwitchGuard (260ms) so every tick actually
-  // lands a switch instead of being silently eaten by that cooldown.
-  static const _carouselHoldInterval = Duration(milliseconds: 300);
+  // The release is heard wherever the focus is: a row switch parks it on
+  // _switchParkFn, and a short press's key-up often lands there.
+  late final _carouselHold = HeldArrow(
+    initialDelay: const Duration(milliseconds: 380),
+    // Comfortably above _catalogSwitchGuard (260ms) so every tick actually
+    // lands a switch instead of being silently eaten by that cooldown.
+    interval: const Duration(milliseconds: 300),
+    onTick: _carouselHoldTick,
+  );
 
-  void _onCarouselHoldChanged(LogicalKeyboardKey key, bool isDown) {
-    if (key != LogicalKeyboardKey.arrowUp &&
-        key != LogicalKeyboardKey.arrowDown) {
-      return;
-    }
-    if (isDown) {
-      _carouselHeldKey = key;
-      _carouselHoldTimer?.cancel();
-      _carouselHoldTimer = Timer(_carouselHoldInitialDelay, _carouselHoldTick);
-    } else if (key == _carouselHeldKey) {
-      _carouselHoldTimer?.cancel();
-      _carouselHoldTimer = null;
-      _carouselHeldKey = null;
-    }
-  }
+  void _onCarouselHoldChanged(LogicalKeyboardKey key, bool isDown) =>
+      isDown ? _carouselHold.down(key) : _carouselHold.up(key);
 
-  void _carouselHoldTick() {
-    final key = _carouselHeldKey;
-    if (key == null || !mounted) return;
+  bool _carouselHoldTick(LogicalKeyboardKey key) {
+    if (!mounted) return false;
     if (key == LogicalKeyboardKey.arrowUp) {
       // A hold climbs the rows and stops at the top — it must never open
       // quick search (that's a deliberate-single-press action, see
       // _onCarouselUp). Once Up can't move further within the rows, the
       // hold's job is done: stop the timer instead of spinning or escaping.
-      if (_upWouldEscapeToSearch()) {
-        _carouselHoldTimer?.cancel();
-        _carouselHoldTimer = null;
-        _carouselHeldKey = null;
-        return;
-      }
+      if (_upWouldEscapeToSearch()) return false;
       _onCarouselUp();
     } else {
       // Down's own self-limiting counterpart to the Up branch above — see
       // _downWouldNoOp's doc.
-      if (_downWouldNoOp()) {
-        _carouselHoldTimer?.cancel();
-        _carouselHoldTimer = null;
-        _carouselHeldKey = null;
-        return;
-      }
+      if (_downWouldNoOp()) return false;
       _goNext();
     }
-    _carouselHoldTimer = Timer(_carouselHoldInterval, _carouselHoldTick);
+    return true;
   }
 
   @override
   void dispose() {
-    _carouselHoldTimer?.cancel();
+    _carouselHold.stop();
     for (final t in _emptyRetryTimers) {
       t.cancel();
     }
@@ -695,12 +674,8 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
     // otherwise yank focus back onto a card the moment its carousel loads.
     _pendingSwitchFocus = false;
     widget.onNavigateUpFromCarousel();
-    // The synthetic hold-repeat timer (see _onCarouselHoldChanged) stops
-    // only on key-up, which once focus has moved to the search bar may never
-    // arrive back here — cancel it proactively.
-    _carouselHoldTimer?.cancel();
-    _carouselHoldTimer = null;
-    _carouselHeldKey = null;
+    // The hold ends here, key up or not: it must not go on under the search.
+    _carouselHold.stop();
   }
 
   // Metadata layers — top-down layout anchored from topBase.

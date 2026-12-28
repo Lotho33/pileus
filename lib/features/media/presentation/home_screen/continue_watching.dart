@@ -433,6 +433,12 @@ class _ContinueWatchingCardState extends State<_ContinueWatchingCard> {
 
   void _onFocusChange(bool v) {
     setState(() => _focused = v);
+    if (!v) {
+      // An OK still down when the focus goes: its release lands elsewhere.
+      _holdTimer?.cancel();
+      _selectHeld = false;
+      _contextMenuShown = false;
+    }
     _warm?.cancel();
     _warm = v
         ? getIt<StreamWarmer>().schedule(

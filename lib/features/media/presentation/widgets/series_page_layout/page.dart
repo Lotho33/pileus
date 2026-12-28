@@ -82,7 +82,7 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
     _firstRelatedFn.dispose();
     _seasonScrollCtrl.dispose();
     _rightScrollCtrl.dispose();
-    _epHoldTimer?.cancel();
+    _epHold.stop();
     super.dispose();
   }
 
@@ -215,31 +215,19 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
   // *currently* focused via FocusNode.hasFocus (plain, guaranteed-public
   // API — no reliance on redispatching through the focus tree) and moves
   // one more step from there.
-  Timer? _epHoldTimer;
-  LogicalKeyboardKey? _epHeldKey;
-  static const _epHoldInitialDelay = Duration(milliseconds: 380);
-  static const _epHoldInterval = Duration(milliseconds: 110);
+  late final _epHold = HeldArrow(
+    initialDelay: const Duration(milliseconds: 380),
+    interval: const Duration(milliseconds: 110),
+    onTick: _epHoldTick,
+  );
 
-  void _onEpisodeHoldChanged(LogicalKeyboardKey key, bool isDown) {
-    if (key != LogicalKeyboardKey.arrowUp &&
-        key != LogicalKeyboardKey.arrowDown) {
-      return;
-    }
-    if (isDown) {
-      _epHeldKey = key;
-      _epHoldTimer?.cancel();
-      _epHoldTimer = Timer(_epHoldInitialDelay, _epHoldTick);
-    } else if (key == _epHeldKey) {
-      _epHoldTimer?.cancel();
-      _epHoldTimer = null;
-      _epHeldKey = null;
-    }
-  }
+  void _onEpisodeHoldChanged(LogicalKeyboardKey key, bool isDown) =>
+      isDown ? _epHold.down(key) : _epHold.up(key);
 
   /// True while [key] is currently held down on some episode tile — lets a
   /// tile that receives an OS-repeat KeyDownEvent (some remotes send those
   /// instead of KeyRepeatEvent) tell it apart from a genuinely fresh press.
-  bool _isEpisodeDirectionHeld(LogicalKeyboardKey key) => _epHeldKey == key;
+  bool _isEpisodeDirectionHeld(LogicalKeyboardKey key) => _epHold.key == key;
 
   /// Native OS key-repeat is driving the hold directly (KeyRepeatEvent, or a
   /// repeated KeyDownEvent the tile recognised via [_isEpisodeDirectionHeld]).
@@ -251,28 +239,22 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
         key != LogicalKeyboardKey.arrowDown) {
       return;
     }
-    _epHoldTimer?.cancel();
-    _epHoldTimer = null;
+    _epHold.leaveToRepeats();
     final localIdx = _epFns.indexWhere((n) => n.hasFocus);
     if (localIdx == -1) return;
     _moveEpisode(localIdx, key == LogicalKeyboardKey.arrowDown ? 1 : -1,
         fromHold: true);
   }
 
-  void _epHoldTick() {
-    final key = _epHeldKey;
-    if (key == null || !mounted) return;
+  bool _epHoldTick(LogicalKeyboardKey key) {
+    if (!mounted) return false;
     final localIdx = _epFns.indexWhere((n) => n.hasFocus);
-    if (localIdx == -1) {
-      // Focus left the episode list entirely (e.g. the hold already
-      // carried it into related/season pills) — nothing left to repeat.
-      _epHoldTimer = null;
-      _epHeldKey = null;
-      return;
-    }
+    // Focus left the episode list entirely (e.g. the hold already carried it
+    // into related/season pills) — nothing left to repeat.
+    if (localIdx == -1) return false;
     _moveEpisode(localIdx, key == LogicalKeyboardKey.arrowDown ? 1 : -1,
         fromHold: true);
-    _epHoldTimer = Timer(_epHoldInterval, _epHoldTick);
+    return true;
   }
 
   // Slide window so that episode [globalIdx] is visible, then focus it.

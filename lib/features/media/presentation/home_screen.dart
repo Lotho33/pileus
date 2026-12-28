@@ -43,6 +43,7 @@ import '../../../shared/sdui/sdui_parser.dart';
 import '../../../shared/sdui/sport_theme.dart';
 import '../../../shared/utils/back_dispatch.dart';
 import '../../../shared/utils/edge_scroll.dart';
+import '../../../shared/utils/held_arrow.dart';
 import '../../../shared/utils/held_key_gate.dart';
 import '../../../shared/utils/held_glide.dart';
 import '../../../shared/utils/row_hold_pacer.dart';
