@@ -7,6 +7,7 @@ import '../../../core/di/injection.dart';
 import '../../../core/grpc/clients/media_client.dart';
 import '../../../core/theme/app_scale.dart';
 import '../../../core/utils/image_sizing.dart';
+import '../../auth/friendly_error.dart';
 import '../../downloads/bloc/download_options_cubit.dart'
     show DownloadTarget, DownloadBatchCandidate, DownloadBatchGroup;
 import '../../downloads/download_format.dart' show pluginSupportsDownload;
@@ -140,7 +141,7 @@ class _EpisodeDetailScreenState extends State<EpisodeDetailScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.toString();
+          _error = friendlyOperationErrorMessage(e);
           _loading = false;
         });
         // The error branch renders ErrorRetryView instead — see its own

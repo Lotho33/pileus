@@ -295,7 +295,7 @@ class _EpisodePopupState extends State<_EpisodePopup> {
     final String emptySourcesText = _timedOut
         ? 'Caricamento troppo lento.'
         : _loadError != null
-            ? friendlyOperationErrorMessage(_loadError.toString())
+            ? friendlyOperationErrorMessage(_loadError!)
             : 'Nessuna fonte disponibile.';
     // Neither of those two is a final answer, so neither is a dead end.
     final bool emptyNeedsRetry = _timedOut || _loadError != null;

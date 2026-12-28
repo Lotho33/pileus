@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/motion.dart';
 import '../bloc/auth_bloc.dart';
 import '../../../shared/utils/back_dispatch.dart';
 import '../bloc/auth_event.dart';
@@ -263,7 +262,7 @@ class _ProfileSelectionViewState extends State<_ProfileSelectionView> {
                   // cardSize to change, rather than chasing the window
                   // manager's timing.
                   TweenAnimationBuilder<double>(
-                    duration: motionDuration(const Duration(milliseconds: 350)),
+                    duration: AppScale.motion(const Duration(milliseconds: 350)),
                     curve: Curves.easeOut,
                     tween: Tween<double>(end: cardSize),
                     builder: (context, animatedCardSize, _) => _ProfileRow(

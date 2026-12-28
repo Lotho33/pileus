@@ -1,3 +1,5 @@
+import '../../core/grpc/grpc_errors.dart' show grpcMessage;
+
 /// Turns a raw gRPC/exception message (`Object.toString()`, e.g.
 /// `"GrpcError: 14, UNAVAILABLE: ..."`) into a short, translated message a
 /// non-technical user can act on.
@@ -35,11 +37,15 @@ String friendlyPairingErrorMessage(String rawMessage) {
 /// avatar/delete) where a bad-input explanation wouldn't make sense — only
 /// the network case gets rewritten, anything else keeps whatever message the
 /// server/exception actually produced.
-String friendlyOperationErrorMessage(String rawMessage) {
-  if (_looksUnreachable(rawMessage)) {
+///
+/// Pass the error itself, not its toString(): that is where a server's own
+/// message is told apart from gRPC's wrapping ("gRPC Error (code: 13, …)").
+/// A String is taken as a message already fit to show.
+String friendlyOperationErrorMessage(Object error) {
+  if (_looksUnreachable(error.toString())) {
     return 'Operazione non riuscita: server non raggiungibile.';
   }
-  return rawMessage;
+  return error is String ? error : grpcMessage(error);
 }
 
 bool _looksUnreachable(String rawMessage) {

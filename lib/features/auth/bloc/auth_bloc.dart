@@ -585,7 +585,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       }
       emit(ProfileSelectionRequired(profiles));
     } catch (e) {
-      emit(AuthError(friendlyOperationErrorMessage(e.toString())));
+      emit(AuthError(friendlyOperationErrorMessage(e)));
     }
   }
 

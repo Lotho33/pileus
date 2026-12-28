@@ -69,7 +69,7 @@ class ProfileManagementCubit extends Cubit<ProfileMgmtState> {
         return;
       }
       if (isClosed) return;
-      emit(ProfileMgmtError(friendlyOperationErrorMessage(e.toString())));
+      emit(ProfileMgmtError(friendlyOperationErrorMessage(e)));
     }
   }
 
@@ -91,7 +91,7 @@ class ProfileManagementCubit extends Cubit<ProfileMgmtState> {
         return;
       }
       if (isClosed) return;
-      emit(ProfileMgmtError(friendlyOperationErrorMessage(e.toString())));
+      emit(ProfileMgmtError(friendlyOperationErrorMessage(e)));
       await _reload();
     }
   }
@@ -185,7 +185,7 @@ class ProfileManagementCubit extends Cubit<ProfileMgmtState> {
         return false;
       }
       if (isClosed) return false;
-      emit(ProfileMgmtError(friendlyOperationErrorMessage(e.toString())));
+      emit(ProfileMgmtError(friendlyOperationErrorMessage(e)));
       await _reload();
       return false;
     }

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -105,7 +106,7 @@ class RowGlide extends StatefulWidget {
 class _RowGlideState extends State<RowGlide>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_tick);
-  late final _x = ValueNotifier(widget.offset);
+  late final _at = _SlideAt(widget.offset);
   // A frame that took longer (cards being built, a cover decoded) moves the
   // row as much as one this long: it waits a moment instead of leaping.
   static const _longest = .05;
@@ -121,15 +122,15 @@ class _RowGlideState extends State<RowGlide>
     if (!uiAnimations || (old.stride - widget.stride).abs() > .5) {
       _ticker.stop();
       _way = null;
-      _x.value = widget.offset;
+      _at.set(widget.offset, still: true);
       return;
     }
     _way = RowHoldPacer.held
-        ? HeldGlide(_x.value, widget.offset,
+        ? HeldGlide(_at.x, widget.offset,
             velocity: _way?.dx(_t) ?? 0,
             stride: widget.stride,
             interval: RowHoldPacer.interval)
-        : _Ease(_x.value, widget.offset, widget.duration);
+        : _Ease(_at.x, widget.offset, widget.duration);
     _t = 0;
     if (!_ticker.isActive) {
       _last = Duration.zero;
@@ -141,27 +142,111 @@ class _RowGlideState extends State<RowGlide>
     _t += math.min((now - _last).inMicroseconds / 1e6, _longest);
     _last = now;
     final way = _way!;
-    _x.value = way.x(_t);
-    if (way.isDone(_t)) {
+    final done = way.isDone(_t);
+    if (done) {
       _way = null;
       _ticker.stop();
     }
+    _at.set(way.x(_t), still: done);
   }
 
   @override
   void dispose() {
     _ticker.dispose();
-    _x.dispose();
+    _at.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: _x,
-        builder: (_, x, child) =>
-            Transform.translate(offset: Offset(-x, 0), child: child),
-        child: widget.child,
-      );
+  Widget build(BuildContext context) =>
+      _Slide(at: _at, child: RepaintBoundary(child: widget.child));
+}
+
+/// How far a row has slid, and whether it stands still there.
+class _SlideAt extends ChangeNotifier {
+  _SlideAt(this.x);
+  double x;
+  bool still = true;
+
+  void set(double x, {required bool still}) {
+    if (x == this.x && still == this.still) return;
+    this.x = x;
+    this.still = still;
+    notifyListeners();
+  }
+}
+
+/// Draws [child] moved left by [at]. A Transform would also work out the
+/// semantics of every card again at each frame (7 ms on a weak box): here
+/// the screen reader hears where things are once the row stands still.
+class _Slide extends SingleChildRenderObjectWidget {
+  final _SlideAt at;
+  const _Slide({required this.at, super.child});
+
+  @override
+  _RenderSlide createRenderObject(BuildContext context) => _RenderSlide(at);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSlide renderObject) =>
+      renderObject.at = at;
+}
+
+class _RenderSlide extends RenderProxyBox {
+  _RenderSlide(this._at);
+
+  _SlideAt _at;
+  set at(_SlideAt v) {
+    if (identical(v, _at)) return;
+    if (attached) {
+      _at.removeListener(_moved);
+      v.addListener(_moved);
+    }
+    _at = v;
+    _moved();
+  }
+
+  void _moved() {
+    markNeedsPaint();
+    if (_at.still) markNeedsSemanticsUpdate();
+  }
+
+  // A frame of the glide only moves the row's layer: nothing around it, and
+  // no card, is painted again.
+  @override
+  bool get isRepaintBoundary => true;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _at.addListener(_moved);
+  }
+
+  @override
+  void detach() {
+    _at.removeListener(_moved);
+    super.detach();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      super.paint(context, offset.translate(-_at.x, 0));
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) =>
+      transform.translateByDouble(-_at.x, 0, 0, 1);
+
+  // Like a Transform: a card drawn outside this box can still be touched.
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      hitTestChildren(result, position: position);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      result.addWithPaintOffset(
+          offset: Offset(-_at.x, 0),
+          position: position,
+          hitTest: (result, at) =>
+              child?.hitTest(result, position: at) ?? false);
 }
 
 /// A press: easeOutCubic, as every glide of the interface.

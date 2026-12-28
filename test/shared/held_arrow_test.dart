@@ -55,6 +55,29 @@ void main() {
     expect(steps, 4);
   });
 
+  testWidgets("the remote's own repeats: a step an interval at most",
+      (tester) async {
+    final hold = HeldArrow(
+        initialDelay: const Duration(milliseconds: 380),
+        interval: const Duration(milliseconds: 110),
+        onTick: (_) => fail('the repeats drive it'));
+    addTearDown(hold.stop);
+    hold.down(down);
+    await tester.pump(const Duration(milliseconds: 300));
+    var steps = 0;
+    for (var t = 0; t < 1200; t += 50) {
+      if (hold.repeat()) steps++;
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(steps, 8); // Every third repeat, 150 ms: 24 without a pace.
+    // Let go and held again: its first repeat counts at once.
+    expect(hold.repeat(), isTrue);
+    expect(hold.repeat(), isFalse);
+    hold.up(down);
+    hold.down(down);
+    expect(hold.repeat(), isTrue);
+  });
+
   testWidgets('another key up changes nothing, the end of the road stops it',
       (tester) async {
     var steps = 0;

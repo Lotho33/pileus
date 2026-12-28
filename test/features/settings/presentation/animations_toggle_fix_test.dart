@@ -12,7 +12,7 @@ import 'package:pileus/features/settings/presentation/preferences_screen.dart';
 import 'package:pileus/shared/widgets/settings/settings_toggle_row.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Preferenze → Interfaccia → "Animazioni (BETA)": flipping it moves the global
+/// Preferenze → Interfaccia → "Animazioni": flipping it moves the global
 /// switch every animation reads, and the choice is kept for this device.
 void main() {
   late SharedPreferences prefs;
@@ -64,12 +64,12 @@ void main() {
   }
 
   testWidgets('the row is there, matching the stored state', (t) async {
-    tvUi = true; // a TV build: off by default
+    tvUi = true; // the TV interface on a desktop: off by default
     uiAnimations = false;
     await openPreferences(t);
     expect((await animationsRow(t)).value, isFalse);
     expect(find.text('INTERFACCIA'), findsOneWidget);
-    expect(find.text('Animazioni (BETA)'), findsOneWidget);
+    expect(find.text('Animazioni'), findsOneWidget);
   });
 
   testWidgets('flipping it off snaps the focus easing and is stored',
@@ -112,4 +112,4 @@ void main() {
 }
 
 bool _isAnimationsRow(Widget w) =>
-    w is SettingsToggleRow && w.label == 'Animazioni (BETA)';
+    w is SettingsToggleRow && w.label == 'Animazioni';

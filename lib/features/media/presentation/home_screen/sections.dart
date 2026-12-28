@@ -280,14 +280,9 @@ class _CatalogSection extends StatelessWidget {
                   kFeaturedCarouselResizeEnabled);
         }
         if (state is DiscoveryError) {
-          // errorCode is actually the raw e.toString() from
-          // DiscoveryBloc (GrpcError and friends) despite the name —
-          // this row sat it straight into the home feed, in small red
-          // text, with no explanation and no retry. Same class of bug
-          // friendly_error.dart already fixes elsewhere; the desktop row
-          // (desktop_home_screen.dart) and the mobile row
-          // (_RowErrorBody) already pair the message with «Riprova»,
-          // and the TV row does too now: DiscoveryBloc's silent 10 s
+          // errorCode is a message fit to show, despite the name (see
+          // friendlyOperationErrorMessage, in DiscoveryBloc). Paired with
+          // «Riprova» as on desktop and phone: DiscoveryBloc's silent 10 s
           // retry is invisible to the user, so the button is the
           // affordance they can actually see and use.
           return Padding(
@@ -299,7 +294,7 @@ class _CatalogSection extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    friendlyOperationErrorMessage(state.errorCode),
+                    state.errorCode,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

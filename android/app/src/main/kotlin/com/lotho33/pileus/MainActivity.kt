@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.os.Build
+import android.os.Bundle
 import android.view.Display
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -16,6 +17,23 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val channelName = "pileus/device"
+    private var screenReaders: ScreenReaderGate? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (isTv()) screenReaders = ScreenReaderGate(this) { flutterEngine }.also { it.start() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        screenReaders?.recheck()
+    }
+
+    override fun onDestroy() {
+        screenReaders?.stop()
+        screenReaders = null
+        super.onDestroy()
+    }
 
     // The phone's engine outlives the activity while audio plays
     // (AudioHost.kt, one per flavor).

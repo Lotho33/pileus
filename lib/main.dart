@@ -172,7 +172,7 @@ Future<void> applyStartupConfiguration() async {
   lowPowerUi =
       settings.isLowPowerModeSet() ? settings.getLowPowerMode() : lowPowerAuto;
   tvUi = true;
-  // Read after tvUi is set: the stored default is "off" on a TV build.
+  // Read after tvUi and isAndroidTv are set: the default depends on them.
   uiAnimations = settings.getUiAnimations();
   applyAndroidVideoSettings(settings, tvSwitches: true);
   // The TV UI also runs on a desktop (Linux/Windows) through mpv.

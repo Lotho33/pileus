@@ -71,6 +71,8 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
   final Map<int, FocusNode> _fns = {};
   FocusNode _fnAt(int i) => _fns.putIfAbsent(i, () => FocusNode());
 
+  final _cards = BuiltCards();
+
   double _cardW = 0;
   double _cardH = 0;
   double _cardGap = 0;
@@ -115,8 +117,15 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
       widget.block.items.length + (widget.loadMore != null ? 1 : 0);
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _cards.clear();
+  }
+
+  @override
   void didUpdateWidget(_FixedCarouselView old) {
     super.didUpdateWidget(old);
+    _cards.clear();
     // The item list can change size after the carousel is already built (e.g.
     // a background catalog refresh, or search results replaced after a new
     // query). Nodes for indices that no longer exist must go; nodes for
@@ -370,39 +379,47 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
     final winStart = (scrollIdx - kBuf).clamp(0, slots);
     final winEnd = (scrollIdx + _visibleSlots + kBuf).clamp(0, slots);
     final winOffX = winStart * (_slotW + _cardGap);
+    _cards.keep(winStart, winEnd, size: (_cardW, _cardH, _slotW));
 
     final row = Padding(
       padding: EdgeInsets.only(left: _hPad + winOffX),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        // Not boxes between the cards: without a key they were made anew,
+        // and the row laid out again around them, at every step.
+        spacing: _cardGap,
         children: [
-          for (var i = winStart; i < winEnd; i++) ...[
-            if (i > winStart) SizedBox(width: _cardGap),
+          for (var i = winStart; i < winEnd; i++)
             if (i < items.length)
-              RepaintBoundary(
-                key: ValueKey('${widget.block.pluginId}_${items[i].id}_$i'),
-                child: _rankedOr(
-                    items[i],
-                    _PosterCardView(
-                      focusNode: _fnAt(i),
-                      item: items[i],
-                      width: _cardW,
-                      height: _cardH,
-                      onTap: () =>
-                          widget.interaction.onItemTap?.call(items[i].id),
-                      onLongPress: () =>
-                          widget.interaction.onItemLongPress?.call(items[i].id),
-                      onFocused: () => _onCardFocused(i),
-                      onLeft: () => _navigateLeft(i),
-                      onLeftRepeat: () => _navigateLeftRepeat(i),
-                      onRight: () => _navigateRight(i),
-                      onUp: widget.interaction.onNavigateUp,
-                      onDown: widget.interaction.onNavigateDown,
-                      onHoldChanged: widget.interaction.onNavigateHoldChanged,
-                      onEsc:
-                          widget.interaction.onEsc ?? widget.interaction.onBack,
-                    )),
-              )
+              _cards.at(
+                  i,
+                  () => RepaintBoundary(
+                        key: ValueKey(
+                            '${widget.block.pluginId}_${items[i].id}_$i'),
+                        child: _rankedOr(
+                            items[i],
+                            _PosterCardView(
+                              focusNode: _fnAt(i),
+                              item: items[i],
+                              width: _cardW,
+                              height: _cardH,
+                              onTap: () => widget.interaction.onItemTap
+                                  ?.call(items[i].id),
+                              onLongPress: () => widget
+                                  .interaction.onItemLongPress
+                                  ?.call(items[i].id),
+                              onFocused: () => _onCardFocused(i),
+                              onLeft: () => _navigateLeft(i),
+                              onLeftRepeat: () => _navigateLeftRepeat(i),
+                              onRight: () => _navigateRight(i),
+                              onUp: widget.interaction.onNavigateUp,
+                              onDown: widget.interaction.onNavigateDown,
+                              onHoldChanged:
+                                  widget.interaction.onNavigateHoldChanged,
+                              onEsc: widget.interaction.onEsc ??
+                                  widget.interaction.onBack,
+                            )),
+                      ))
             else
               RepaintBoundary(
                 key: ValueKey('${widget.block.pluginId}_loadmore'),
@@ -422,7 +439,6 @@ class _FixedCarouselViewState extends State<_FixedCarouselView> {
                   onEsc: widget.interaction.onEsc ?? widget.interaction.onBack,
                 ),
               ),
-          ],
         ],
       ),
     );

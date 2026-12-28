@@ -49,9 +49,9 @@ class _PluginPage extends StatelessWidget {
         onOpenNav: onOpenNav,
         icon: Icons.sync_rounded,
         // The spinning sync mark is an animation like any other: with the
-        // switch off the icon stays still instead of looping (and the
-        // repeating controller is never started).
-        animate: uiAnimations,
+        // switch off, or Hardware modesto on, the icon stays still instead
+        // of looping (and the repeating controller is never started).
+        animate: uiAnimations && !lowPowerUi,
         title: 'Sincronizzazione in corso…',
         subtitle: plugin.statusDetail.isNotEmpty
             ? plugin.statusDetail

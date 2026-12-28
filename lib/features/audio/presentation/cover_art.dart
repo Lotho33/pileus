@@ -7,7 +7,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
-import '../../../core/motion.dart';
 import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/image_sizing.dart';
@@ -66,7 +65,7 @@ class FullCover extends StatelessWidget {
           fit: BoxFit.cover,
           width: size,
           height: size,
-          fadeInDuration: motionDuration(const Duration(milliseconds: 200)),
+          fadeInDuration: AppScale.motion(const Duration(milliseconds: 200)),
           fadeOutDuration: Duration.zero,
           placeholder: (_, __) => under,
           errorWidget: (_, __, ___) => under,

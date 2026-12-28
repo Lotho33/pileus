@@ -12,7 +12,7 @@ import '../audio_track.dart';
 import 'audio_actions.dart';
 
 bool _still(BuildContext context) =>
-    !uiAnimations || MediaQuery.disableAnimationsOf(context);
+    lowPowerUi || !uiAnimations || MediaQuery.disableAnimationsOf(context);
 
 /// A song or episode dragged to the right goes to the queue, then springs
 /// back. To the left nothing moves.
@@ -141,7 +141,7 @@ class _PlayingBarsState extends State<PlayingBars>
 
   void _sync() {
     if (!mounted) return;
-    final go = _c.playing && !_c.loading && !lowPowerUi && !_still(context);
+    final go = _c.playing && !_c.loading && !_still(context);
     if (go == _t.isAnimating) return;
     go ? _t.repeat() : _t.stop();
   }

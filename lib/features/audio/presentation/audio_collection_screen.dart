@@ -5,7 +5,7 @@ import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../../core/grpc/grpc_errors.dart';
-import '../../../core/motion.dart';
+import '../../../core/theme/app_scale.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/utils/tap_guard.dart';
 import '../../media/data/media_repository.dart';
@@ -235,7 +235,7 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
                       builder: (_, on, child) => AnimatedOpacity(
                           opacity: on ? 1 : 0,
                           duration:
-                              motionDuration(const Duration(milliseconds: 160)),
+                              AppScale.motion(const Duration(milliseconds: 160)),
                           child: child),
                       child: Text(title,
                           maxLines: 1,

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grpc/grpc.dart' show GrpcError;
 import 'package:pileus/features/auth/friendly_error.dart';
 
 void main() {
@@ -31,6 +32,14 @@ void main() {
     test('an unreachable-looking error is rewritten', () {
       final msg = friendlyOperationErrorMessage('SocketException: failed');
       expect(msg, contains('non raggiungibile'));
+    });
+
+    test("a gRPC error shows the server's own message, not the wrapping", () {
+      const e = GrpcError.internal('il plugin non ha risposto');
+      expect(e.toString(), contains('INTERNAL'));
+      expect(friendlyOperationErrorMessage(e), 'il plugin non ha risposto');
+      expect(friendlyOperationErrorMessage(const GrpcError.unavailable()),
+          contains('non raggiungibile'));
     });
 
     test('anything else is passed through verbatim', () {

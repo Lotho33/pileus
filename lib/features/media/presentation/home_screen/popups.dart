@@ -160,7 +160,9 @@ class _CardContextMenuState extends State<_CardContextMenu> {
       ));
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Impossibile avviare l\'aggiornamento: $e')),
+        SnackBar(
+            content: Text('Impossibile avviare l\'aggiornamento: '
+                '${friendlyOperationErrorMessage(e)}')),
       );
     }
   }
@@ -207,7 +209,9 @@ class _CardContextMenuState extends State<_CardContextMenu> {
       );
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Impossibile avviare la riproduzione: $e')),
+        SnackBar(
+            content: Text('Impossibile avviare la riproduzione: '
+                '${friendlyOperationErrorMessage(e)}')),
       );
     }
   }

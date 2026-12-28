@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pileus/core/motion.dart';
 import 'package:pileus/shared/sdui/blocks/card_carousel_block_view.dart';
 import 'package:pileus/shared/sdui/sdui_block.dart';
+import 'package:pileus/shared/utils/held_glide.dart';
 import 'package:pileus/shared/utils/row_hold_pacer.dart';
 
 /// A row under a held arrow, frame by frame: one speed until the key is let
@@ -66,12 +67,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // Where the row is: its strip's own translation.
-  double at(WidgetTester tester) => tester
-      .widgetList<Transform>(find.descendant(
-          of: find.byType(RowHoldPaced), matching: find.byType(Transform)))
-      .map((t) => -t.transform.getTranslation().x)
-      .reduce(math.max);
+  // Where the row is: how far its strip has gone to the left.
+  double at(WidgetTester tester) => -tester
+      .getTopLeft(find
+          .descendant(of: find.byType(RowGlide), matching: find.byType(Padding))
+          .first)
+      .dx;
 
   // → held for [ms], a repeat every [every]; px/s of each frame.
   Future<List<double>> hold(WidgetTester tester, int ms,

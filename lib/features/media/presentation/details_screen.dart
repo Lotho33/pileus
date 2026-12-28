@@ -7,7 +7,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../shared/widgets/music_details_view.dart';
-import '../../../core/motion.dart';
 import '../../../core/di/injection.dart';
 import '../../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../../core/theme/app_scale.dart';
@@ -109,7 +108,7 @@ class _DetailsView extends StatelessWidget {
                   // crossfade doesn't fix a wrong position by itself, but it's the
                   // difference between "that snapped" and "that resolved".
                   return AnimatedSwitcher(
-                    duration: motionDuration(const Duration(milliseconds: 220)),
+                    duration: AppScale.motion(const Duration(milliseconds: 220)),
                     switchInCurve: AppScale.fadeCurve,
                     switchOutCurve: AppScale.fadeCurve,
                     child: _buildForState(context, state),

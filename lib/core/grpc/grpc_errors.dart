@@ -57,8 +57,8 @@ bool isUnavailable(Object e) =>
 /// The message to show the user for a resolve/RPC failure: a [GrpcError]'s
 /// own `message` when there is one (the server writes these for display,
 /// see [isFailedPrecondition]) rather than `toString()`, which prepends the
-/// verbose "GrpcError (code, ...)" wrapper. Falls back to `toString()` for
-/// anything else, or if the message is empty.
+/// verbose "GrpcError (code, ...)" wrapper. An empty message leaves nothing
+/// to show but the code; anything else falls back to `toString()`.
 ///
 /// Two families never carry a server-written message — the client builds
 /// them itself, in English: `package:grpc` wraps every transport failure as
@@ -81,7 +81,11 @@ String grpcMessage(Object e) {
     debugPrint('[grpc] transport failure (raw message not shown): $e');
     return 'Impossibile raggiungere il server. Riprova.';
   }
-  if (e is GrpcError && (e.message?.isNotEmpty ?? false)) return e.message!;
+  if (e is GrpcError) {
+    if (e.message?.isNotEmpty ?? false) return e.message!;
+    debugPrint('[grpc] no message: $e');
+    return 'Il server ha risposto con un errore (${e.codeName}).';
+  }
   return e.toString();
 }
 

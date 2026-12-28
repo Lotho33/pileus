@@ -2,16 +2,19 @@
 /// the interface reads it.
 ///
 /// Set once at startup from `SettingsRepository.getUiAnimations()` (each
-/// main_*.dart entrypoint), and again by the "Animazioni (BETA)" toggle in
+/// main_*.dart entrypoint), and again by the "Animazioni" toggle in
 /// Preferenze. Same shape and reasoning as `lowPowerUi` in perf_profile.dart:
 /// a plain mutable global, because `AppScale.focusDuration` is static and
 /// dozens of leaf widgets read it — threading it through `BuildContext`
 /// everywhere would be far more churn than it's worth for a value that only
 /// changes when the user flips one setting.
 ///
-/// The TV interface's animations are not finished yet, so on a TV build the
-/// stored default is off (see SettingsRepository.getUiAnimations); phone,
-/// desktop and web start with them on. Either way the flag is per device.
+/// On from the start, but for the TV interface in a browser or on a desktop
+/// (see SettingsRepository.getUiAnimations). The flag is per device.
+///
+/// With "Hardware modesto" only what scrolls still moves: [motionDuration]
+/// and [motionScrollTo] are for that, `AppScale.motion` for everything else
+/// (fades, zooms, pages coming in).
 library;
 
 import 'package:flutter/widgets.dart' show Curve, Curves, ScrollPosition;

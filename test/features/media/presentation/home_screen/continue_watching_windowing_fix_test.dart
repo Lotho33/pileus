@@ -64,8 +64,8 @@ void main() {
     // window the tween scrolls through.
     expect(body, contains('EdgeInsets.only(left: _hPad + winOffX)'),
         reason: 'the window offset is not compensated by the row padding');
-    expect(body, contains('if (i > winStart) SizedBox(width: _cardGap)'),
-        reason: 'gaps are still keyed to index 0');
+    expect(body, contains('spacing: _cardGap'),
+        reason: 'the gaps are the row\'s own: none before the first card');
     expect(body, isNot(contains('for (int i = 0; i < widget.items.length;')));
   });
 

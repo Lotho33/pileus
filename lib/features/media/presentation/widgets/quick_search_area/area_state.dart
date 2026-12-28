@@ -433,7 +433,7 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
             onVoice: _voice ? _listen : null,
           ),
           AnimatedSwitcher(
-            duration: motionDuration(const Duration(milliseconds: 200)),
+            duration: AppScale.motion(const Duration(milliseconds: 200)),
             switchInCurve: AppScale.fadeCurve,
             switchOutCurve: AppScale.fadeCurve,
             transitionBuilder: (child, anim) =>
@@ -527,8 +527,7 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
                               // retry. Show the friendly reason and a
                               // D-pad-reachable «Riprova» instead.
                               return _QuickSearchErrorRow(
-                                message: friendlyOperationErrorMessage(
-                                    state.errorCode),
+                                message: state.errorCode,
                                 retryFocus: _errorRetryFocus,
                                 onRetry: _retrySearch,
                                 onNavigateUp: _focusKeyboard,
@@ -580,7 +579,7 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
                                 padding: EdgeInsets.only(
                                     bottom: AppScale.space(context, 13)),
                                 child: AnimatedSwitcher(
-                                  duration: motionDuration(
+                                  duration: AppScale.motion(
                                       const Duration(milliseconds: 150)),
                                   switchInCurve: AppScale.fadeCurve,
                                   switchOutCurve: AppScale.fadeCurve,

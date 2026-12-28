@@ -79,7 +79,7 @@ Future<void> runWebTvApp() async {
   lowPowerUi =
       settings.isLowPowerModeSet() ? settings.getLowPowerMode() : lowPowerAuto;
   tvUi = true;
-  // Read after tvUi is set: the stored default is "off" on a TV build.
+  // Read after tvUi is set: the default is "off" in a TV's browser.
   uiAnimations = settings.getUiAnimations();
   if (lowPowerUi) {
     PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
