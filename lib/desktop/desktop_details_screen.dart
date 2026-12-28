@@ -1300,7 +1300,7 @@ class _DesktopDirectoryGridState extends State<_DesktopDirectoryGrid> {
     });
     try {
       final b = await getIt<MediaRepository>()
-          .browse(widget.pluginId, widget.item.id, '');
+          .browse(widget.pluginId, widget.item.id, '', cache: true);
       if (!mounted) return;
       setState(() {
         // Episodes first, items as fallback — the same rule every other
