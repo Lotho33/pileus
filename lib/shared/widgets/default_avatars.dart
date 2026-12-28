@@ -15,17 +15,26 @@ import 'package:flutter/material.dart';
 // storage/sync path a real URL would, without needing a schema change.
 const String _kDefaultAvatarScheme = 'avatar://';
 
-const List<({IconData icon, Color color})> kDefaultAvatars = [
-  (icon: Icons.face_rounded, color: Color(0xFF7C6AF7)),
-  (icon: Icons.pets_rounded, color: Color(0xFFf97316)),
-  (icon: Icons.rocket_launch_rounded, color: Color(0xFF38bdf8)),
-  (icon: Icons.movie_rounded, color: Color(0xFFef4444)),
-  (icon: Icons.sports_esports_rounded, color: Color(0xFF22c55e)),
-  (icon: Icons.star_rounded, color: Color(0xFFf59e0b)),
-  (icon: Icons.local_fire_department_rounded, color: Color(0xFFdc2626)),
-  (icon: Icons.emoji_events_rounded, color: Color(0xFFa855f7)),
-  (icon: Icons.music_note_rounded, color: Color(0xFFec4899)),
-  (icon: Icons.eco_rounded, color: Color(0xFF14b8a6)),
+/// [name]: what a screen reader says for it, a drawing says nothing.
+const List<({IconData icon, Color color, String name})> kDefaultAvatars = [
+  (icon: Icons.face_rounded, color: Color(0xFF7C6AF7), name: 'Faccina'),
+  (icon: Icons.pets_rounded, color: Color(0xFFf97316), name: 'Zampa'),
+  (icon: Icons.rocket_launch_rounded, color: Color(0xFF38bdf8), name: 'Razzo'),
+  (icon: Icons.movie_rounded, color: Color(0xFFef4444), name: 'Cinema'),
+  (
+    icon: Icons.sports_esports_rounded,
+    color: Color(0xFF22c55e),
+    name: 'Videogiochi'
+  ),
+  (icon: Icons.star_rounded, color: Color(0xFFf59e0b), name: 'Stella'),
+  (
+    icon: Icons.local_fire_department_rounded,
+    color: Color(0xFFdc2626),
+    name: 'Fiamma'
+  ),
+  (icon: Icons.emoji_events_rounded, color: Color(0xFFa855f7), name: 'Coppa'),
+  (icon: Icons.music_note_rounded, color: Color(0xFFec4899), name: 'Musica'),
+  (icon: Icons.eco_rounded, color: Color(0xFF14b8a6), name: 'Foglia'),
 ];
 
 bool isDefaultAvatarUrl(String url) => url.startsWith(_kDefaultAvatarScheme);

@@ -227,6 +227,9 @@ class _AvatarPickerGridState extends State<_AvatarPickerGrid> {
             for (var i = 0; i < _values.length; i++)
               TvFocusable(
                 focusNode: _nodes[i],
+                semanticLabel: _values[i].isEmpty
+                    ? 'Iniziale del nome'
+                    : kDefaultAvatars[defaultAvatarIndex(_values[i])].name,
                 onActivate: () => widget.onSelected(_values[i]),
                 onLeft: () => _moveFocus(-1),
                 onRight: () => _moveFocus(1),
