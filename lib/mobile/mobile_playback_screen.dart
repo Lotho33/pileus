@@ -527,7 +527,9 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       _progress.maybeApplyAudioPref(_engine);
     }
 
-    _progress.maybeResumeSeek(_engine);
+    // Not the last ticks of the version being left: already past the target,
+    // they passed for the resume landed, and the new one opened from 0.
+    if (_opened && !_transitioningEpisode) _progress.maybeResumeSeek(_engine);
 
     // Gated on the resume seek being done too (confirmed landed, or never
     // applicable), not just "playing/position arrived" — otherwise the

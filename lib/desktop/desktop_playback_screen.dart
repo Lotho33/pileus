@@ -529,7 +529,9 @@ class _ViewState extends State<_View> with WindowListener {
         _progress.maybeClear(_engine, prefetched: _prefetcher.cached);
       }
     }
-    _progress.maybeResumeSeek(_engine);
+    // Not the last ticks of the version being left: already past the target,
+    // they passed for the resume landed, and the new one opened from 0.
+    if (_opened && !_transitioningEpisode) _progress.maybeResumeSeek(_engine);
 
     // Gated on the resume seek being done too (confirmed landed, or never
     // applicable), not just "some position/playing arrived" — otherwise the
