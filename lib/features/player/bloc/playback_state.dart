@@ -48,16 +48,21 @@ class PlaybackReady extends PlaybackState {
   /// Passed straight to PlayerEngine.open. [StreamFormat.auto] for anything
   /// resolved; a direct URL (offline download) carries its known format.
   final StreamFormat format;
+
+  /// The label of [streamId], when the bloc chose it in place of the stored
+  /// one ([ResumeOf]) — '' otherwise.
+  final String sourceLabel;
   const PlaybackReady({
     required this.resolvedUrl,
     required this.httpHeaders,
     this.extra = const {},
     this.streamId = '',
     this.format = StreamFormat.auto,
+    this.sourceLabel = '',
   });
   @override
   List<Object?> get props =>
-      [resolvedUrl, httpHeaders, extra, streamId, format];
+      [resolvedUrl, httpHeaders, extra, streamId, format, sourceLabel];
 }
 
 class PlaybackRetrying extends PlaybackState {
@@ -94,6 +99,5 @@ class PlaybackPlayingElsewhere extends PlaybackState {
     this.startPositionSec = 0,
   });
   @override
-  List<Object?> get props =>
-      [message, pluginId, streamId, startPositionSec];
+  List<Object?> get props => [message, pluginId, streamId, startPositionSec];
 }

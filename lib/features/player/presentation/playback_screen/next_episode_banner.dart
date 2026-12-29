@@ -18,11 +18,15 @@ class _NextEpisodeBanner extends StatefulWidget {
   final VoidCallback onPlay;
   final VoidCallback onDismiss;
 
+  /// Up or Down off either button: back to the controls.
+  final VoidCallback onExit;
+
   const _NextEpisodeBanner({
     super.key,
     required this.secsRemaining,
     required this.onPlay,
     required this.onDismiss,
+    required this.onExit,
     this.nextTitle,
     this.nextKind = '',
   });
@@ -86,6 +90,8 @@ class _NextEpisodeBannerState extends State<_NextEpisodeBanner> {
                 focusNode: _playFn,
                 autofocus: true,
                 onActivate: widget.onPlay,
+                onUp: widget.onExit,
+                onDown: widget.onExit,
                 onRight: () => _dismissFn.requestFocus(),
                 builder: (context, focused) => AnimatedContainer(
                   duration: AppScale.motion(const Duration(milliseconds: 120)),
@@ -121,6 +127,8 @@ class _NextEpisodeBannerState extends State<_NextEpisodeBanner> {
               TvFocusable(
                 focusNode: _dismissFn,
                 onActivate: widget.onDismiss,
+                onUp: widget.onExit,
+                onDown: widget.onExit,
                 onLeft: () => _playFn.requestFocus(),
                 builder: (context, focused) => AnimatedContainer(
                   duration: AppScale.motion(const Duration(milliseconds: 120)),

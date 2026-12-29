@@ -43,10 +43,11 @@ class PlayerOverlay extends StatefulWidget {
   final VoidCallback? onNextEpisode;
   // Forwarded to PlayerSeekBar — see its own onActivity doc.
   final VoidCallback? onActivity;
-  // Non-null only while the Skip-intro button is actually on screen — wired
-  // to Down off the seek bar so the button is reachable by D-pad while the
-  // overlay controls hold focus (it lives in a sibling layer, not this
-  // widget). See playback_screen.dart.
+  // Non-null only while the skip button or the next-episode banner is on
+  // screen — wired to Up off the seek bar (it sits right above it) and Down
+  // off the row of buttons, so it is reachable by D-pad while the controls
+  // hold focus (it lives in a sibling layer, not this widget). See
+  // playback_screen.dart.
   final VoidCallback? onNavigateToSkip;
   final List<SkipInterval> skipIntervals;
   // Real content length from catalog metadata (PlaybackArgs.durationSeconds).

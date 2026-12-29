@@ -1,5 +1,6 @@
 import '../../core/grpc/clients/media_client.dart' show DetailsResponse;
 import '../media/data/media_repository.dart';
+import '../media/episode_kind.dart';
 import 'models/playback_args.dart';
 import '../../core/grpc/episode_numbering.dart';
 import 'episode_poster.dart' show isAbsoluteEpisode, numberForEpisode;
@@ -20,6 +21,9 @@ class PlayerInfo {
   /// "S2 · E5" for an episode, "In diretta" for a live. Empty otherwise.
   final String badge;
 
+  /// Filler/Riassunto ([episodeKindLabel]) of an episode, or ''.
+  final String kind;
+
   /// Year, duration, rating, age rating… in display order.
   final List<String> facts;
   final List<String> genres;
@@ -32,6 +36,7 @@ class PlayerInfo {
     required this.title,
     this.overline = '',
     this.badge = '',
+    this.kind = '',
     this.facts = const [],
     this.genres = const [],
     this.plot = '',
@@ -42,6 +47,7 @@ class PlayerInfo {
     String? title,
     String? overline,
     String? badge,
+    String? kind,
     List<String>? facts,
     List<String>? genres,
     String? plot,
@@ -51,6 +57,7 @@ class PlayerInfo {
         title: title ?? this.title,
         overline: overline ?? this.overline,
         badge: badge ?? this.badge,
+        kind: kind ?? this.kind,
         facts: facts ?? this.facts,
         genres: genres ?? this.genres,
         plot: plot ?? this.plot,
@@ -145,7 +152,11 @@ Future<PlayerInfo> loadPlayerInfo(
       series = await repo.getDetails(pluginId, seriesId);
     }
   } catch (_) {}
-  return mergePlayerInfo(base, item: item, series: series);
+  final info = mergePlayerInfo(base, item: item, series: series);
+  // The plugins say it in the episode lists, not always in the details.
+  return info.kind.isEmpty
+      ? info.copyWith(kind: episodeKindOf(pluginId, itemId))
+      : info;
 }
 
 /// Pure: [base] with what [item] / [series] add (for tests).
@@ -237,6 +248,7 @@ PlayerInfo mergePlayerInfo(PlayerInfo base,
   return base.copyWith(
     title: title,
     overline: overline,
+    kind: episodeKindLabel(item?.item.extra['filler']),
     facts: facts,
     genres: genres,
     plot: plot,

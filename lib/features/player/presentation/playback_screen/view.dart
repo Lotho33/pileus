@@ -610,6 +610,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
   void _switchLiveSourceTo(String srcId) {
     _liveFailover?.switchedTo(srcId);
     _errorGrace.cancel();
+    _engine.pause(); // not the old channel's sound under the loading
     setState(() {
       _pendingErrorText = null;
       _playbackError = null;
@@ -1095,6 +1096,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
       _currentEpisodeIndex = idx;
     });
     _inferSourceLabelIfMissing(eps[idx].id);
+    // The settings were already open: "Lingua" can be asked for only now.
+    if (_uiCubit.state.settingsOpen) unawaited(_loadLanguages());
   }
 
   /// A Continue Watching launch carries the stream id but not its source
@@ -1694,6 +1697,17 @@ class _PlaybackViewState extends State<_PlaybackView> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  /// Off the prompt, back to the seek bar right under it. The overlay first:
+  /// the bar is inside ExcludeFocus while hidden, so a bare requestFocus
+  /// would land nowhere.
+  void _promptToBar() {
+    _uiCubit.showOverlay();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _overlayKey.currentState?.focusSeekBar();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   /// The skip button's OK, here or on the phone.
   void _skipNow() {
     final skip = _activeSkip;
@@ -2142,10 +2156,13 @@ class _PlaybackViewState extends State<_PlaybackView> {
   final _languages = PlayerLanguages();
   List<StreamSource> get _langSources => _languages.sources;
   String? get _langFor => _languages.loadedFor;
+  String get _langItem => PlayerLanguages.itemOf(
+      _currentMediaId, _currentEpisodeList, _currentEpisodeIndex);
 
   Future<void> _loadLanguages() async {
     if (widget.args.isLive) return;
-    if (await _languages.load(widget.args.epPluginId, _currentMediaId) &&
+    if (await _languages.load(widget.args.epPluginId, _langItem,
+            playing: _currentEpisodeList.isEmpty ? _currentStreamId : null) &&
         mounted) {
       setState(() {});
     }
@@ -2153,7 +2170,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
 
   List<StreamSource> get _languageOptions => widget.args.isLive ||
           (widget.args.directUrl ?? '').isNotEmpty ||
-          _langFor != _currentMediaId
+          _langFor != _langItem
       ? const []
       : playerLanguageOptions(_langSources,
           audioTracks: _engine.audioTracks.length);
@@ -2165,6 +2182,10 @@ class _PlaybackViewState extends State<_PlaybackView> {
     final old = _currentStreamId;
     if (src.id == old) return;
     final at = _lastEnginePos.inSeconds;
+    // Silent while the new version resolves; nothing to save meanwhile
+    // (_transitioningEpisode, cleared when it opens or fails).
+    _transitioningEpisode = true;
+    _engine.pause();
     _forgetInterruption();
     _closeSettings();
     _currentStreamId = src.id;
@@ -2550,6 +2571,9 @@ class _PlaybackViewState extends State<_PlaybackView> {
           if (state is PlaybackReady) {
             perf('screen: got PlaybackReady → _startPlayback');
             if (state.streamId.isNotEmpty) _currentStreamId = state.streamId;
+            if (state.sourceLabel.isNotEmpty) {
+              _currentSourceLabel = state.sourceLabel;
+            }
             _startPlayback(state.resolvedUrl, state.httpHeaders, state.extra,
                 format: state.format);
           }
@@ -2676,7 +2700,10 @@ class _PlaybackViewState extends State<_PlaybackView> {
                               p.overlayVisible != c.overlayVisible ||
                               p.settingsOpen != c.settingsOpen ||
                               p.buffering != c.buffering ||
-                              p.bufferingPercent != c.bufferingPercent,
+                              p.bufferingPercent != c.bufferingPercent ||
+                              // onNavigateToSkip below.
+                              (p.nextEpisodeSecs == null) !=
+                                  (c.nextEpisodeSecs == null),
                           builder: (context, uiState) {
                             // Play/pause, ±10s skip and the seek bar all get
                             // disabled while this is true — starting/committing a
@@ -2752,11 +2779,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                     onOpenSettings: _openSettings,
                                     onOpenInfo: _openInfo,
                                     onActivity: () => _uiCubit.showOverlay(),
-                                    onNavigateToSkip: (_activeSkip != null &&
-                                            !_skipDismissed &&
-                                            _videoStarted)
-                                        ? () => _skipIntroKey.currentState
-                                            ?.requestInitialFocus()
+                                    onNavigateToSkip: _promptUp && _videoStarted
+                                        ? () => _focusPrompt(evenFromBar: true)
                                         : null,
                                     onPrevEpisode: !_resolvingEpisode &&
                                             (_currentEpisodeIndex > 0 ||
@@ -2893,17 +2917,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                               : Icons.fast_forward_rounded,
                           onSkip: _skipNow,
                           onDismiss: _dismissSkip,
-                          // Reveal the overlay first — the seek bar is inside
-                          // ExcludeFocus while it's hidden, so a bare
-                          // requestFocus would land nowhere.
-                          onExitUp: () {
-                            _uiCubit.showOverlay();
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (mounted) {
-                                _overlayKey.currentState?.focusSeekBar();
-                              }
-                            });
-                          },
+                          onExit: _promptToBar,
                         ),
                       );
                     }),
@@ -2921,7 +2935,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                           : null;
                       return Positioned(
                         right: sz.width * 0.025,
-                        bottom: sz.height * 0.20,
+                        bottom: sz.height * kSkipButtonBottom,
                         child: _NextEpisodeBanner(
                           key: _nextEpisodeKey,
                           secsRemaining: uiState.nextEpisodeSecs!,
@@ -2931,6 +2945,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                               ? episodeKindOf(widget.args.epPluginId,
                                   _currentEpisodeList[_currentEpisodeIndex + 1])
                               : '',
+                          onExit: _promptToBar,
                           onPlay: () {
                             _uiCubit.setNextEpisodeSecs(null);
                             _goToEpisode(_currentEpisodeIndex + 1);

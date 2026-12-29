@@ -267,6 +267,7 @@ class WebPlaybackScreen extends StatelessWidget {
           bloc.add(SelectStreamEvent(
               pluginId: pluginId,
               streamId: direct,
+              resumeOf: args.resumeOf,
               startPositionSec: startPositionSec,
               takeOver: args.takeOver));
         } else {
@@ -542,6 +543,8 @@ class _ViewState extends State<_View> {
         return;
       }
       setState(() {});
+      // A resume from Continue Watching: "Lingua" can be asked for only now.
+      unawaited(_loadLanguages());
       // After the list: the current season is read off the episode this just
       // landed on.
       await _resolveSeasonsIfMissing();
@@ -871,17 +874,21 @@ class _ViewState extends State<_View> {
   final _languages = PlayerLanguages();
   List<StreamSource> get _langSources => _languages.sources;
   String? get _langFor => _languages.loadedFor;
+  String get _langItem =>
+      PlayerLanguages.itemOf(_curMediaId, _nav.episodeList, _nav.episodeIndex);
 
   Future<void> _loadLanguages() async {
     if (widget.args.isLive) return;
-    if (await _languages.load(widget.args.epPluginId, _curMediaId) && mounted) {
+    if (await _languages.load(widget.args.epPluginId, _langItem,
+            playing: _nav.episodeList.isEmpty ? _curStreamId : null) &&
+        mounted) {
       setState(() {});
     }
   }
 
   List<StreamSource> get _languageOptions => widget.args.isLive ||
           (widget.args.directUrl ?? '').isNotEmpty ||
-          _langFor != _curMediaId
+          _langFor != _langItem
       ? const []
       : playerLanguageOptions(_langSources, audioTracks: _audioTracks.length);
 
@@ -917,6 +924,7 @@ class _ViewState extends State<_View> {
     if (_opened) return;
     _opened = true;
     if (s.streamId.isNotEmpty) _curStreamId = s.streamId;
+    if (s.sourceLabel.isNotEmpty) _curSourceLabel = s.sourceLabel;
     unawaited(_loadLanguages());
     // The new stream is confirmed resolved and about to attach — the
     // transition started by _openEpisode is over, heartbeat/dispose saves

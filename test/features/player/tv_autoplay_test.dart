@@ -437,4 +437,41 @@ void main() {
     expect(on(tester, 'Vai subito'), isTrue);
     await close(tester);
   });
+
+  testWidgets('Up off the bar reaches the prompt right above, Down goes back',
+      (tester) async {
+    await open(tester);
+    await at(tester, 1);
+    Future<void> toBar() async {
+      tester.widget<PlayerOverlay>(find.byType(PlayerOverlay)).onActivity!();
+      await tester.pump(const Duration(milliseconds: 400));
+      tester
+          .state<PlayerOverlayState>(find.byType(PlayerOverlay))
+          .focusSeekBar();
+      await tester.pump();
+    }
+
+    for (final (sec, label) in [
+      (50, 'Salta sigla'),
+      (1190, 'Vai subito'),
+    ]) {
+      await at(tester, 100);
+      await toBar();
+      await at(tester, sec);
+      expect(onBar(tester), isTrue, reason: '$label takes no focus itself');
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      expect(on(tester, label), isTrue, reason: label);
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(onBar(tester), isTrue, reason: 'back from $label');
+      // And from the row of buttons under the bar.
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(onBar(tester), isFalse);
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(on(tester, label), isTrue, reason: label);
+      await key(tester, LogicalKeyboardKey.arrowUp);
+      expect(onBar(tester), isTrue);
+    }
+    expect(_Bloc.seen, isEmpty);
+    await close(tester);
+  });
 }

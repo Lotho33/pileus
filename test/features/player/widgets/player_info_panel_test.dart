@@ -2,6 +2,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pileus/core/grpc/generated/media.pb.dart'
+    show BrowseResponse, DetailsResponse, EpisodeInfo;
+import 'package:pileus/features/media/data/media_repository.dart';
+import 'package:pileus/features/media/episode_kind.dart';
 import 'package:pileus/features/player/player_info.dart';
 import 'package:pileus/features/player/presentation/widgets/player_info_panel.dart';
 
@@ -52,4 +56,35 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.select);
     expect(closed, isTrue);
   });
+
+  testWidgets('a filler episode says so, as in the episode lists', (t) async {
+    rememberEpisodeKinds(
+        'p',
+        BrowseResponse(episodes: [
+          EpisodeInfo(id: 'e102', extra: {'filler': 'filler'}.entries)
+        ]));
+    final base = playerInfoBase(
+        title: 'Ancora verso Yuba', showTitle: 'ONE PIECE', episodeNumber: 102);
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Stack(children: [
+          PlayerInfoPanel(
+              base: base,
+              details: loadPlayerInfo(_NoDetails(), base,
+                  pluginId: 'p', itemId: 'e102'),
+              tv: true,
+              onClose: () {}),
+        ]),
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Filler', findRichText: true), findsOneWidget);
+  });
+}
+
+class _NoDetails extends Fake implements MediaRepository {
+  @override
+  Future<DetailsResponse> getDetails(String pluginId, String mediaId,
+          {bool urgent = false, bool fresh = false}) async =>
+      DetailsResponse();
 }
