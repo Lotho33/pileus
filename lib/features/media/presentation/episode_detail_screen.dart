@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
@@ -893,13 +895,29 @@ class _EpDownloadButton extends StatefulWidget {
 }
 
 class _EpDownloadButtonState extends State<_EpDownloadButton> {
-  bool? _supported;
+  bool? _supported; // null = still checking
+  // A failed ListPlugins is not the answer "this plugin can't download", it's
+  // "I hadn't managed to ask": stay on the unverified state and ask again with
+  // a bounded backoff (see download_button.dart's _DownloadButtonState).
+  static const _retryDelays = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 15),
+  ];
+  int _failures = 0;
+  Timer? _retry;
 
   @override
   void initState() {
     super.initState();
     _check();
     DownloadedIndex.instance.refresh();
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
   }
 
   Future<void> _check() async {
@@ -911,7 +929,10 @@ class _EpDownloadButtonState extends State<_EpDownloadButton> {
       setState(
           () => _supported = plugin != null && pluginSupportsDownload(plugin));
     } catch (_) {
-      if (mounted) setState(() => _supported = false);
+      if (!mounted || _failures >= _retryDelays.length) return;
+      _retry = Timer(_retryDelays[_failures++], () {
+        if (mounted) _check();
+      });
     }
   }
 

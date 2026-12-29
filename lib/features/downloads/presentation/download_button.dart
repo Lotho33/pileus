@@ -5,6 +5,8 @@
 // lazy self-check pattern mobile_details_screen.dart's own _PlayButton
 // already uses for its resume lookup, so no capability plumbing has to be
 // threaded through the whole details-screen call chain for this.
+import 'dart:async';
+
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
@@ -43,12 +45,30 @@ class DownloadButton extends StatefulWidget {
 
 class _DownloadButtonState extends State<DownloadButton> {
   bool? _supported; // null = still checking
+  // A failed ListPlugins is not the answer "this plugin can't download", it's
+  // "I hadn't managed to ask" (cold start before the link is up, server
+  // restarting, Unavailable): stay on the unverified state and ask again with
+  // a bounded backoff, instead of hiding «Scarica» until the screen is
+  // re-entered.
+  static const _retryDelays = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 15),
+  ];
+  int _failures = 0;
+  Timer? _retry;
 
   @override
   void initState() {
     super.initState();
     _check();
     DownloadedIndex.instance.refresh();
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
   }
 
   Future<void> _check() async {
@@ -60,7 +80,10 @@ class _DownloadButtonState extends State<DownloadButton> {
       setState(
           () => _supported = plugin != null && pluginSupportsDownload(plugin));
     } catch (_) {
-      if (mounted) setState(() => _supported = false);
+      if (!mounted || _failures >= _retryDelays.length) return;
+      _retry = Timer(_retryDelays[_failures++], () {
+        if (mounted) _check();
+      });
     }
   }
 
