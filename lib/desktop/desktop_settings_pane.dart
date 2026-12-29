@@ -29,6 +29,7 @@ import '../shared/widgets/metrics_dialog.dart';
 import '../shared/widgets/native_pin_dialogs.dart';
 import '../shared/widgets/text_prompt_dialog.dart';
 import '../shared/widgets/profile_avatar.dart';
+import '../shared/widgets/settings/autoplay_choice_tiles.dart';
 
 /// Native desktop settings: a left section list + the section content on the
 /// right. Migrated from the mobile Preferenze / Plugin / Profilo screens.
@@ -247,6 +248,7 @@ class _PlaybackSectionState extends State<_PlaybackSection> {
               'Spenta: italiano. Al Play parte questa versione quando c\'è; si può sempre scegliere l\'altra dalla scheda del titolo.',
               style: TextStyle(color: AppTheme.textLow, fontSize: 12)),
         ),
+        AutoplayChoiceTiles(settings: _s, contentPadding: EdgeInsets.zero),
         // Linux renders video in software by default (PlayerEngine.
         // configureDesktopVideo): this tries the GPU instead.
         if (!kIsWeb && Platform.isLinux)

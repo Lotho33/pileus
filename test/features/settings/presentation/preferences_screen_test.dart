@@ -31,9 +31,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('32'), findsOneWidget);
     // The language row (first, as on Vega) has focus once the settings are
-    // loaded; the size row is the next one down.
-    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await t.pumpAndSettle();
+    // loaded; the size row comes after the two of «Riproduzione».
+    for (var i = 0; i < 3; i++) {
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pumpAndSettle();
+    }
     await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await t.pumpAndSettle();
     expect(find.text('34'), findsOneWidget);
@@ -41,6 +43,34 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('36'), findsOneWidget);
     // Let the debounced profile-prefs push fire.
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('«Riproduzione»: ←/→ and OK go round the choices', (t) async {
+    final repo = getIt<SettingsRepository>();
+    await t.pumpWidget(const MaterialApp(home: PreferencesScreen()));
+    await t.pumpAndSettle();
+    Future<void> press(LogicalKeyboardKey k) async {
+      await t.sendKeyEvent(k);
+      await t.pumpAndSettle();
+    }
+
+    expect(find.text('Salta la sigla da solo'), findsOneWidget);
+    expect(find.text('‹  Automatico  ›'), findsOneWidget);
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(find.text('‹  Subito  ›'), findsOneWidget);
+    expect(repo.getSkipIntroSec(), 0);
+    await press(LogicalKeyboardKey.arrowLeft);
+    expect(repo.getSkipIntroSec(), isNull);
+    await press(LogicalKeyboardKey.arrowLeft);
+    expect(find.text('‹  Dopo 10 secondi  ›'), findsOneWidget);
+    await press(LogicalKeyboardKey.select);
+    expect(repo.getSkipIntroSec(), isNull);
+    await press(LogicalKeyboardKey.arrowDown);
+    await press(LogicalKeyboardKey.arrowLeft);
+    expect(find.text('‹  Mai da solo  ›'), findsOneWidget);
+    expect(repo.getNextEpisodeSec(), -1);
     await t.pump(const Duration(seconds: 1));
   });
 }
