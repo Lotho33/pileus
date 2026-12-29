@@ -183,8 +183,13 @@ class EpisodeNavState {
   /// movie/single item (`episodeIndex == -1`, the `PlaybackArgs` default).
   bool get isEpisodic => episodeIndex >= 0 && episodeList.isNotEmpty;
 
+  // A forward crossing that was crossed and found to hold no episodes — see
+  // _resolveAt. Never cleared: nothing rebuilds the lists inside a session.
+  bool _nextSeasonExhausted = false;
+
   bool get hasNext =>
       isEpisodic &&
+      !_nextSeasonExhausted &&
       (episodeIndex + 1 < episodeList.length ||
           seasonIndex + 1 < allSeasonIds.length);
 
@@ -234,7 +239,16 @@ class EpisodeNavState {
         seasonIndex: seasonIndex,
         forward: newIndex >= 0,
       );
-      if (step == null) return null;
+      if (step == null) {
+        // Nothing to cross to: the adjacent season holds no episodes, or the
+        // list has no further season. Remember it forward-only — the callers
+        // gate their button/banner on hasNext, and offering a crossing that
+        // was already crossed and found empty is what made «prossimo episodio»
+        // do nothing. A browse that *throws* never reaches here: the throw
+        // propagates and the crossing stays available.
+        if (newIndex >= 0) _nextSeasonExhausted = true;
+        return null;
+      }
       final eps = step.episodes;
       newSeasonIndex = step.seasonIndex;
       newParentId = allSeasonIds[newSeasonIndex];

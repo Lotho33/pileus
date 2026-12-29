@@ -1198,7 +1198,18 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
         forward: newIndex >= 0,
       );
       if (step == null) {
-        if (mounted) setState(() => _resolvingEpisode = false);
+        // The adjacent season holds no episodes (specials, a directory the
+        // plugin never filled), or there is no season past either end: the TV
+        // player says so — say it here too, instead of a spinner that switches
+        // off with nothing happening.
+        if (mounted) {
+          setState(() {
+            _resolvingEpisode = false;
+            _playbackError = newIndex >= 0
+                ? 'Fine della serie: nessun episodio successivo'
+                : 'Nessun episodio precedente';
+          });
+        }
         return;
       }
       final season = step.episodes;

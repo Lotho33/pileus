@@ -319,7 +319,7 @@ void main() {
         isTrue);
   });
 
-  test('on the stranded state a «Precedente» tap goes nowhere, silently',
+  test('on the stranded state a «Precedente» tap goes nowhere, and says so',
       () async {
     // Index 6 against season 2's two-episode list is a boundary step, and
     // forward from the LAST season has nowhere to step to.
@@ -337,9 +337,11 @@ void main() {
         crossing!, 'if (newIndex < 0 || newIndex >= episodeList.length) {');
     final nullBranch = _body(branch!, 'if (step == null) {');
     expect(nullBranch, isNotNull);
-    // Documents the symptom, and why the user sees nothing at all: this
-    // branch only clears _resolvingEpisode.
-    expect(nullBranch, isNot(contains('_playbackError')));
+    // The tap still goes nowhere — no episode is opened — but it is not
+    // silent any more: the branch clears _resolvingEpisode and says so, the
+    // way the TV player does (see
+    // test/features/player/next_episode_empty_season_fix_test.dart).
+    expect(nullBranch, contains('_playbackError'));
   });
 
   test('the gates still read the state the crossing commits', () {

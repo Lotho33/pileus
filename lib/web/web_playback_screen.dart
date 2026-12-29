@@ -1134,7 +1134,15 @@ class _ViewState extends State<_View> {
     try {
       final target = await _nav.resolveNext(getIt<MediaRepository>());
       if (target == null) {
-        if (mounted) setState(() => _resolvingEpisode = false);
+        // The next season holds no episodes (specials, a directory the plugin
+        // never filled): the TV player says so — say it here too, instead of a
+        // spinner that switches off with nothing happening.
+        if (mounted) {
+          setState(() {
+            _resolvingEpisode = false;
+            _fatalError = 'Fine della serie: nessun episodio successivo';
+          });
+        }
         return;
       }
       _openEpisode(target);
