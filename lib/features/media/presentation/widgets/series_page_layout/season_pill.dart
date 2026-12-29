@@ -86,11 +86,15 @@ class _SeasonPillState extends State<_SeasonPill> {
                     : AppTheme.surface2.withValues(alpha: 0.85),
             borderRadius: BorderRadius.circular(28),
             border: Border.all(
-              color: widget.selected || focused
-                  ? AppTheme.primary
-                  : AppTheme.textHigh.withValues(alpha: 0.30),
-              // Always 1.5 (the selected fill hides it): without it the
-              // selected pill stood 3 px shorter than the others.
+              // White on the one being shown: filled already, a violet border
+              // said nothing about the focus.
+              color: focused && widget.selected
+                  ? AppTheme.textHigh
+                  : widget.selected || focused
+                      ? AppTheme.primary
+                      : AppTheme.textHigh.withValues(alpha: 0.30),
+              // As wide on every pill: without it the selected one stood 3 px
+              // shorter than the others.
               width: 1.5,
             ),
           ),
