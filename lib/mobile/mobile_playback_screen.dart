@@ -18,6 +18,7 @@ import '../core/theme/app_theme.dart';
 import '../features/media/bloc/plugin_bloc.dart';
 import '../features/media/data/media_repository.dart';
 import '../features/player/source_tree_list.dart';
+import '../features/player/autoplay.dart';
 import '../features/player/player_info.dart';
 import '../features/player/presentation/widgets/player_info_panel.dart';
 import '../features/player/bloc/playback_bloc.dart';
@@ -52,6 +53,7 @@ import '../core/pip.dart';
 import '../features/audio/audio_controller.dart';
 import '../features/player/live_failover.dart';
 import '../features/player/source_preference.dart';
+import '../features/settings/data/autoplay_options.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../features/remote/remote_cast.dart';
 import '../shared/player/playback_progress.dart';
@@ -245,6 +247,11 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   List<SkipInterval> _skipIntervals = const [];
   SkipInterval? _activeSkip;
   bool _skipDismissed = false;
+  // The profile's "autoplay" choices; _skipLeft: the seconds counted on
+  // «Salta sigla» before it skips by itself.
+  late final _autoplay = PlayerAutoplay(getIt<SettingsRepository>(),
+      enabled: !widget.args.isLive && !widget.args.isAudio);
+  int? _skipLeft;
   // Never actually D-pad-navigated on mobile (touch-only), but PlayerSeekBar
   // requires one — see the seek bar's own build() below for why reusing that
   // widget (instead of a plain Slider) is what draws the colored
@@ -676,6 +683,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     _skipIntervals = parseSkipTimes(s.extra['skip_times']);
     _activeSkip = null;
     _skipDismissed = false;
+    _skipLeft = null;
     _progress.onStreamOpened();
     _armResumeCoverSafetyTimer();
     await _engine.open(s.resolvedUrl,
@@ -831,7 +839,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       case 'forward':
         _seekBy(10);
       case 'toggle':
-        _engine.playOrPause();
+        _playOrPause();
     }
   }
 
@@ -1076,10 +1084,21 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     if (widget.args.isLive) return;
 
     final active = activeSkipInterval(_skipIntervals, pos);
-    if (active != _activeSkip) {
+    final auto = _autoSkipRuns(pos)
+        ? _autoplay.skip.tick(pos, active, _autoplay.skipIntroSec)
+        : AutoSkipTick(left: active == null ? null : _skipLeft);
+    if (auto.seekTo != null) {
+      _engine.seek(auto.seekTo!);
       setState(() {
         _activeSkip = active;
-        if (active != null) _skipDismissed = false;
+        _skipDismissed = true;
+        _skipLeft = null;
+      });
+    } else if (active != _activeSkip || auto.left != _skipLeft) {
+      setState(() {
+        if (active != null && active != _activeSkip) _skipDismissed = false;
+        _activeSkip = active;
+        _skipLeft = auto.left;
       });
     }
 
@@ -1099,11 +1118,19 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     );
 
     if (!_hasNextEpisode) return;
-    final tick = nextEpisodeTick(
+    var tick = nextEpisodeTick(
         position: pos,
         duration: dur,
         skips: _skipIntervals,
-        dismissed: _nextEpisodeDismissed);
+        dismissed: _nextEpisodeDismissed,
+        nextSec: _autoplay.nextEpisodeSec);
+    if (_autoplay.arrivedAtEnd(tick)) {
+      // «Mai da solo»: the last picture stays, with the way to go on, back
+      // if it had been closed.
+      _nextEpisodeDismissed = false;
+      _engine.pause();
+      tick = const NextEpisodeTick(bannerSecs: kNextEpisodeNever);
+    }
     if (_nextEpisodeSecs != tick.bannerSecs) {
       setState(() => _nextEpisodeSecs = tick.bannerSecs);
     }
@@ -1116,6 +1143,62 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
         _goToNextEpisode();
       }
     }
+  }
+
+  // The count follows a video that is really playing where it should: not
+  // before the resume point is reached, nor under a prompt.
+  bool _autoSkipRuns(Duration pos) =>
+      pos > Duration.zero &&
+      _started &&
+      _progress.isResumeDone &&
+      !_transitioningEpisode &&
+      !_resolvingEpisode &&
+      _playbackError == null &&
+      _takeoverPrompt == null &&
+      _engine.playing &&
+      !_engine.buffering;
+
+  bool get _skipShown =>
+      _activeSkip != null &&
+      !_skipDismissed &&
+      // The countdown banner already offers "Vai subito".
+      !(_activeSkip!.type == SkipType.ed && _nextEpisodeSecs != null) &&
+      // «Subito» is about to skip it: no button for a moment.
+      !(_engine.playing &&
+          _autoplay.skip.skipsAtOnce(_activeSkip!, _autoplay.skipIntroSec));
+
+  /// Skipped or closed: nothing skips it by itself any more.
+  void _dismissSkip() {
+    final skip = _activeSkip;
+    if (skip != null) _autoplay.skip.settle(skip);
+    setState(() {
+      _skipDismissed = true;
+      _skipLeft = null;
+    });
+  }
+
+  /// Back while the seconds are counted: only the count goes.
+  bool _cancelAutoSkip() {
+    final skip = _activeSkip;
+    if (_skipLeft == null || skip == null || !_skipShown) return false;
+    _autoplay.skip.settle(skip);
+    setState(() => _skipLeft = null);
+    return true;
+  }
+
+  void _playOrPause() {
+    if (_engine.playing || !_playNextFromEnd()) _engine.playOrPause();
+  }
+
+  // Play on an episode held at its end («Mai da solo») goes on to the next
+  // one: it would start over.
+  bool _playNextFromEnd() {
+    if (!_hasNextEpisode ||
+        !_autoplay.heldAtEnd(_engine.position, _engine.duration)) {
+      return false;
+    }
+    _goToNextEpisode();
+    return true;
   }
 
   // "Stai ancora guardando?" (still_watching.dart): the countdown would
@@ -1310,6 +1393,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
         _skipIntervals = parseSkipTimes(skipTimes);
         _activeSkip = null;
         _skipDismissed = false;
+        _skipLeft = null;
+        _autoplay.newEpisode();
         _opened = true;
         _started = false;
         _resolvingEpisode = false;
@@ -1400,6 +1485,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
         _skipIntervals = const [];
         _activeSkip = null;
         _skipDismissed = false;
+        _skipLeft = null;
+        _autoplay.newEpisode();
         _opened = false;
         _started = false;
         _resolvingEpisode = false;
@@ -1508,9 +1595,10 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   Widget build(BuildContext context) {
     // System Back closes the info panel first.
     return PopScope(
-      canPop: _info == null,
+      canPop: _info == null && !(_skipLeft != null && _skipShown),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _closeInfo();
+        if (didPop) return;
+        _info != null ? _closeInfo() : _cancelAutoSkip();
       },
       child: _scaffold(context),
     );
@@ -1683,11 +1771,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                           ),
                         ),
                       ),
-                    if (_activeSkip != null &&
-                        !_skipDismissed &&
-                        // The countdown banner already offers "Vai subito".
-                        !(_activeSkip!.type == SkipType.ed &&
-                            _nextEpisodeSecs != null))
+                    if (_skipShown)
                       Positioned(
                         right: 16,
                         bottom: 84,
@@ -1700,24 +1784,23 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                             return PointerSkipButton(
                               label: outroToNext
                                   ? 'Prossimo episodio'
-                                  : _activeSkip!.label,
+                                  : skipLabel(_activeSkip!, _skipLeft),
                               icon: outroToNext
                                   ? Icons.skip_next_rounded
                                   : Icons.fast_forward_rounded,
                               onSkip: () {
                                 if (outroToNext) {
-                                  setState(() => _skipDismissed = true);
+                                  _dismissSkip();
                                   _autoAdvanced = true;
                                   _goToNextEpisode();
                                 } else {
                                   _engine.seek(Duration(
                                       milliseconds:
                                           (_activeSkip!.end * 1000).toInt()));
-                                  setState(() => _skipDismissed = true);
+                                  _dismissSkip();
                                 }
                               },
-                              onDismiss: () =>
-                                  setState(() => _skipDismissed = true),
+                              onDismiss: _dismissSkip,
                             );
                           }),
                         ),
@@ -1880,7 +1963,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
                       color: Colors.white,
                     ),
                     onPressed: () {
-                      _engine.playOrPause();
+                      _playOrPause();
                       _armAutoHide();
                     },
                   ),
