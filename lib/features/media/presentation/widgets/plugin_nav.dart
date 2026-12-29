@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderAbstractViewport;
@@ -238,7 +238,7 @@ class PluginNav extends StatefulWidget {
   State<PluginNav> createState() => _PluginNavState();
 }
 
-class _PluginNavState extends State<PluginNav> {
+class _PluginNavState extends State<PluginNav> with TickerProviderStateMixin {
   final FocusNode _settingsFn = FocusNode();
   final FocusNode _myListFn = FocusNode();
   final FocusNode _audioFn = FocusNode();
@@ -254,6 +254,12 @@ class _PluginNavState extends State<PluginNav> {
   Timer? _gap;
   bool _held = false;
   final _scroll = ScrollController();
+  // Where the pill's white fill is, in places from the left, and how far in
+  // the list of the picked kind has come (from the right, or the left).
+  late final _fill = AnimationController(vsync: this, upperBound: 2);
+  late final _enter = AnimationController(vsync: this, value: 1);
+  int _fillTo = 0;
+  bool _fromRight = true;
   // Rows out of view: above, below.
   final _more = ValueNotifier((false, false));
 
@@ -331,7 +337,18 @@ class _PluginNavState extends State<PluginNav> {
 
   // Changes the list only: no plugin is opened, no home is loaded.
   void _pick(MediaKind kind) {
-    if (kind != _kind) setState(() => _picked = kind);
+    if (kind == _kind) return;
+    final to = _kinds.indexOf(kind);
+    final time = AppScale.motion(const Duration(milliseconds: 180));
+    setState(() {
+      _picked = kind;
+      _fromRight = to > _fillTo;
+    });
+    // From wherever they are: quick presses don't queue up.
+    _fillTo = to;
+    _fill.animateTo(to.toDouble(), duration: time, curve: AppScale.focusCurve);
+    _enter.value = 0;
+    _enter.animateTo(1, duration: time, curve: AppScale.focusCurve);
   }
 
   void _pickNext(int by) {
@@ -404,7 +421,18 @@ class _PluginNavState extends State<PluginNav> {
   }
 
   void _onOpen() {
-    if (widget.open.value && _picked != null) setState(() => _picked = null);
+    if (!widget.open.value || _picked == null) return;
+    setState(() => _picked = null);
+    _placeFill();
+  }
+
+  // Without a glide: the menu opens, or a refresh changed the kinds.
+  void _placeFill() {
+    final to = math.max(0, _kinds.indexOf(_kind));
+    if (to == _fillTo) return;
+    _fillTo = to;
+    _fill.value = to.toDouble();
+    _enter.value = 1;
   }
 
   void _noteOpened() {
@@ -417,6 +445,7 @@ class _PluginNavState extends State<PluginNav> {
     super.initState();
     widget.open.addListener(_onOpen);
     _noteOpened();
+    if (widget.plugins.isNotEmpty) _placeFill();
   }
 
   @override
@@ -427,11 +456,18 @@ class _PluginNavState extends State<PluginNav> {
       widget.open.addListener(_onOpen);
     }
     _noteOpened();
+    _placeFill();
     // A refresh can take the focused row (now of another kind) or the pill
-    // out of the menu: the keys would go nowhere.
+    // out of the menu, or give the rows new nodes (a plugin more or less):
+    // the keys would go nowhere.
     final order = _order;
-    if ([_kindsFn, ...widget.pluginFocusNodes]
-        .any((n) => n.hasFocus && !order.contains(n))) {
+    final renewed = widget.open.value &&
+        old.pluginFocusNodes != widget.pluginFocusNodes &&
+        (ModalRoute.isCurrentOf(context) ?? true) &&
+        !order.any((n) => n.hasFocus);
+    if (renewed ||
+        [_kindsFn, ...widget.pluginFocusNodes]
+            .any((n) => n.hasFocus && !order.contains(n))) {
       _focusList();
     }
   }
@@ -440,6 +476,8 @@ class _PluginNavState extends State<PluginNav> {
   void dispose() {
     widget.open.removeListener(_onOpen);
     _gap?.cancel();
+    _fill.dispose();
+    _enter.dispose();
     _scroll.dispose();
     _more.dispose();
     _kindsFn.dispose();
@@ -512,6 +550,7 @@ class _PluginNavState extends State<PluginNav> {
           _KindPill(
             kinds: kinds,
             selected: _kind,
+            fill: _fill,
             focusNode: _kindsFn,
             onPick: (kind) {
               _pick(kind);
@@ -531,29 +570,35 @@ class _PluginNavState extends State<PluginNav> {
           child: _MoreRows(
             more: _more,
             edge: _edge,
-            child: NotificationListener<Notification>(
-              onNotification: _onScroll,
-              child: SingleChildScrollView(
-                key: ValueKey(_kind),
-                controller: _scroll,
-                child: Column(
-                  children: [
-                    for (final i in _shown)
-                      _PluginNavItem(
-                        plugin: widget.plugins[i],
-                        isSelected: i == widget.selectedIndex,
-                        focusNode: widget.pluginFocusNodes[i],
-                        onTap: () => widget.onPluginSelected(i),
-                        onFocused: () => widget.onPluginFocused(i),
-                        // A glide per step lags behind a held arrow.
-                        onReveal: (node) => _reveal(node, glide: !_held),
-                        onFocusUp: _up,
-                        onFocusDown: _down,
-                        onNavigateRight: widget.onClose,
-                        onNavigateLeft: widget.onClose,
-                        onEsc: widget.onClose,
-                      ),
-                  ],
+            child: ClipRect(
+              child: _Entering(
+                at: _enter,
+                fromRight: _fromRight,
+                child: NotificationListener<Notification>(
+                  onNotification: _onScroll,
+                  child: SingleChildScrollView(
+                    key: ValueKey(_kind),
+                    controller: _scroll,
+                    child: Column(
+                      children: [
+                        for (final i in _shown)
+                          _PluginNavItem(
+                            plugin: widget.plugins[i],
+                            isSelected: i == widget.selectedIndex,
+                            focusNode: widget.pluginFocusNodes[i],
+                            onTap: () => widget.onPluginSelected(i),
+                            onFocused: () => widget.onPluginFocused(i),
+                            // A glide per step lags behind a held arrow.
+                            onReveal: (node) => _reveal(node, glide: !_held),
+                            onFocusUp: _up,
+                            onFocusDown: _down,
+                            onNavigateRight: widget.onClose,
+                            onNavigateLeft: widget.onClose,
+                            onEsc: widget.onClose,
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -635,6 +680,9 @@ class _PluginNavState extends State<PluginNav> {
 class _KindPill extends StatelessWidget {
   final List<MediaKind> kinds;
   final MediaKind selected;
+
+  /// Where the white fill is, in places from the left.
+  final Animation<double> fill;
   final FocusNode focusNode;
   final ValueChanged<MediaKind> onPick;
   final VoidCallback onEnter;
@@ -645,6 +693,7 @@ class _KindPill extends StatelessWidget {
   const _KindPill({
     required this.kinds,
     required this.selected,
+    required this.fill,
     required this.focusNode,
     required this.onPick,
     required this.onEnter,
@@ -685,7 +734,7 @@ class _KindPill extends StatelessWidget {
               color: focused ? AppTheme.primary : AppTheme.border, width: 2),
         ),
         child: LayoutBuilder(builder: (context, box) {
-          var text = 0.0;
+          final widths = <double>[];
           for (final (_, label) in labels) {
             final p = TextPainter(
               text: TextSpan(text: label, style: style),
@@ -693,53 +742,122 @@ class _KindPill extends StatelessWidget {
               textScaler: MediaQuery.textScalerOf(context),
               maxLines: 1,
             )..layout();
-            text += p.width.ceilToDouble() + 1;
+            widths.add(p.width.ceilToDouble() + 1);
             p.dispose();
           }
           // The words always whole: less room around them first, then no
           // icons, and only then all of it smaller.
           final n = labels.length;
+          final text = widths.reduce((a, b) => a + b);
           final icon = 26 * s, gap = 6 * s, least = 7 * s;
           double around(double used) => (box.maxWidth - used) / (2 * n);
           final withIcons = around(text + n * (icon + gap));
           final icons = withIcons >= least;
           final pad = math.max(icons ? withIcons : around(text), least);
-          return FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final (kind, label) in labels)
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onPick(kind),
-                  child: Container(
-                    padding:
-                        EdgeInsets.symmetric(horizontal: pad, vertical: 12 * s),
-                    decoration: BoxDecoration(
-                      color: kind == selected ? AppTheme.textHigh : null,
-                      borderRadius: BorderRadius.circular(10),
+          final places = <(double, double)>[];
+          var x = 0.0;
+          for (final w in widths) {
+            final all = w + 2 * pad + (icons ? icon + gap : 0);
+            places.add((x, all));
+            x += all;
+          }
+          Widget row(Color ink, {required bool taps}) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < n; i++)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: taps ? () => onPick(labels[i].$1) : null,
+                      child: Container(
+                        width: places[i].$2,
+                        padding: EdgeInsets.symmetric(vertical: 12 * s),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (icons) ...[
+                              Icon(pluginKindIcon(labels[i].$1),
+                                  size: icon, color: ink),
+                              SizedBox(width: gap),
+                            ],
+                            Text(labels[i].$2,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: style.copyWith(color: ink)),
+                          ],
+                        ),
+                      ),
                     ),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (icons) ...[
-                        Icon(pluginKindIcon(kind),
-                            size: icon, color: _ink(kind)),
-                        SizedBox(width: gap),
-                      ],
-                      Text(label,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: style.copyWith(color: _ink(kind))),
-                    ]),
+                ],
+              );
+          // The white fill with the dark words on it, over the light ones and
+          // cut to where it has got to: painting alone, no layout.
+          return RepaintBoundary(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Stack(children: [
+                row(AppTheme.textHigh, taps: true),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ClipRRect(
+                      clipper: _FillClipper(fill, places),
+                      child: ColoredBox(
+                        color: AppTheme.textHigh,
+                        child: row(AppTheme.bg, taps: false),
+                      ),
+                    ),
                   ),
                 ),
-            ]),
+              ]),
+            ),
           );
         }),
       ),
     );
   }
+}
 
-  Color _ink(MediaKind kind) =>
-      kind == selected ? AppTheme.bg : AppTheme.textHigh;
+class _FillClipper extends CustomClipper<RRect> {
+  final Animation<double> at;
+
+  /// Left edge and width of each kind.
+  final List<(double, double)> places;
+  _FillClipper(this.at, this.places) : super(reclip: at);
+
+  @override
+  RRect getClip(Size size) {
+    final last = places.length - 1;
+    final v = at.value.clamp(0.0, last.toDouble());
+    final (x0, w0) = places[v.floor()];
+    final (x1, w1) = places[v.ceil()];
+    final t = v - v.floor();
+    return RRect.fromRectAndRadius(
+        Rect.fromLTWH(x0 + (x1 - x0) * t, 0, w0 + (w1 - w0) * t, size.height),
+        const Radius.circular(10));
+  }
+
+  @override
+  bool shouldReclip(_FillClipper old) =>
+      old.at != at || !listEquals(old.places, places);
+}
+
+/// The list of the kind just picked, on its way in: moved and faded as one
+/// picture.
+class _Entering extends StatelessWidget {
+  final Animation<double> at;
+  final bool fromRight;
+  final Widget child;
+  const _Entering(
+      {required this.at, required this.fromRight, required this.child});
+
+  @override
+  Widget build(BuildContext context) => SlideTransition(
+        position: at.drive(Tween(
+            begin: Offset(fromRight ? 0.12 : -0.12, 0), end: Offset.zero)),
+        child: FadeTransition(
+          opacity: at,
+          child: RepaintBoundary(child: child),
+        ),
+      );
 }
 
 /// The list with a fade and a small arrow over the edge past which there are

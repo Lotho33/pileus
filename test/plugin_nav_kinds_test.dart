@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pileus/core/grpc/generated/media.pb.dart';
+import 'package:pileus/core/motion.dart';
+import 'package:pileus/core/perf_profile.dart';
 import 'package:pileus/core/theme/app_theme.dart';
 import 'package:pileus/features/audio/audio_controller.dart';
 import 'package:pileus/features/audio/audio_track.dart';
@@ -329,6 +331,117 @@ void main() {
     expect(more(tester), (false, false));
   });
 
+  // The white fill: its left edge and its right one.
+  (double, double) fill(WidgetTester tester) {
+    final clip = find.descendant(
+        of: find.byType(PluginNav), matching: find.byType(ClipRRect));
+    final box = tester.renderObject<RenderBox>(clip);
+    final r = tester.widget<ClipRRect>(clip).clipper!.getClip(box.size);
+    return (
+      box.localToGlobal(Offset(r.left, 0)).dx,
+      box.localToGlobal(Offset(r.right, 0)).dx
+    );
+  }
+
+  void fillOn(WidgetTester tester, String label) {
+    final (left, right) = fill(tester);
+    for (final other in ['Video', 'Musica', 'Podcast']) {
+      if (find.text(other).evaluate().isEmpty) continue;
+      final x = tester.getCenter(find.text(other).first).dx;
+      expect(x > left && x < right, other == label, reason: other);
+    }
+  }
+
+  testWidgets('the fill glides, quick presses go straight to the last',
+      (tester) async {
+    final m = _Menu(tester, three);
+    await m.show();
+    await m.press(_up);
+    fillOn(tester, 'Video');
+    final start = fill(tester).$1;
+    await tester.sendKeyEvent(_right);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    final mid = fill(tester).$1;
+    expect(mid, greaterThan(start));
+    expect(find.text('Canzoni'), findsOneWidget, reason: 'at once');
+    final x = tester.getTopLeft(find.text('Canzoni')).dx;
+    await tester.sendKeyEvent(_right);
+    await tester.pump();
+    expect(fill(tester).$1, moreOrLessEquals(mid, epsilon: 0.01));
+    await tester.pump(const Duration(milliseconds: 180));
+    fillOn(tester, 'Podcast');
+    // The keys don't wait: ← then ↓ within the same frame.
+    await tester.sendKeyEvent(_left);
+    await tester.sendKeyEvent(_down);
+    await tester.pump();
+    expect(m.focused, 'Canzoni');
+    expect(tester.getTopLeft(find.text('Canzoni')).dx, lessThan(x),
+        reason: 'back from the left');
+    await tester.pumpAndSettle();
+    fillOn(tester, 'Musica');
+  });
+
+  for (final (name, off) in [
+    ('Hardware modesto', () => lowPowerUi = true),
+    ('no animations', () => uiAnimations = false),
+  ]) {
+    testWidgets('$name: at once, the signs stay', (tester) async {
+      addTearDown(() {
+        lowPowerUi = false;
+        uiAnimations = true;
+      });
+      off();
+      final m = _Menu(tester, [
+        ..._videos(9),
+        _plugin('Canzoni', 'music'),
+        _plugin('Puntate', 'podcast')
+      ]);
+      await m.show();
+      expect(more(tester), (false, true));
+      await m.press(_up);
+      await tester.sendKeyEvent(_right);
+      await tester.pump();
+      fillOn(tester, 'Musica');
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+  }
+
+  testWidgets('only videos and podcasts', (tester) async {
+    final m = _Menu(tester, [three[0], three[4]]);
+    await m.show();
+    expect(m.shows('Musica'), isFalse);
+    await m.press(_up);
+    await m.press(_right);
+    fillOn(tester, 'Podcast');
+    expect(m.shows('Puntate'), isTrue);
+  });
+
+  for (final onRow in [true, false]) {
+    testWidgets('the last music plugin goes, menu open (on its row: $onRow)',
+        (tester) async {
+      final m = _Menu(tester, [three[0], three[1], three[4]]);
+      if (onRow) m.selected = 1; // the open one
+      await m.show();
+      if (!onRow) {
+        await m.press(_up);
+        await m.press(_right);
+      }
+      // As the home: one plugin less, all the nodes new.
+      for (final n in m.nodes) {
+        n.dispose();
+      }
+      m.selected = 0;
+      m.plugins = [three[0], three[4]];
+      m.nodes = [FocusNode(), FocusNode()];
+      await m.pump();
+      await tester.pumpAndSettle();
+      expect(m.shows('Musica'), isFalse);
+      fillOn(tester, 'Video');
+      expect(m.focused, onRow ? 'Film' : 'pill');
+    });
+  }
+
   testWidgets('"In riproduzione" comes and goes with the menu open',
       (tester) async {
     final now = AudioController.instance.nowPlaying;
@@ -356,10 +469,10 @@ void main() {
       await m.show();
       expect(tester.takeException(), isNull);
       for (final label in ['Video', 'Musica', 'Podcast']) {
-        final p = tester.renderObject<RenderParagraph>(find.text(label));
+        final p = tester.renderObject<RenderParagraph>(find.text(label).first);
         expect(p.didExceedMaxLines, isFalse);
         expect(p.size.width, greaterThanOrEqualTo(p.getMaxIntrinsicWidth(99)));
-        final r = tester.getRect(find.text(label));
+        final r = tester.getRect(find.text(label).first);
         expect(r.left > 0 && r.right < 230, isTrue, reason: '$label $r');
       }
       final icons = find.byIcon(Icons.podcasts_rounded).evaluate().isNotEmpty;
