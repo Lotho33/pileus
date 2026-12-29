@@ -149,7 +149,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
-  bool _everyPluginAsked = false;
+  // Not a field of the State: the phone's shell re-keys this screen on every
+  // visit to the tab, so a field here would be forgotten every time and the
+  // whole calendar asked again.
+  static bool _everyPluginAsked = false;
   int _loadToken = 0;
 
   void _toggleMine() {
