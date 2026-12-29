@@ -42,17 +42,21 @@ class SettingsToggleRow extends StatelessWidget {
           focused: focused,
           label: label,
           caption: caption,
-          trailing: Switch(
-            value: value,
-            onChanged: onChanged,
-            thumbColor: WidgetStateProperty.resolveWith((states) =>
-                states.contains(WidgetState.selected)
-                    ? Colors.white
-                    : AppTheme.textLow),
-            trackColor: WidgetStateProperty.resolveWith((states) =>
-                states.contains(WidgetState.selected)
-                    ? AppTheme.primary
-                    : Colors.white12),
+          // The row has the focus, not the switch in it: ↓ went to the switch
+          // and the list scrolled no further than that.
+          trailing: ExcludeFocus(
+            child: Switch(
+              value: value,
+              onChanged: onChanged,
+              thumbColor: WidgetStateProperty.resolveWith((states) =>
+                  states.contains(WidgetState.selected)
+                      ? Colors.white
+                      : AppTheme.textLow),
+              trackColor: WidgetStateProperty.resolveWith((states) =>
+                  states.contains(WidgetState.selected)
+                      ? AppTheme.primary
+                      : Colors.white12),
+            ),
           ),
         ),
       ),
