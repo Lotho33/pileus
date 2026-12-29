@@ -571,11 +571,16 @@ class MediaRepository {
   }
 
   /// A page after the first of a long folder (a podcast's older episodes):
-  /// asked for once, by whoever scrolls down to it.
+  /// asked for once, by whoever scrolls down to it. Its episodes feed the
+  /// filler/recap lookup like every other browse answer does — they are only
+  /// ever read once, so nothing would ever say the word again.
   Future<BrowseResponse> browsePage(
-          String pluginId, String parentId, int page) =>
-      _client.browse(
-          BrowseRequest(pluginId: pluginId, parentId: parentId, page: page));
+      String pluginId, String parentId, int page) async {
+    final resp = await _client.browse(
+        BrowseRequest(pluginId: pluginId, parentId: parentId, page: page));
+    rememberEpisodeKinds(pluginId, resp);
+    return resp;
+  }
 
   Future<BrowseResponse> _fetchAndCacheBrowse(
       String pluginId, String parentId, String childId, String key) async {
