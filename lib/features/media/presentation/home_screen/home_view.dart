@@ -538,6 +538,22 @@ class _HomeViewState extends State<_HomeView> {
                       ),
                     ),
 
+                  // Scrim — plain (no per-frame color tween); the panel
+                  // slide carries the "opening" motion. Under the panel: over
+                  // it, it darkened the menu too (and a click on an entry
+                  // closed it).
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _navVisibleVN,
+                    builder: (context, navVisible, _) => navVisible
+                        ? Positioned.fill(
+                            child: GestureDetector(
+                              onTap: _closeNav,
+                              child: const ColoredBox(color: Color(0x73000000)),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+
                   // Nav overlay — focus blocked when hidden.
                   // AnimatedSlide (transform-only, no per-frame Stack
                   // relayout like AnimatedPositioned) + a RepaintBoundary so
@@ -595,20 +611,6 @@ class _HomeViewState extends State<_HomeView> {
                         onClose: _closeNav,
                       ),
                     ),
-                  ),
-
-                  // Scrim — plain (no per-frame color tween); the panel
-                  // slide carries the "opening" motion.
-                  ValueListenableBuilder<bool>(
-                    valueListenable: _navVisibleVN,
-                    builder: (context, navVisible, _) => navVisible
-                        ? Positioned.fill(
-                            child: GestureDetector(
-                              onTap: _closeNav,
-                              child: const ColoredBox(color: Color(0x73000000)),
-                            ),
-                          )
-                        : const SizedBox.shrink(),
                   ),
                 ],
               );

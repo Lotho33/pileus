@@ -490,18 +490,16 @@ class _PluginNavItemState extends State<_PluginNavItem> {
           padding: EdgeInsets.symmetric(
               horizontal: sh * (24.0 / 1080.0), vertical: sh * (20.0 / 1080.0)),
           decoration: BoxDecoration(
-            color: widget.isSelected
+            // The border is the focus's alone: on the page being shown too it
+            // looked like a second focus, stronger than the real one.
+            color: focused
                 ? AppTheme.primary.withValues(alpha: 0.2)
-                : focused
+                : widget.isSelected
                     ? AppTheme.primary.withValues(alpha: 0.12)
                     : Colors.transparent,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: widget.isSelected
-                  ? AppTheme.primary.withValues(alpha: 0.7)
-                  : focused
-                      ? AppTheme.primary.withValues(alpha: 0.4)
-                      : Colors.transparent,
+              color: focused ? AppTheme.primary : Colors.transparent,
               width: 2,
             ),
           ),
@@ -672,17 +670,14 @@ class _NavActionState extends State<_NavAction> {
             horizontal: sh * (16.0 / 1080.0), vertical: sh * (4.0 / 1080.0)),
         padding: EdgeInsets.symmetric(
             horizontal: sh * (24.0 / 1080.0), vertical: sh * (20.0 / 1080.0)),
-        // Same violet focus treatment as the plugin rows above
-        // (_PluginNavItem's non-selected focused state).
+        // Same violet focus treatment as the plugin rows above.
         decoration: BoxDecoration(
           color: focused
-              ? AppTheme.primary.withValues(alpha: 0.12)
+              ? AppTheme.primary.withValues(alpha: 0.2)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: focused
-                ? AppTheme.primary.withValues(alpha: 0.4)
-                : Colors.transparent,
+            color: focused ? AppTheme.primary : Colors.transparent,
             width: 2,
           ),
         ),
