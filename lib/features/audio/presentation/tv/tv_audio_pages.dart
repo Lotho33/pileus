@@ -483,8 +483,9 @@ class _TrackPageState extends State<_TrackPage> {
   final _list = GlobalKey<TvTrackListState>();
 
   int _playingAt() {
-    final now = AudioController.instance.track?.id;
-    final i = widget.tracks.indexWhere((t) => t.id == now);
+    final now = AudioController.instance.track;
+    final i = widget.tracks
+        .indexWhere((t) => t.id == now?.id && t.pluginId == now?.pluginId);
     return i < 0 ? 0 : i;
   }
 
@@ -745,7 +746,8 @@ class TvTrackListState extends State<TvTrackList> {
           ValueListenableBuilder<(AudioTrack?, String)>(
         valueListenable: AudioController.instance.nowPlaying,
         builder: (context, now, _) {
-          final on = now.$1?.id == t.id;
+          // Two plugins may use the same id.
+          final on = now.$1?.id == t.id && now.$1?.pluginId == t.pluginId;
           return Container(
             margin: EdgeInsets.symmetric(vertical: u(3)),
             padding: EdgeInsets.symmetric(horizontal: u(14)),

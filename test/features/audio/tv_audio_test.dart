@@ -17,6 +17,8 @@ import 'package:pileus/features/audio/audio_controller.dart';
 import 'package:pileus/features/audio/audio_history.dart';
 import 'package:pileus/features/audio/audio_playlists.dart';
 import 'package:pileus/features/audio/audio_track.dart';
+import 'package:pileus/features/audio/presentation/audio_motion.dart'
+    show PlayingBars;
 import 'package:pileus/features/audio/presentation/tv/tv_audio_home.dart';
 import 'package:pileus/features/audio/presentation/tv/tv_audio_pages.dart';
 import 'package:pileus/core/perf_profile.dart';
@@ -407,6 +409,21 @@ void main() {
       await press(tester, down);
     }
     expect(focused(), contains('Canzone numero 3'));
+  });
+
+  testWidgets('a track of another plugin with the same id is not playing',
+      (tester) async {
+    c.nowPlaying.value = (AudioTrack.fromItem('altro', _song(2)), '');
+    addTearDown(() => c.nowPlaying.value = (null, ''));
+    await show(
+        tester,
+        TvTrackList(tracks: [
+          for (var i = 0; i < 4; i++) AudioTrack.fromItem('yt', _song(i))
+        ], onOpen: (_) {}));
+    expect(find.byType(PlayingBars), findsNothing);
+    c.nowPlaying.value = (AudioTrack.fromItem('yt', _song(2)), '');
+    await tester.pump();
+    expect(find.byType(PlayingBars), findsOneWidget);
   });
 
   testWidgets('artist: songs and albums as rows, buttons above',
