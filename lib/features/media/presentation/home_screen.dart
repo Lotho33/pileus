@@ -49,6 +49,7 @@ import '../../../shared/utils/held_key_gate.dart';
 import '../../../shared/utils/held_glide.dart';
 import '../../../shared/utils/row_hold_pacer.dart';
 import 'widgets/home_hero_background.dart';
+import 'widgets/home_hero_logo.dart';
 import 'widgets/plugin_nav.dart';
 import 'widgets/quick_search_area.dart';
 import '../../../shared/utils/safe_focus.dart';

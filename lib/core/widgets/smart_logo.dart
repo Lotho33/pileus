@@ -11,6 +11,8 @@ import '../grpc/clients/media_client.dart' show LogoMeta;
 import '../perf_profile.dart';
 import '../theme/app_theme.dart';
 import '../utils/image_sizing.dart';
+import 'haloed_logo.dart';
+import 'logo_halo_rule.dart' show RuledHalo;
 
 // ── Legacy `logo_url` encoding ───────────────────────────────────────────────
 
@@ -174,6 +176,10 @@ class SmartLogo extends StatelessWidget {
   final Alignment alignment;
   final Widget fallback;
 
+  /// The halo when the caller knows what is behind the logo (the TV home, see
+  /// logo_halo_rule.dart). Null: [logoHaloFor] decides.
+  final RuledHalo? halo;
+
   /// Replaces the network image in tests; receives the tint of each copy
   /// (null = the sharp logo itself).
   @visibleForTesting
@@ -188,6 +194,7 @@ class SmartLogo extends StatelessWidget {
     required this.fallback,
     this.backgroundLuminance = kDarkBackgroundLuminance,
     this.alignment = Alignment.centerLeft,
+    this.halo,
     this.debugImage,
   });
 
@@ -260,15 +267,27 @@ class SmartLogo extends StatelessWidget {
 
   Widget _logo(
       BuildContext context, LogoHalo halo, ({double w, double h}) size) {
-    if (debugImage != null) return _withHalo(halo, debugImage!);
+    final ruled = this.halo;
+    Widget dressed(Widget Function(Color? tint) image) =>
+        ruled == null ? _withHalo(halo, image) : image(null);
+    HaloedLogo haloed({ImageProvider? image, String svg = ''}) => HaloedLogo(
+          image: image,
+          svg: svg,
+          halo: ruled!,
+          size: Size(size.w, size.h),
+          alignment: alignment,
+          fallback: fallback,
+        );
+    final shaped = ruled != null && ruled.kind != LogoHaloKind.none;
+    if (debugImage != null) return dressed(debugImage!);
     final src = logoUrlOnly(url);
     // A large share of TMDB wordmark logos are SVG — CachedNetworkImage
     // can't decode those and fell through to the text fallback, which is
     // why "the logo often doesn't load". Route .svg URLs to flutter_svg.
     final lower = src.toLowerCase();
     if (lower.endsWith('.svg') || lower.contains('.svg?')) {
-      return _withHalo(
-        halo,
+      if (shaped) return haloed(svg: src);
+      return dressed(
         (tint) => SvgPicture.network(
           src,
           width: size.w,
@@ -296,23 +315,26 @@ class SmartLogo extends StatelessWidget {
       memCacheWidth: cacheW,
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
-      imageBuilder: (_, imageProvider) => _withHalo(
-        halo,
-        (tint) => Image(
-          // imageBuilder receives the provider unwrapped: memCacheWidth was
-          // applied only to the widget octo_image built and then threw away.
-          // Re-wrapping gives this Image the same ResizeImageKey, so the
-          // bitmap is decoded once at cacheW instead of a second time at the
-          // logo's native resolution.
-          image: ResizeImage.resizeIfNeeded(cacheW, null, imageProvider),
-          width: size.w,
-          height: size.h,
-          fit: BoxFit.contain,
-          alignment: alignment,
-          color: tint,
-          colorBlendMode: tint == null ? null : BlendMode.srcIn,
-        ),
-      ),
+      imageBuilder: (_, imageProvider) {
+        // imageBuilder receives the provider unwrapped: memCacheWidth was
+        // applied only to the widget octo_image built and then threw away.
+        // Re-wrapping gives this Image the same ResizeImageKey, so the
+        // bitmap is decoded once at cacheW instead of a second time at the
+        // logo's native resolution.
+        final sized = ResizeImage.resizeIfNeeded(cacheW, null, imageProvider);
+        if (shaped) return haloed(image: sized);
+        return dressed(
+          (tint) => Image(
+            image: sized,
+            width: size.w,
+            height: size.h,
+            fit: BoxFit.contain,
+            alignment: alignment,
+            color: tint,
+            colorBlendMode: tint == null ? null : BlendMode.srcIn,
+          ),
+        );
+      },
       errorWidget: (_, __, ___) => fallback,
     );
   }

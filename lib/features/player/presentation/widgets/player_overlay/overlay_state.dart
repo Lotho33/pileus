@@ -210,11 +210,13 @@ class PlayerOverlayState extends State<PlayerOverlay> {
         {IconData? icon,
         String? label,
         required String semantic,
+        bool dim = false,
         VoidCallback? onPressed}) {
       return _ShakaButton(
         icon: icon,
         label: label,
         semanticLabel: semantic,
+        dim: dim,
         onPressed: onPressed,
         focusNode: fn,
         onLeft: () => _moveIn(_rowChain, fn, -1),
@@ -312,16 +314,17 @@ class PlayerOverlayState extends State<PlayerOverlay> {
               children: [
                 StreamBuilder<Duration>(
                   // null stream while hidden → no subscription, no per-tick
-                  // rebuild; initialData keeps the bar showing the right
-                  // position the instant the overlay reappears.
+                  // rebuild. The streams only say when to build: the values
+                  // are the engine's own. A snapshot keeps the last one from
+                  // before the overlay was hidden, and brought back by a
+                  // pause nothing newer comes — the bar showed that old
+                  // time, and a step on it sought from there.
                   stream: widget.active ? widget.engine.positionStream : null,
-                  initialData: widget.engine.position,
-                  builder: (_, posSnap) => StreamBuilder<Duration>(
+                  builder: (_, __) => StreamBuilder<Duration>(
                     stream: widget.active ? widget.engine.durationStream : null,
-                    initialData: widget.engine.duration,
-                    builder: (_, durSnap) {
-                      final pos = posSnap.data ?? Duration.zero;
-                      final dur = durSnap.data ?? Duration.zero;
+                    builder: (_, __) {
+                      final pos = widget.engine.position;
+                      final dur = widget.engine.duration;
                       // mpv's duration can trail the real length while the
                       // backend is still generating the HLS playlist — never
                       // show a shorter total than what the catalog knows.
@@ -363,11 +366,16 @@ class PlayerOverlayState extends State<PlayerOverlay> {
                               onPressed: widget.onPrevEpisode),
                           gap,
                         ],
+                        // Inert while loading, but a stop all the same: a
+                        // skip makes it load, and a button that can't hold
+                        // the focus handed it to play/pause — the next OK
+                        // paused instead of skipping again.
                         rowButton(_skipBackFn,
                             label: '−10',
                             semantic: 'Indietro di 10 secondi',
+                            dim: widget.loading,
                             onPressed: widget.loading
-                                ? null
+                                ? () {}
                                 : () => _seekBy(const Duration(seconds: -10))),
                         gap,
                         // Focusable while loading too: it's where the
@@ -384,8 +392,9 @@ class PlayerOverlayState extends State<PlayerOverlay> {
                         rowButton(_skipFwdFn,
                             label: '+10',
                             semantic: 'Avanti di 10 secondi',
+                            dim: widget.loading,
                             onPressed: widget.loading
-                                ? null
+                                ? () {}
                                 : () => _seekBy(const Duration(seconds: 10))),
                         if (hasEpisodeNav) ...[
                           gap,

@@ -18,6 +18,9 @@ class _ShakaButton extends StatelessWidget {
   final IconData? icon;
   final String? label;
   final String semanticLabel;
+
+  /// Drawn as disabled though it can hold the focus.
+  final bool dim;
   final VoidCallback? onPressed;
   final FocusNode focusNode;
   final VoidCallback? onLeft;
@@ -29,6 +32,7 @@ class _ShakaButton extends StatelessWidget {
     this.icon,
     this.label,
     required this.semanticLabel,
+    this.dim = false,
     required this.onPressed,
     required this.focusNode,
     this.onLeft,
@@ -58,7 +62,7 @@ class _ShakaButton extends StatelessWidget {
           duration: AppScale.focusDuration,
           curve: AppScale.focusCurve,
           child: AnimatedOpacity(
-            opacity: enabled ? 1 : 0.35,
+            opacity: enabled && !dim ? 1 : 0.35,
             duration: AppScale.focusDuration,
             child: AnimatedContainer(
               duration: AppScale.focusDuration,
