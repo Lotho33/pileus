@@ -56,6 +56,8 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
   // so build() below can jump straight to the CW strip on that one
   // resolution instead of starting on catalog 0 and never revisiting it.
   bool _initialCWCheckDone = false;
+  // This frame's change of row is no switch of the user's: no crossfade.
+  bool _atOnce = false;
   // Indices of catalogs confirmed empty after load — skip when navigating
   // (see _isSkippable: only while they really still are).
   final Set<int> _emptyCatalogs = {};
@@ -1150,13 +1152,13 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
     if (!_initialCWCheckDone && cwState is ContinueWatchingLoaded) {
       _initialCWCheckDone = true;
       if (hasCW && _activeCatalog == 0) {
+        // At once: a frame later, the first row's title and tiles showed for
+        // a moment and faded into this one's.
+        _activeCatalog = -1;
+        _atOnce = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _activeCatalog == 0) {
-            setState(() {
-              _activeCatalog = -1;
-            });
-            _focusFirstAfterSwitch();
-          }
+          _atOnce = false;
+          if (mounted && _activeCatalog == -1) _focusFirstAfterSwitch();
         });
       }
     }
@@ -1397,6 +1399,7 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
               // Fire TV Stick.
               child: RepaintBoundary(
                 child: _SectionHeader(
+                  atOnce: _atOnce,
                   title: isShowingCW
                       ? 'Continua a guardare'
                       : (cat.name.isNotEmpty ? cat.name : cat.id),
@@ -1432,7 +1435,7 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
                   // under "hardware modesto".
                   switchInCurve: AppScale.fadeCurve,
                   switchOutCurve: AppScale.fadeCurve,
-                  duration: lowPowerUi
+                  duration: lowPowerUi || _atOnce
                       ? Duration.zero
                       : motionDuration(const Duration(milliseconds: 120)),
                   // Anchored bottomCenter, not AnimatedSwitcher.defaultLayoutBuilder's

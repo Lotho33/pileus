@@ -14,7 +14,11 @@ class _SectionHeader extends StatelessWidget {
   // _RowPositionIndicator for why the dot count itself varies too.
   final int? rowsTotal;
   final int? rowsActive;
+
+  /// The title changes without a crossfade.
+  final bool atOnce;
   const _SectionHeader({
+    this.atOnce = false,
     required this.title,
     required this.isFirst,
     this.rowsTotal,
@@ -71,7 +75,7 @@ class _SectionHeader extends StatelessWidget {
           SizedBox(width: sh * (18.0 / 1080.0)),
           Flexible(
             child: AnimatedSwitcher(
-              duration: motionDuration(lowPowerUi
+              duration: motionDuration(lowPowerUi || atOnce
                   ? Duration.zero
                   : const Duration(milliseconds: 180)),
               switchInCurve: AppScale.fadeCurve,
