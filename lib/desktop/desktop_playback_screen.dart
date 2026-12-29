@@ -17,6 +17,7 @@ import '../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../core/perf_profile.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/metrics.dart';
+import '../features/media/bloc/plugin_bloc.dart';
 import '../features/media/data/media_repository.dart';
 import '../features/player/player_info.dart';
 import '../features/player/presentation/widgets/player_audio_artwork.dart';
@@ -249,6 +250,11 @@ class _ViewState extends State<_View> with WindowListener {
   void initState() {
     super.initState();
     _stillWatching.attach();
+    // Silence the home's 30s plugin-status poll for the whole playback
+    // session — DesktopShell stays mounted under `/player` (pushed with
+    // context.push), so PluginBloc would keep sending GetPlugins + decoding
+    // the list for the whole movie. Same as the TV and mobile players.
+    getIt<PluginBloc>().pausePolling();
     // Keep _fullscreen in sync when the WM/OS changes it out from under us
     // (F11, the title-bar button, a compositor shortcut) — otherwise the
     // fullscreen toggle icon and the Esc handling below drift out of step.
@@ -482,6 +488,7 @@ class _ViewState extends State<_View> with WindowListener {
       _engine.removeListener(_onEngine);
       _engine.dispose();
     } catch (_) {}
+    getIt<PluginBloc>().resumePolling();
     super.dispose();
   }
 

@@ -38,6 +38,7 @@ import 'package:pileus/core/grpc/clients/media_client.dart'
         SeriesDetails,
         StreamsResponse;
 import 'package:pileus/desktop/desktop_playback_screen.dart';
+import 'package:pileus/features/media/bloc/plugin_bloc.dart';
 import 'package:pileus/features/media/data/continue_watching_item.dart';
 import 'package:pileus/features/media/data/media_repository.dart';
 import 'package:pileus/features/player/bloc/playback_bloc.dart';
@@ -166,6 +167,11 @@ Future<_SeriesRepository> _mount(WidgetTester tester) async {
       SettingsRepository(prefs, interceptor, (_, __) async {}));
   final repo = _SeriesRepository(prefs, interceptor);
   getIt.registerSingleton<MediaRepository>(repo);
+  // The player brackets the home's 30s plugin poll (pausePolling in initState,
+  // resumePolling in dispose), so the container has to hold one — as it always
+  // does in production (core/di/injection.dart). Nothing loads here, so it
+  // never arms a timer.
+  getIt.registerLazySingleton<PluginBloc>(() => PluginBloc(repo));
   // Built in the test's own zone, not in setUp: a bloc constructed elsewhere
   // schedules its emissions where the test's FakeAsync never flushes them
   // (same note as test/web/playback_video_ready_fix_test.dart).
