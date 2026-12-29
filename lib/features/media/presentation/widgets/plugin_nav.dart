@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -252,6 +253,9 @@ class _PluginNavState extends State<PluginNav> {
   // A held arrow's own repeats, no more often than this.
   Timer? _gap;
   bool _held = false;
+  final _scroll = ScrollController();
+  // Rows out of view: above, below.
+  final _more = ValueNotifier((false, false));
 
   PluginInfo get _opened =>
       widget.plugins[widget.selectedIndex.clamp(0, widget.plugins.length - 1)];
@@ -356,6 +360,49 @@ class _PluginNavState extends State<PluginNav> {
     return KeyEventResult.handled;
   }
 
+  // How far the signs of more rows reach over the list.
+  double get _edge => MediaQuery.sizeOf(context).height * (48.0 / 1080.0);
+
+  bool _onScroll(Notification n) {
+    final ScrollMetrics? m = switch (n) {
+      ScrollMetricsNotification() => n.metrics,
+      ScrollUpdateNotification() => n.metrics,
+      _ => null,
+    };
+    if (m == null) return false;
+    // Less than this is the margin of a row, not a row.
+    final least = _edge / 6;
+    _more.value = (m.extentBefore > least, m.extentAfter > least);
+    // "In riproduzione" came in: the list got shorter over the focused row.
+    if (n is ScrollMetricsNotification) {
+      for (final node in widget.pluginFocusNodes) {
+        if (node.hasFocus) _reveal(node, glide: false);
+      }
+    }
+    return false;
+  }
+
+  // Scrolls only for a row out of view or under a sign of more rows: put at
+  // the top every time, the list slid away from under the first ↓.
+  void _reveal(FocusNode node, {required bool glide}) {
+    final row = node.context;
+    if (!mounted || row == null || !row.mounted || !_scroll.hasClients) return;
+    final box = row.findRenderObject();
+    final view = RenderAbstractViewport.maybeOf(box);
+    if (box is! RenderBox || view == null) return;
+    final at = _scroll.position;
+    final top = view.getOffsetToReveal(box, 0).offset;
+    final least = top + box.size.height + _edge - at.viewportDimension;
+    final to = math
+        .min(math.max(at.pixels, least), math.max(top - _edge, least))
+        .clamp(at.minScrollExtent, at.maxScrollExtent);
+    if ((to - at.pixels).abs() < 0.5) return;
+    glide
+        ? motionScrollTo(at, to,
+            duration: const Duration(milliseconds: 200), curve: Curves.ease)
+        : at.jumpTo(to);
+  }
+
   void _onOpen() {
     if (widget.open.value && _picked != null) setState(() => _picked = null);
   }
@@ -393,6 +440,8 @@ class _PluginNavState extends State<PluginNav> {
   void dispose() {
     widget.open.removeListener(_onOpen);
     _gap?.cancel();
+    _scroll.dispose();
+    _more.dispose();
     _kindsFn.dispose();
     _settingsFn.dispose();
     _myListFn.dispose();
@@ -479,26 +528,34 @@ class _PluginNavState extends State<PluginNav> {
           // the rows out of view. Each scrolls itself into view when it gets
           // the focus (see _PluginNavItemState). The entries below stay
           // pinned to the bottom.
-          child: SingleChildScrollView(
-            key: ValueKey(_kind),
-            child: Column(
-              children: [
-                for (final i in _shown)
-                  _PluginNavItem(
-                    plugin: widget.plugins[i],
-                    isSelected: i == widget.selectedIndex,
-                    focusNode: widget.pluginFocusNodes[i],
-                    onTap: () => widget.onPluginSelected(i),
-                    onFocused: () => widget.onPluginFocused(i),
-                    // A glide per step lags behind a held arrow.
-                    glide: () => !_held,
-                    onFocusUp: _up,
-                    onFocusDown: _down,
-                    onNavigateRight: widget.onClose,
-                    onNavigateLeft: widget.onClose,
-                    onEsc: widget.onClose,
-                  ),
-              ],
+          child: _MoreRows(
+            more: _more,
+            edge: _edge,
+            child: NotificationListener<Notification>(
+              onNotification: _onScroll,
+              child: SingleChildScrollView(
+                key: ValueKey(_kind),
+                controller: _scroll,
+                child: Column(
+                  children: [
+                    for (final i in _shown)
+                      _PluginNavItem(
+                        plugin: widget.plugins[i],
+                        isSelected: i == widget.selectedIndex,
+                        focusNode: widget.pluginFocusNodes[i],
+                        onTap: () => widget.onPluginSelected(i),
+                        onFocused: () => widget.onPluginFocused(i),
+                        // A glide per step lags behind a held arrow.
+                        onReveal: (node) => _reveal(node, glide: !_held),
+                        onFocusUp: _up,
+                        onFocusDown: _down,
+                        onNavigateRight: widget.onClose,
+                        onNavigateLeft: widget.onClose,
+                        onEsc: widget.onClose,
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -685,6 +742,65 @@ class _KindPill extends StatelessWidget {
       kind == selected ? AppTheme.bg : AppTheme.textHigh;
 }
 
+/// The list with a fade and a small arrow over the edge past which there are
+/// more rows. Drawn over it: no height taken, no focus.
+class _MoreRows extends StatelessWidget {
+  final ValueNotifier<(bool, bool)> more;
+  final double edge;
+  final Widget child;
+  const _MoreRows(
+      {required this.more, required this.edge, required this.child});
+
+  Widget _sign({required bool up, required bool shown}) => Positioned(
+        left: 0,
+        right: 0,
+        top: up ? 0 : null,
+        bottom: up ? null : 0,
+        height: edge,
+        child: IgnorePointer(
+          child: AnimatedOpacity(
+            key: ValueKey(up ? 'more-above' : 'more-below'),
+            opacity: shown ? 1 : 0,
+            duration: AppScale.motion(const Duration(milliseconds: 180)),
+            curve: AppScale.focusCurve,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: up ? Alignment.bottomCenter : Alignment.topCenter,
+                  end: up ? Alignment.topCenter : Alignment.bottomCenter,
+                  colors: const [Color(0x00141428), Color(0xF2141428)],
+                ),
+              ),
+              child: Align(
+                alignment: up ? Alignment.topCenter : Alignment.bottomCenter,
+                child: Icon(
+                    up
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    size: edge * 0.75,
+                    color: AppTheme.textHigh),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Stack(
+        fit: StackFit.expand,
+        children: [
+          child,
+          ValueListenableBuilder(
+            valueListenable: more,
+            builder: (_, value, __) => Stack(children: [
+              _sign(up: true, shown: value.$1),
+              _sign(up: false, shown: value.$2),
+            ]),
+          ),
+        ],
+      );
+}
+
 // ── plugin nav item ────────────────────────────────────────────────────────
 
 class _PluginNavItem extends StatefulWidget {
@@ -693,7 +809,7 @@ class _PluginNavItem extends StatefulWidget {
   final FocusNode focusNode;
   final VoidCallback onTap;
   final VoidCallback onFocused;
-  final bool Function() glide;
+  final ValueChanged<FocusNode> onReveal;
   final VoidCallback? onFocusUp;
   final VoidCallback? onFocusDown;
   final VoidCallback? onNavigateRight;
@@ -706,7 +822,7 @@ class _PluginNavItem extends StatefulWidget {
     required this.focusNode,
     required this.onTap,
     required this.onFocused,
-    required this.glide,
+    required this.onReveal,
     this.onFocusUp,
     this.onFocusDown,
     this.onNavigateRight,
@@ -737,19 +853,7 @@ class _PluginNavItemState extends State<_PluginNavItem> {
         widget.onFocused();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!context.mounted) return;
-          // Only when it is out of view, on either side: put at the top every
-          // time, the list slid away from under the first ↓. (The one with
-          // nothing to do leaves the other's glide alone.)
-          for (final policy in const [
-            ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-            ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-          ]) {
-            Scrollable.ensureVisible(context,
-                alignmentPolicy: policy,
-                duration: widget.glide()
-                    ? motionDuration(const Duration(milliseconds: 200))
-                    : Duration.zero);
-          }
+          widget.onReveal(widget.focusNode);
         });
       },
       onActivate: widget.onTap,

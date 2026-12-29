@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pileus/core/grpc/generated/media.pb.dart';
 import 'package:pileus/core/theme/app_theme.dart';
+import 'package:pileus/features/audio/audio_controller.dart';
+import 'package:pileus/features/audio/audio_track.dart';
 import 'package:pileus/features/media/plugin_kinds.dart';
 import 'package:pileus/features/media/presentation/widgets/plugin_nav.dart';
 
@@ -26,6 +28,8 @@ PluginInfo _plugin(String name, [String? kind]) => PluginInfo(
 
 List<PluginInfo> _videos(int n) =>
     [for (var i = 1; i <= n; i++) _plugin('Video $i')];
+
+const _track = AudioTrack(pluginId: 'canzoni', id: 't', title: 'Brano');
 
 class _Menu {
   _Menu(this.tester, this.plugins, {this.scale = 1});
@@ -283,6 +287,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(m.shows('Musica'), isFalse);
     expect(m.focused, 'Film');
+  });
+
+  // Which edges say there is more.
+  (bool, bool) more(WidgetTester tester) {
+    bool on(String key) =>
+        tester.widget<AnimatedOpacity>(find.byKey(ValueKey(key))).opacity == 1;
+    return (on('more-above'), on('more-below'));
+  }
+
+  testWidgets('more rows above or below: told, never over the focused one',
+      (tester) async {
+    final m = _Menu(tester, [..._videos(9), _plugin('Canzoni', 'music')]);
+    await m.show();
+    expect(more(tester), (false, true));
+    Rect sign(String key) => tester.getRect(find.byKey(ValueKey(key)));
+    void clear() {
+      final row = tester.getRect(find
+          .ancestor(
+              of: find.text(m.focused),
+              matching: find.byType(AnimatedContainer))
+          .first);
+      final (up, down) = more(tester);
+      if (up) expect(row.overlaps(sign('more-above')), isFalse);
+      if (down) expect(row.overlaps(sign('more-below')), isFalse);
+    }
+
+    for (var i = 1; i < 9; i++) {
+      await m.press(_down);
+      clear();
+      if (i == 6) expect(more(tester), (true, true));
+    }
+    expect(more(tester), (true, false));
+    for (var i = 1; i < 9; i++) {
+      await m.press(_up);
+      clear();
+    }
+    expect(more(tester), (false, true));
+    await m.press(_up);
+    await m.press(_right);
+    expect(more(tester), (false, false));
+  });
+
+  testWidgets('"In riproduzione" comes and goes with the menu open',
+      (tester) async {
+    final now = AudioController.instance.nowPlaying;
+    addTearDown(() => now.value = (null, ''));
+    final m = _Menu(tester, [..._videos(5), _plugin('Canzoni', 'music')]);
+    await m.show();
+    await m.press(_down, 4);
+    expect(more(tester), (false, false));
+    now.value = (_track, '');
+    await tester.pumpAndSettle();
+    expect(find.text('In riproduzione'), findsOneWidget);
+    expect(more(tester), (true, false));
+    expect(find.text('Video 5').hitTestable(), findsOneWidget);
+    await m.press(_up, 4);
+    expect(more(tester), (false, true));
+    now.value = (null, '');
+    await tester.pumpAndSettle();
+    expect(more(tester), (false, false));
   });
 
   for (final scale in [1.0, 1.3, 2.0]) {
