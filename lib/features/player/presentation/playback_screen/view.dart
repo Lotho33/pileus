@@ -319,6 +319,13 @@ class _PlaybackViewState extends State<_PlaybackView> {
     _subtitleBottomPadding = _settings.getSubtitleBottomPadding();
 
     _uiCubit = PlayerUiCubit();
+    // The controls going away hand focus to the prompt they left it to.
+    var shown = _uiCubit.state.overlayVisible;
+    _uiCubit.stream.listen((s) {
+      final hidden = shown && !s.overlayVisible && !s.settingsOpen;
+      shown = s.overlayVisible;
+      if (hidden && mounted && _promptUp && _info == null) _focusPrompt();
+    });
     // `episodeIndex` defaults to -1 ("unknown"). With a populated episode
     // list that sentinel makes `_hasNextEpisode` read true and
     // `_goToEpisode(idx + 1)` jump to index 0 — i.e. "next episode" replays
@@ -1394,12 +1401,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
         _skipLeft = auto.left;
       });
       if (appeared) {
-        // Same reasoning as _openSettings(): the overlay controls may
-        // already hold real focus in this scope, making the button's own
-        // autofocus a no-op — push focus explicitly once it's mounted.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _skipIntroKey.currentState?.requestInitialFocus();
-        });
+        _focusPrompt();
       }
     }
 
@@ -1425,7 +1427,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
             skips: _skipIntervals,
             dismissed: _nextEpisodeDismissed,
             nextSec: _autoplay.nextEpisodeSec);
-        if (_autoplay.arrivedAtEnd(tick)) {
+        final atEnd = _autoplay.arrivedAtEnd(tick);
+        if (atEnd) {
           // «Mai da solo»: the last picture stays, with the way to go on,
           // back if it had been closed.
           _nextEpisodeDismissed = false;
@@ -1435,10 +1438,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
         if (tick.bannerSecs != null) {
           final wasShown = _uiCubit.state.nextEpisodeSecs != null;
           _uiCubit.setNextEpisodeSecs(tick.bannerSecs);
-          if (!wasShown) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _nextEpisodeKey.currentState?.requestInitialFocus();
-            });
+          if (!wasShown || atEnd) {
+            _focusPrompt(evenFromBar: atEnd);
           }
         } else {
           _uiCubit.setNextEpisodeSecs(null);
@@ -1668,6 +1669,29 @@ class _PlaybackViewState extends State<_PlaybackView> {
 
   void _remoteSkip() {
     if (_remoteSkipShown) _skipNow();
+  }
+
+  bool get _promptUp =>
+      _remoteSkipShown || _uiCubit.state.nextEpisodeSecs != null;
+
+  /// Focus on the skip button or the next-episode banner, pushed once it is
+  /// mounted: with the controls holding focus its own autofocus is a no-op.
+  /// Not off the seek bar while the controls are up: whoever is moving along
+  /// it lost the presses after the one that entered the opening.
+  void _focusPrompt({bool evenFromBar = false}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!evenFromBar &&
+          _uiCubit.state.overlayVisible &&
+          (_overlayKey.currentState?.seekBarFocused ?? false)) {
+        return;
+      }
+      final banner = _nextEpisodeKey.currentState;
+      banner != null
+          ? banner.requestInitialFocus()
+          : _skipIntroKey.currentState?.requestInitialFocus();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   /// The skip button's OK, here or on the phone.
@@ -2370,8 +2394,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
     // take ←/→/OK); otherwise the hidden-controls keys are ours. Not
     // node.hasPrimaryFocus: once the overlay is excluded, focus settles on
     // the route's scope rather than back on this node.
-    final promptUp = _remoteSkipShown || _uiCubit.state.nextEpisodeSecs != null;
-    final hiddenAndOurs = !_uiCubit.state.overlayVisible && !promptUp;
+    final hiddenAndOurs = !_uiCubit.state.overlayVisible && !_promptUp;
     final loading = !widget.args.isLive &&
         _isLoadingFor(context.read<PlaybackBloc>().state, _uiCubit.state);
     final blocked = _uiCubit.state.settingsOpen ||

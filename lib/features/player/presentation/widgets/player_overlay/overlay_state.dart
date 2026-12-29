@@ -112,6 +112,7 @@ class PlayerOverlayState extends State<PlayerOverlay> {
   /// Called by PlaybackScreen to hand focus back to the overlay from the
   /// Skip-intro button (Up off that button).
   void focusSeekBar() => _seekBarFn.requestFocus();
+  bool get seekBarFocused => _seekBarFn.hasFocus;
 
   /// The line under the title. [PlayerOverlay.episodeLabel] carries the
   /// episode's own numbering when the screen knows it; without it the best
