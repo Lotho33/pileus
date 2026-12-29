@@ -2,20 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pileus/features/player/live_stall_watchdog.dart';
 
 void main() {
-  // Fake async clock: LiveStallWatchdog measures wall-clock DateTime.now()
-  // differences, so these tests drive fake_async-style behaviour by hand —
-  // arm() with a very short checkEvery and real (but tiny) Durations, using
-  // Future.delayed to let the periodic Timer actually fire. Kept well under
-  // flutter_test's default timeout.
+  // On the test's own clock (testWidgets' timers and binding.clock): pump()
+  // moves both, so a loaded machine changes nothing.
   group('LiveStallWatchdog', () {
-    test('healthy + no buffering: tier1 nudge, then tier2 on the next strike',
-        () async {
+    testWidgets(
+        'healthy + no buffering: tier1 nudge, then tier2 on the next strike',
+        (tester) async {
       var healthy = true;
       var buffering = false;
       var tier1Calls = 0;
       var tier2Calls = 0;
 
       final watchdog = LiveStallWatchdog(
+        now: tester.binding.clock.now,
         isHealthy: () => healthy,
         isBuffering: () => buffering,
         onStallTier1: () => tier1Calls++,
@@ -30,23 +29,24 @@ void main() {
       watchdog.arm();
 
       // First strike: past stallThreshold, still under 2 strikes → tier1.
-      await Future.delayed(const Duration(milliseconds: 80));
+      await tester.pump(const Duration(milliseconds: 80));
       expect(tier1Calls, 1);
       expect(tier2Calls, 0);
 
       // recordProgress() is reset internally after acting, so the second
       // strike needs another full stallThreshold to elapse.
-      await Future.delayed(const Duration(milliseconds: 80));
+      await tester.pump(const Duration(milliseconds: 80));
       expect(tier1Calls, 1);
       expect(tier2Calls, 1);
     });
 
-    test('recordProgress() before the threshold suppresses both tiers',
-        () async {
+    testWidgets('recordProgress() before the threshold suppresses both tiers',
+        (tester) async {
       var tier1Calls = 0;
       var tier2Calls = 0;
 
       final watchdog = LiveStallWatchdog(
+        now: tester.binding.clock.now,
         isHealthy: () => true,
         isBuffering: () => false,
         onStallTier1: () => tier1Calls++,
@@ -61,17 +61,19 @@ void main() {
       // genuinely healthy stream ticking position updates.
       for (var i = 0; i < 5; i++) {
         watchdog.recordProgress();
-        await Future.delayed(const Duration(milliseconds: 30));
+        await tester.pump(const Duration(milliseconds: 30));
       }
       expect(tier1Calls, 0);
       expect(tier2Calls, 0);
     });
 
-    test('not healthy (e.g. a pending playback error): never fires', () async {
+    testWidgets('not healthy (e.g. a pending playback error): never fires',
+        (tester) async {
       var tier1Calls = 0;
       var tier2Calls = 0;
 
       final watchdog = LiveStallWatchdog(
+        now: tester.binding.clock.now,
         isHealthy: () => false,
         isBuffering: () => false,
         onStallTier1: () => tier1Calls++,
@@ -83,20 +85,21 @@ void main() {
       watchdog.recordProgress();
       watchdog.arm();
 
-      await Future.delayed(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
       expect(tier1Calls, 0);
       expect(tier2Calls, 0);
     });
 
-    test(
+    testWidgets(
         'stuck buffering past bufferingStallThreshold: goes straight to '
         'tier2, skipping the tier1 nudge entirely — this is the fix for a '
         'live stream that stays in buffering forever never recovering',
-        () async {
+        (tester) async {
       var tier1Calls = 0;
       var tier2Calls = 0;
 
       final watchdog = LiveStallWatchdog(
+        now: tester.binding.clock.now,
         isHealthy: () => true,
         isBuffering: () => true,
         onStallTier1: () => tier1Calls++,
@@ -114,19 +117,20 @@ void main() {
 
       // Still under bufferingStallThreshold: nothing yet, even though it's
       // already well past the (shorter) plain stallThreshold.
-      await Future.delayed(const Duration(milliseconds: 40));
+      await tester.pump(const Duration(milliseconds: 40));
       expect(tier1Calls, 0);
       expect(tier2Calls, 0);
 
       // Past bufferingStallThreshold now.
-      await Future.delayed(const Duration(milliseconds: 60));
+      await tester.pump(const Duration(milliseconds: 60));
       expect(tier1Calls, 0);
       expect(tier2Calls, 1);
     });
 
-    test('disarm() stops the timer for good', () async {
+    testWidgets('disarm() stops the timer for good', (tester) async {
       var calls = 0;
       final watchdog = LiveStallWatchdog(
+        now: tester.binding.clock.now,
         isHealthy: () => true,
         isBuffering: () => false,
         onStallTier1: () => calls++,
@@ -138,7 +142,7 @@ void main() {
       watchdog.arm();
       watchdog.disarm();
 
-      await Future.delayed(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
       expect(calls, 0);
     });
   });

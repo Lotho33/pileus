@@ -33,6 +33,10 @@ class LiveStallWatchdog {
   final Duration stallThreshold;
   final Duration bufferingStallThreshold;
 
+  /// The time — a test's own clock, so that it doesn't depend on the
+  /// machine's load.
+  final DateTime Function() now;
+
   Timer? _timer;
   DateTime? _lastProgressAt;
 
@@ -54,6 +58,7 @@ class LiveStallWatchdog {
     this.checkEvery = const Duration(seconds: 4),
     this.stallThreshold = const Duration(seconds: 9),
     this.bufferingStallThreshold = const Duration(seconds: 18),
+    this.now = DateTime.now,
   });
 
   /// Call once whenever the position actually advances (e.g. from the
@@ -63,7 +68,7 @@ class LiveStallWatchdog {
   /// again gets the gentlest tier once more instead of jumping straight to
   /// [onStallTier2] (same as the TV player's `_onPosition`).
   void recordProgress() {
-    _lastProgressAt = DateTime.now();
+    _lastProgressAt = now();
     _sawProgress = true;
     _strikes = 0;
   }
@@ -76,12 +81,12 @@ class LiveStallWatchdog {
     // reaches its first frame emits nothing at all, the baseline stayed null
     // and the tick below bailed out forever: a dead source left the spinner
     // up with no tier1, no tier2 and no error.
-    _lastProgressAt ??= DateTime.now();
+    _lastProgressAt ??= now();
     _timer = Timer.periodic(checkEvery, (_) {
       if (!isHealthy()) return;
       final last = _lastProgressAt;
       if (last == null) return;
-      final stalledFor = DateTime.now().difference(last);
+      final stalledFor = now().difference(last);
       final buffering = isBuffering();
       if (!_sawProgress) {
         // Still no first frame: a slow resolve or a cold CDN can legitimately
@@ -114,7 +119,7 @@ class LiveStallWatchdog {
       }
       // Give a full interval before the next tick can trigger/escalate
       // again, same as the TV original.
-      _lastProgressAt = DateTime.now();
+      _lastProgressAt = now();
     });
   }
 
