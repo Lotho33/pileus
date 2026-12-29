@@ -14,6 +14,7 @@ import '../../../core/grpc/clients/media_client.dart'
 import '../../../core/grpc/grpc_errors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/image_sizing.dart';
+import '../../../shared/utils/held_glide.dart';
 import '../../../shared/widgets/language_badge.dart';
 import '../../../shared/widgets/open_catalog_item.dart';
 import '../../../shared/widgets/plugin_filter.dart';
@@ -47,6 +48,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   final _repo = getIt<MediaRepository>();
   final _firstRowFn = FocusNode();
   final _mineFn = FocusNode();
+  final _list = ScrollController();
 
   CalendarResponse? _data;
   Object? _error;
@@ -76,6 +78,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   void initState() {
     super.initState();
+    _firstRowFn.addListener(_showFirstDay);
     try {
       final f = CalendarFilters.read(getIt<SharedPreferences>(), _profileId);
       _followedOnly = f.followedOnly;
@@ -92,8 +95,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
     });
   }
 
+  /// Back on the first row: its day too, which is no stop for the remote and
+  /// stayed out of view above it.
+  void _showFirstDay() {
+    if (!_firstRowFn.hasFocus || !_list.hasClients) return;
+    glideTo(_list, 0, far: double.infinity, ms: 200);
+  }
+
   @override
   void dispose() {
+    _list.dispose();
     _firstRowFn.dispose();
     _mineFn.dispose();
     super.dispose();
@@ -296,6 +307,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       var first = true;
       final now = DateTime.now();
       body = ListView(
+        controller: _list,
         padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 40 * u),
         children: [
           for (final d in days) ...[
