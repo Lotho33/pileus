@@ -68,6 +68,10 @@ class OnScreenTextDisplay extends StatelessWidget {
               isEmpty ? (hintText ?? '') : display,
               style: isEmpty ? (hintStyle ?? style) : style,
               textAlign: textAlign,
+              // As tall empty as filled: a smaller hint made the keyboard
+              // below move at the first letter.
+              strutStyle:
+                  StrutStyle.fromTextStyle(style, forceStrutHeight: true),
             ),
           );
         },
