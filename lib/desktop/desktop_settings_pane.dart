@@ -271,10 +271,14 @@ class _PlaybackSectionState extends State<_PlaybackSection> {
           v: _vod.toDouble(),
           min: SettingsRepository.vodBufferSecMin.toDouble(),
           max: SettingsRepository.vodBufferSecMax.toDouble(),
-          onChanged: (x) => setState(() {
-            _vod = (x / 5).round() * 5;
-            _s.setVodBufferSec(_vod);
-          }),
+          onChanged: (x) {
+            final next = (x / 5).round() * 5;
+            if (next == _vod) return;
+            setState(() {
+              _vod = next;
+              _s.setVodBufferSec(_vod);
+            });
+          },
         ),
         _SliderRow(
           label: 'Riserva di riproduzione (live)',
@@ -282,10 +286,14 @@ class _PlaybackSectionState extends State<_PlaybackSection> {
           v: _live.toDouble(),
           min: SettingsRepository.liveBufferSecMin.toDouble(),
           max: SettingsRepository.liveBufferSecMax.toDouble(),
-          onChanged: (x) => setState(() {
-            _live = x.round();
-            _s.setLiveBufferSec(_live);
-          }),
+          onChanged: (x) {
+            final next = x.round();
+            if (next == _live) return;
+            setState(() {
+              _live = next;
+              _s.setLiveBufferSec(_live);
+            });
+          },
         ),
         const SizedBox(height: 6),
         const Text(
