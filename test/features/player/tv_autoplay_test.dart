@@ -396,4 +396,45 @@ void main() {
     expect(find.text('Prossimo episodio in 15s'), findsOneWidget);
     await close(tester);
   });
+
+  bool onBar(WidgetTester t) =>
+      t.state<PlayerOverlayState>(find.byType(PlayerOverlay)).seekBarFocused;
+  bool on(WidgetTester t, String label) =>
+      Focus.of(t.element(find.text(label))).hasFocus;
+
+  testWidgets('the button leaves focus on the seek bar until the controls go',
+      (tester) async {
+    await open(tester);
+    await at(tester, 1);
+    await at(tester, 100);
+    final overlay = tester.widget<PlayerOverlay>(find.byType(PlayerOverlay));
+    overlay.onActivity!();
+    await tester.pump(const Duration(milliseconds: 400));
+    tester.state<PlayerOverlayState>(find.byType(PlayerOverlay)).focusSeekBar();
+    await tester.pump();
+    expect(onBar(tester), isTrue);
+    await at(tester, 50);
+    expect(find.text('Salta sigla'), findsOneWidget);
+    expect(onBar(tester), isTrue);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    expect(on(tester, 'Salta sigla'), isTrue);
+    await close(tester);
+  });
+
+  testWidgets('at the end «Mai da solo» takes focus even from the bar',
+      (tester) async {
+    await open(tester, next: -1);
+    await at(tester, 1);
+    tester.widget<PlayerOverlay>(find.byType(PlayerOverlay)).onActivity!();
+    await tester.pump(const Duration(milliseconds: 400));
+    tester.state<PlayerOverlayState>(find.byType(PlayerOverlay)).focusSeekBar();
+    await tester.pump();
+    await at(tester, 1180);
+    expect(find.text('Prossimo episodio'), findsOneWidget);
+    expect(onBar(tester), isTrue);
+    await at(tester, 1200);
+    expect(on(tester, 'Vai subito'), isTrue);
+    await close(tester);
+  });
 }
