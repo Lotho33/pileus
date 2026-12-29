@@ -1095,6 +1095,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
       _currentEpisodeIndex = idx;
     });
     _inferSourceLabelIfMissing(eps[idx].id);
+    // The settings were already open: "Lingua" can be asked for only now.
+    if (_uiCubit.state.settingsOpen) unawaited(_loadLanguages());
   }
 
   /// A Continue Watching launch carries the stream id but not its source
@@ -2142,10 +2144,13 @@ class _PlaybackViewState extends State<_PlaybackView> {
   final _languages = PlayerLanguages();
   List<StreamSource> get _langSources => _languages.sources;
   String? get _langFor => _languages.loadedFor;
+  String get _langItem => PlayerLanguages.itemOf(
+      _currentMediaId, _currentEpisodeList, _currentEpisodeIndex);
 
   Future<void> _loadLanguages() async {
     if (widget.args.isLive) return;
-    if (await _languages.load(widget.args.epPluginId, _currentMediaId) &&
+    if (await _languages.load(widget.args.epPluginId, _langItem,
+            playing: _currentEpisodeList.isEmpty ? _currentStreamId : null) &&
         mounted) {
       setState(() {});
     }
@@ -2153,7 +2158,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
 
   List<StreamSource> get _languageOptions => widget.args.isLive ||
           (widget.args.directUrl ?? '').isNotEmpty ||
-          _langFor != _currentMediaId
+          _langFor != _langItem
       ? const []
       : playerLanguageOptions(_langSources,
           audioTracks: _engine.audioTracks.length);

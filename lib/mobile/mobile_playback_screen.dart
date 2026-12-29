@@ -1053,6 +1053,12 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     // rolling it forward, and the S/E badge stayed blank.
     _progress.args = _currentArgs(seekTo: _progress.args.seekTo);
     _inferSourceLabelIfMissing(eps[idx].id);
+    // The sheet was already open: "Lingua" can be asked for only now.
+    if (_tracksSheet != null) {
+      _loadLanguages().then((_) {
+        if (mounted) _tracksSheet?.call(() {});
+      });
+    }
   }
 
   /// A Continue Watching launch carries the stream id but not its source
@@ -2070,12 +2076,16 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   // episode when the tracks sheet opens — GetStreams is cached, the Play
   // asked for the same list moments ago.
   final _languages = PlayerLanguages();
+  StateSetter? _tracksSheet; // while the tracks sheet is open
   List<StreamSource> get _langSources => _languages.sources;
   String? get _langFor => _languages.loadedFor;
+  String get _langItem =>
+      PlayerLanguages.itemOf(_curMediaId, _curEpisodeList, _curEpisodeIndex);
 
   Future<void> _loadLanguages() async {
     if (widget.args.isLive) return;
-    await _languages.load(widget.args.epPluginId, _curMediaId);
+    await _languages.load(widget.args.epPluginId, _langItem,
+        playing: _curEpisodeList.isEmpty ? _curStreamId : null);
   }
 
   /// Same title, same position, other language version. A movie's old row
@@ -2099,9 +2109,8 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
   void _showTracksSheet() {
     if (!TapGuard.acquire()) return; // double tap — see tap_guard.dart
     _hideTimer?.cancel();
-    StateSetter? sheetSetter;
     _loadLanguages().then((_) {
-      if (mounted) sheetSetter?.call(() {});
+      if (mounted) _tracksSheet?.call(() {});
     });
     showModalBottomSheet<void>(
       context: context,
@@ -2109,7 +2118,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
       showDragHandle: true,
       builder: (_) => StatefulBuilder(
         builder: (ctx, setSheet) {
-          sheetSetter = setSheet;
+          _tracksSheet = setSheet;
           // The player route can be torn down (session expiry) while this
           // sheet is open — don't call into a disposed engine.
           if (!mounted) return const SizedBox.shrink();
@@ -2118,7 +2127,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
           final subs = _engine.subtitleTracks;
           final languages = widget.args.isLive ||
                   (widget.args.directUrl ?? '').isNotEmpty ||
-                  _langFor != _curMediaId
+                  _langFor != _langItem
               ? const <StreamSource>[]
               : playerLanguageOptions(_langSources, audioTracks: audio.length);
           Widget tile(String label, bool selected, VoidCallback onTap) =>
@@ -2251,7 +2260,10 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
           );
         },
       ),
-    ).whenComplete(_armAutoHide);
+    ).whenComplete(() {
+      _tracksSheet = null;
+      _armAutoHide();
+    });
   }
 }
 

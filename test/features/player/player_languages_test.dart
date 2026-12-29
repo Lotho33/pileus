@@ -16,8 +16,9 @@ class _FakeClient implements MediaGrpcClient {
   Future<StreamsResponse> getStreams(StreamsRequest request) async {
     calls++;
     if (fail) throw const GrpcError.unavailable();
-    return StreamsResponse(
-        sources: [StreamSource(id: '${request.mediaId}-ita', label: 'Italiano')]);
+    return StreamsResponse(sources: [
+      StreamSource(id: '${request.mediaId}-ita', label: 'Italiano')
+    ]);
   }
 
   @override
@@ -57,5 +58,16 @@ void main() {
     expect(l.loadedFor, 'a');
     client.fail = false;
     expect(await l.load('p', 'b'), isTrue);
+  });
+
+  test('a resume\'s stream id is no item: its answer is not offered', () async {
+    final l = PlayerLanguages();
+    expect(await l.load('p', 'e1-ita', playing: 'e1-ita'), isFalse);
+    expect(l.sources, isEmpty);
+    // The list arrived.
+    final item = PlayerLanguages.itemOf('e1-ita', const ['e0', 'e1'], 1);
+    expect(await l.load('p', item), isTrue);
+    expect(l.sources.single.id, 'e1-ita');
+    expect(PlayerLanguages.itemOf('film', const [], 0), 'film');
   });
 }

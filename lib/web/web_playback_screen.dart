@@ -542,6 +542,8 @@ class _ViewState extends State<_View> {
         return;
       }
       setState(() {});
+      // A resume from Continue Watching: "Lingua" can be asked for only now.
+      unawaited(_loadLanguages());
       // After the list: the current season is read off the episode this just
       // landed on.
       await _resolveSeasonsIfMissing();
@@ -871,17 +873,21 @@ class _ViewState extends State<_View> {
   final _languages = PlayerLanguages();
   List<StreamSource> get _langSources => _languages.sources;
   String? get _langFor => _languages.loadedFor;
+  String get _langItem =>
+      PlayerLanguages.itemOf(_curMediaId, _nav.episodeList, _nav.episodeIndex);
 
   Future<void> _loadLanguages() async {
     if (widget.args.isLive) return;
-    if (await _languages.load(widget.args.epPluginId, _curMediaId) && mounted) {
+    if (await _languages.load(widget.args.epPluginId, _langItem,
+            playing: _nav.episodeList.isEmpty ? _curStreamId : null) &&
+        mounted) {
       setState(() {});
     }
   }
 
   List<StreamSource> get _languageOptions => widget.args.isLive ||
           (widget.args.directUrl ?? '').isNotEmpty ||
-          _langFor != _curMediaId
+          _langFor != _langItem
       ? const []
       : playerLanguageOptions(_langSources, audioTracks: _audioTracks.length);
 

@@ -375,6 +375,12 @@ class _ViewState extends State<_View> with WindowListener {
         return;
       }
       setState(() {});
+      // The panel was already open: "Lingua" can be asked for only now.
+      if (_tracksPanel) {
+        unawaited(_loadLanguages().then((_) {
+          if (mounted) setState(() {});
+        }));
+      }
       // After the list: the current season is read off the episode this just
       // landed on.
       await _resolveSeasonsIfMissing();
@@ -1075,10 +1081,13 @@ class _ViewState extends State<_View> with WindowListener {
   final _languages = PlayerLanguages();
   List<StreamSource> get _langSources => _languages.sources;
   String? get _langFor => _languages.loadedFor;
+  String get _langItem =>
+      PlayerLanguages.itemOf(_curMediaId, _nav.episodeList, _nav.episodeIndex);
 
   Future<void> _loadLanguages() async {
     if (widget.args.isLive) return;
-    await _languages.load(widget.args.epPluginId, _curMediaId);
+    await _languages.load(widget.args.epPluginId, _langItem,
+        playing: _nav.episodeList.isEmpty ? _curStreamId : null);
   }
 
   /// Same title, same position, other language version. A movie's old row
@@ -1570,7 +1579,7 @@ class _ViewState extends State<_View> with WindowListener {
                     onPickSubtitles: _progress.subtitlesPicked,
                     languages: widget.args.isLive ||
                             (widget.args.directUrl ?? '').isNotEmpty ||
-                            _langFor != _curMediaId
+                            _langFor != _langItem
                         ? const []
                         : playerLanguageOptions(_langSources,
                             audioTracks: _engine.audioTracks.length),
