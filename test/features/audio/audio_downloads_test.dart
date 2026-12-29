@@ -14,6 +14,8 @@ import 'package:pileus/features/audio/audio_session_handler.dart';
 import 'package:pileus/features/audio/audio_track.dart';
 import 'package:pileus/features/audio/presentation/audio_actions.dart';
 import 'package:pileus/features/audio/presentation/track_tile.dart';
+import 'package:pileus/features/downloads/bloc/downloads_list_cubit.dart';
+import 'package:pileus/features/downloads/device/device_downloads.dart';
 import 'package:pileus/features/media/data/media_repository.dart';
 import 'package:pileus/features/media/plugin_kinds.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -227,6 +229,72 @@ void main() {
     repo.down = false;
     expect(d.stateOf(t), AudioDownloadState.waiting);
     await until(() => repo.asked.length == 1);
+  });
+
+  // L'utente: tolto un download dalle Impostazioni, nei brani «era tutto un po'
+  // sballato» — il brano tornava «in attesa» invece che «non scaricato».
+  group('taken away from the downloads page', () {
+    late DownloadsListCubit page;
+    setUp(() => page = DownloadsListCubit(repo));
+    tearDown(() => page.close());
+
+    Future<void> twoHere() async {
+      d.request([_song(1), _song(2)]);
+      await until(() => repo.list.length == 2);
+      ready('s1');
+      ready('s2');
+      await until(() => [1, 2]
+          .every((i) => d.stateOf(_song(i)) == AudioDownloadState.ready));
+    }
+
+    test('from this device: the song is not downloaded, the other stays',
+        () async {
+      await twoHere();
+      var told = 0;
+      void tell() => told++;
+      d.addListener(tell);
+      await page.removeLocal('d-s1');
+      d.removeListener(tell);
+      expect(told, greaterThan(0));
+      expect(d.stateOf(_song(1)), AudioDownloadState.none);
+      expect(d.stateOf(_song(2)), AudioDownloadState.ready);
+      expect(d.tracksOf('yt').map((t) => t.id), ['s2']);
+      // Nor does it come back by itself, now or at the next start.
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      d.resetForTest();
+      expect(d.stateOf(_song(1)), AudioDownloadState.none);
+      // It can be asked for again.
+      d.request([_song(1)]);
+      expect(d.stateOf(_song(1)), AudioDownloadState.waiting);
+    });
+
+    test('from the server only: the one on this device still counts',
+        () async {
+      await twoHere();
+      await page.deleteDownload('d-s1');
+      expect(d.stateOf(_song(1)), AudioDownloadState.ready);
+      await page.removeLocal('d-s1');
+      expect(d.stateOf(_song(1)), AudioDownloadState.none);
+    });
+
+    test('before it got here: not waited for, and no failure shown', () async {
+      d.request([_song(1), _song(2), _song(3)]);
+      await until(() => repo.list.length == 3);
+      await page.deleteDownload('d-s1');
+      await page.cancelCopy('d-s2');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(d.stateOf(_song(1)), AudioDownloadState.none);
+      expect(d.stateOf(_song(2)), AudioDownloadState.none);
+      expect(d.stateOf(_song(3)), AudioDownloadState.waiting);
+    });
+
+    test('and from the song: gone from the downloads page too', () async {
+      await twoHere();
+      await d.remove(_song(1));
+      expect(repo.list.keys, ['d-s2']);
+      expect(DeviceDownloads.instance.localCopies().map((r) => r.mediaId),
+          ['s2']);
+    });
   });
 
   test('given up by the server: said, and can be asked again', () async {

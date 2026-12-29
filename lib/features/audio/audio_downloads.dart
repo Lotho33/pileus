@@ -308,6 +308,22 @@ class AudioDownloads extends ChangeNotifier {
     await getIt<MediaRepository>().deleteDownload(id);
   }
 
+  /// [downloadId] was taken away from the downloads page: the song isn't
+  /// waited for any more, nor listed. One still on this device stays (only
+  /// the server's copy went).
+  void forget(String downloadId) {
+    if (downloadId.isEmpty || !DeviceDownloads.instance.supported) return;
+    _load();
+    final gone = [
+      for (final MapEntry(:key, :value) in _entries.entries)
+        if (value.downloadId == downloadId && !_files.containsKey(key)) key
+    ];
+    if (gone.isEmpty) return;
+    final plugins = {for (final k in gone) _entries.remove(k)!.track.pluginId};
+    plugins.forEach(_save);
+    notifyListeners();
+  }
+
   Iterable<_Entry> get _waiting => _entries.entries
       .where((e) => !e.value.failed && !_files.containsKey(e.key))
       .map((e) => e.value);

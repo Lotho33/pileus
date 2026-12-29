@@ -751,7 +751,9 @@ class _DownloadRow extends StatelessWidget {
             IconButton(
               tooltip: 'Annulla la copia',
               icon: const Icon(Icons.close_rounded, color: AppTheme.textMid),
-              onPressed: () => device.cancel(info.downloadId),
+              onPressed: () => context
+                  .read<DownloadsListCubit>()
+                  .cancelCopy(info.downloadId),
             )
           else if (!onServer)
             IconButton(
@@ -834,7 +836,7 @@ class _DownloadRow extends StatelessWidget {
     );
     if (choice == null || !context.mounted) return;
     if (choice == 'local') {
-      await device.removeLocal(info.downloadId);
+      await cubit.removeLocal(info.downloadId);
       return;
     }
     await _run(context, () => cubit.deleteDownload(info.downloadId),
@@ -844,6 +846,7 @@ class _DownloadRow extends StatelessWidget {
   Future<void> _confirmRemoveLocal(
       BuildContext context, DownloadInfo info) async {
     if (!TapGuard.acquire()) return;
+    final cubit = context.read<DownloadsListCubit>();
     final yes = await showDialog<bool>(animationStyle: AppScale.dialogAnimation,
       context: context,
       builder: (ctx) => AlertDialog(
@@ -862,7 +865,7 @@ class _DownloadRow extends StatelessWidget {
       ),
     );
     if (yes == true) {
-      await DeviceDownloads.instance.removeLocal(info.downloadId);
+      await cubit.removeLocal(info.downloadId);
     }
   }
 

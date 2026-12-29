@@ -6,6 +6,7 @@ import 'package:grpc/grpc.dart' show GrpcError;
 import '../../../core/app_lifecycle.dart';
 import '../../../core/grpc/clients/media_client.dart' show DownloadInfo;
 import '../../../core/grpc/grpc_errors.dart';
+import '../../audio/audio_downloads.dart';
 import '../../media/data/media_repository.dart';
 import '../data/downloaded_index.dart';
 import '../data/downloads_local_index.dart';
@@ -77,10 +78,18 @@ class DownloadsListCubit extends Cubit<DownloadsListState> {
       localIndex?.hasQualityChanged(info.downloadId, info.qualityLabel) ??
       false;
 
+  int _shown = 0;
+
   Future<void> _refresh() async {
+    final index = DownloadedIndex.instance;
+    final asked = index.ask();
+    final profile = index.profile;
     try {
       final resp = await _repo.listDownloads();
-      if (isClosed) return;
+      index.take(resp.downloads, asked, profile);
+      // A tick from before a delete, answered after the list that followed it.
+      if (isClosed || asked < _shown) return;
+      _shown = asked;
       emit(DownloadsListLoaded(
         downloads: resp.downloads,
         serverFreeBytes: resp.serverFreeBytes.toInt(),
@@ -116,22 +125,34 @@ class DownloadsListCubit extends Cubit<DownloadsListState> {
 
   Future<void> cancelDownload(String downloadId) async {
     final ok = await _repo.cancelDownload(downloadId);
+    if (ok) AudioDownloads.instance.forget(downloadId);
     await _refresh();
-    unawaited(DownloadedIndex.instance.refresh(force: true));
     _refused(ok);
   }
 
   Future<void> deleteDownload(String downloadId) async {
     final ok = await _repo.deleteDownload(downloadId);
+    if (ok) AudioDownloads.instance.forget(downloadId);
     await _refresh();
     // Gone from the server: a copy that never completed can no longer be
     // resumed from its `.part`, and no screen lists a partial (it has no
     // local record), so it goes with the download — both the page's "Elimina"
     // and the TV one are reached here.
     if (ok) await DeviceDownloads.instance.discardPartial(downloadId);
-    // The details screens may offer it again now.
-    unawaited(DownloadedIndex.instance.refresh(force: true));
     _refused(ok);
+  }
+
+  /// Stops a copy on its way to this device. A song's would start again by
+  /// itself at the next poll of AudioDownloads, if it weren't told.
+  Future<void> cancelCopy(String downloadId) async {
+    AudioDownloads.instance.forget(downloadId);
+    await DeviceDownloads.instance.cancel(downloadId);
+  }
+
+  /// Takes this device's copy away; the server's stays.
+  Future<void> removeLocal(String downloadId) async {
+    await DeviceDownloads.instance.removeLocal(downloadId);
+    AudioDownloads.instance.forget(downloadId);
   }
 
   @override
