@@ -278,15 +278,31 @@ void holdScrollTo(ScrollController s, double to,
     p.jumpTo(to);
     return;
   }
+  // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+  final velocity = p.activity?.velocity ?? 0;
+  final way = HeldGlide(p.pixels, to,
+      velocity: velocity, stride: stride, interval: interval);
   p.beginActivity(_HeldScroll(
       p,
-      HeldGlide(p.pixels, to,
-          // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
-          velocity: p.activity?.velocity ?? 0,
-          stride: stride,
-          interval: interval),
+      // Moving already: a new activity's first frame counts no time, and the
+      // list stood still for that frame at every step.
+      velocity == 0 ? way : _UnderWay(way),
       p.context.vsync,
       false));
+}
+
+/// [way], a frame on.
+class _UnderWay extends Simulation {
+  _UnderWay(this.way);
+  final Simulation way;
+  static const _frame = 1 / 60;
+
+  @override
+  double x(double time) => way.x(time + _frame);
+  @override
+  double dx(double time) => way.dx(time + _frame);
+  @override
+  bool isDone(double time) => way.isDone(time + _frame);
 }
 
 class _HeldScroll extends BallisticScrollActivity {
