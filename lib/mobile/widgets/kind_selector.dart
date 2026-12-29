@@ -17,12 +17,6 @@ class KindSelector extends StatelessWidget {
       required this.active,
       required this.onSelect});
 
-  static const _all = [
-    (MediaKind.standard, 'Video'),
-    (MediaKind.music, 'Musica'),
-    (MediaKind.podcast, 'Podcast'),
-  ];
-
   // The plugin's own when it is the only one of its kind (the pill, which
   // shows it otherwise, isn't there); a sign of the kind when there are more,
   // and always for the videos: no kind is left without an icon.
@@ -32,14 +26,7 @@ class KindSelector extends StatelessWidget {
     if (kind != MediaKind.standard && of.length == 1) {
       return PluginIcon(pluginId: of.first, size: 18, color: color);
     }
-    return Icon(
-        switch (kind) {
-          MediaKind.music => Icons.music_note_rounded,
-          MediaKind.podcast => Icons.podcasts_rounded,
-          _ => Icons.movie_rounded,
-        },
-        size: 18,
-        color: color);
+    return Icon(pluginKindIcon(kind), size: 18, color: color);
   }
 
   @override
@@ -52,7 +39,7 @@ class KindSelector extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: [
-              for (final (kind, label) in _all)
+              for (final (kind, label) in pluginKindLabels)
                 if (plugins[kind]?.isNotEmpty ?? false)
                   ChoiceChip(
                     avatar: _icon(kind),

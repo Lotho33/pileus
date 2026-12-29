@@ -1,5 +1,10 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show ValueListenable;
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +17,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/grpc/host_resolver.dart' show myceliumHttpBase;
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/media_type.dart';
 import '../../../../shared/utils/time_format.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
 import '../../../audio/audio_controller.dart';
@@ -20,6 +26,7 @@ import '../../../audio/presentation/tv/tv_audio_pages.dart'
 import '../../bloc/plugin_bloc.dart';
 import '../../bloc/plugin_event.dart';
 import '../../my_list.dart';
+import '../../plugin_kinds.dart';
 
 // ── plugin display names & icons ───────────────────────────────────────────
 // Public (not home_screen.dart-private) — used both by PluginNav below and
@@ -36,6 +43,20 @@ const double _kIconAspect = 1516.099470 / 1229.844208;
 /// only a last resort if a manifest somehow omits it. No per-plugin
 /// hard-coding here: this widget knows nothing about which plugins exist.
 String pluginLabel(PluginInfo p) => p.name.isNotEmpty ? p.name : p.pluginId;
+
+/// The kinds a plugin can be of, in the order they are offered (the phone's
+/// KindSelector, the TV menu's pill).
+const pluginKindLabels = [
+  (MediaKind.standard, 'Video'),
+  (MediaKind.music, 'Musica'),
+  (MediaKind.podcast, 'Podcast'),
+];
+
+IconData pluginKindIcon(MediaKind kind) => switch (kind) {
+      MediaKind.music => Icons.music_note_rounded,
+      MediaKind.podcast => Icons.podcasts_rounded,
+      _ => Icons.movie_rounded,
+    };
 
 // Icon SVG bodies by plugin id. "" = the server has none (fall back to a
 // glyph); a missing key = not known yet. Seeded from disk, so the side menu
@@ -197,6 +218,10 @@ class PluginNav extends StatefulWidget {
   final ValueChanged<int> onPluginFocused;
   final VoidCallback onClose;
 
+  /// Whether the menu is on screen: each time it opens, it shows the plugins
+  /// of the open one's kind.
+  final ValueListenable<bool> open;
+
   const PluginNav({
     super.key,
     required this.plugins,
@@ -205,6 +230,7 @@ class PluginNav extends StatefulWidget {
     required this.onPluginSelected,
     required this.onPluginFocused,
     required this.onClose,
+    required this.open,
   });
 
   @override
@@ -217,35 +243,157 @@ class _PluginNavState extends State<PluginNav> {
   final FocusNode _audioFn = FocusNode();
   final FocusNode _calendarFn = FocusNode();
 
-  // The entries under the plugin list: "La mia lista" (absent on a server
-  // without the feature), "Calendario", "Impostazioni".
-  void _focusBelowPlugins() => AudioController.instance.active
-      ? _audioFn.requestFocus()
-      : _focusBelowAudio();
+  final FocusNode _kindsFn = FocusNode();
 
-  void _focusBelowAudio() =>
-      (MyList.instance.supported ? _myListFn : _calendarFn).requestFocus();
+  // Picked on the pill; null: the open plugin's.
+  MediaKind? _picked;
+  // The last plugin opened of each kind, for as long as the home lives.
+  final _lastOf = <MediaKind, String>{};
+  // A held arrow's own repeats, no more often than this.
+  Timer? _gap;
+  bool _held = false;
 
-  void _focusAboveCalendar() {
-    if (MyList.instance.supported) {
-      _myListFn.requestFocus();
-    } else {
-      _focusAboveMyList();
-    }
+  PluginInfo get _opened =>
+      widget.plugins[widget.selectedIndex.clamp(0, widget.plugins.length - 1)];
+
+  List<MediaKind> get _kinds {
+    final has = {for (final p in widget.plugins) PluginKinds.of(p)};
+    return [
+      for (final (kind, _) in pluginKindLabels)
+        if (has.contains(kind)) kind
+    ];
   }
 
-  void _focusAboveMyList() {
-    if (AudioController.instance.active) {
-      _audioFn.requestFocus();
-    } else if (widget.pluginFocusNodes.isNotEmpty) {
-      widget.pluginFocusNodes.last.requestFocus();
-    }
+  MediaKind get _kind {
+    final picked = _picked;
+    return picked != null && _kinds.contains(picked)
+        ? picked
+        : PluginKinds.of(_opened);
   }
 
-  void _focusAboveSettings() => _calendarFn.requestFocus();
+  /// The plugins in the list, by their place among all.
+  List<int> get _shown {
+    final kind = _kind;
+    return [
+      for (var i = 0; i < widget.plugins.length; i++)
+        if (PluginKinds.of(widget.plugins[i]) == kind) i
+    ];
+  }
+
+  // Everything ↑/↓ go through, from the top. "In riproduzione" is there only
+  // with something on, "La mia lista" on a server that has it.
+  List<FocusNode> get _order => [
+        if (_kinds.length > 1) _kindsFn,
+        for (final i in _shown) widget.pluginFocusNodes[i],
+        if (AudioController.instance.active) _audioFn,
+        if (MyList.instance.supported) _myListFn,
+        _calendarFn,
+        _settingsFn,
+      ];
+
+  void _step(int by) {
+    if (_kindsFn.hasFocus) {
+      if (by > 0) _focusList();
+      return;
+    }
+    final order = _order;
+    final at = order.indexWhere((n) => n.hasFocus);
+    final to = at + by;
+    if (at >= 0 && to >= 0 && to < order.length) order[to].requestFocus();
+  }
+
+  void _up() => _press(-1);
+  void _down() => _press(1);
+
+  void _press(int by) {
+    _held = false;
+    _step(by);
+  }
+
+  /// From the pill: the open plugin if it is in the list, else the last one
+  /// used of this kind, else the first.
+  void _focusList() {
+    final shown = _shown;
+    int? at(String? id) {
+      for (final i in shown) {
+        if (widget.plugins[i].pluginId == id) return i;
+      }
+      return null;
+    }
+
+    final i = at(_opened.pluginId) ?? at(_lastOf[_kind]) ?? shown.first;
+    widget.pluginFocusNodes[i].requestFocus();
+  }
+
+  // Changes the list only: no plugin is opened, no home is loaded.
+  void _pick(MediaKind kind) {
+    if (kind != _kind) setState(() => _picked = kind);
+  }
+
+  void _pickNext(int by) {
+    final kinds = _kinds;
+    final to = kinds.indexOf(_kind) + by;
+    if (to >= 0 && to < kinds.length) _pick(kinds[to]);
+  }
+
+  // A held arrow. Left to Flutter's own search by position, it could jump
+  // from the last row in view to the entries below, past those still to be
+  // scrolled to. ←/→ held do nothing more than the press did.
+  KeyEventResult _onHeld(FocusNode _, KeyEvent e) {
+    if (e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final by = switch (e.logicalKey) {
+      LogicalKeyboardKey.arrowUp => -1,
+      LogicalKeyboardKey.arrowDown => 1,
+      LogicalKeyboardKey.arrowLeft || LogicalKeyboardKey.arrowRight => 0,
+      _ => null,
+    };
+    if (by == null) return KeyEventResult.ignored;
+    if (by != 0 && !(_gap?.isActive ?? false)) {
+      _gap = Timer(const Duration(milliseconds: 90), () {});
+      _held = true;
+      _step(by);
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _onOpen() {
+    if (widget.open.value && _picked != null) setState(() => _picked = null);
+  }
+
+  void _noteOpened() {
+    if (widget.plugins.isEmpty) return;
+    _lastOf[PluginKinds.of(_opened)] = _opened.pluginId;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.open.addListener(_onOpen);
+    _noteOpened();
+  }
+
+  @override
+  void didUpdateWidget(PluginNav old) {
+    super.didUpdateWidget(old);
+    if (old.open != widget.open) {
+      old.open.removeListener(_onOpen);
+      widget.open.addListener(_onOpen);
+    }
+    _noteOpened();
+    // A refresh can take the focused row (now of another kind) or the pill
+    // out of the menu: the keys would go nowhere.
+    final order = _order;
+    if ([_kindsFn, ...widget.pluginFocusNodes]
+        .any((n) => n.hasFocus && !order.contains(n))) {
+      _focusList();
+    }
+  }
 
   @override
   void dispose() {
+    widget.open.removeListener(_onOpen);
+    _gap?.cancel();
+    _kindsFn.dispose();
     _settingsFn.dispose();
     _myListFn.dispose();
     _audioFn.dispose();
@@ -267,12 +415,20 @@ class _PluginNavState extends State<PluginNav> {
       // _HomeViewState.build()) — a single panel now, no need for the
       // ClipRect+double-AnimatedPositioned slide trick the old main/sub
       // layout required.
-      child: SafeArea(child: _buildMainPanel(context)),
+      child: SafeArea(
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: _onHeld,
+          child: _buildMainPanel(context),
+        ),
+      ),
     );
   }
 
   Widget _buildMainPanel(BuildContext context) {
     final sh = MediaQuery.sizeOf(context).height;
+    final kinds = _kinds;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -303,50 +459,46 @@ class _PluginNavState extends State<PluginNav> {
           ),
         ),
         SizedBox(height: sh * (16.0 / 1080.0)),
+        if (kinds.length > 1)
+          _KindPill(
+            kinds: kinds,
+            selected: _kind,
+            focusNode: _kindsFn,
+            onPick: (kind) {
+              _pick(kind);
+              // By mouse: the row that had the focus may be gone.
+              _kindsFn.requestFocus();
+            },
+            onEnter: _focusList,
+            onLeft: () => _pickNext(-1),
+            onRight: () => _pickNext(1),
+            onEsc: widget.onClose,
+          ),
         Expanded(
-          // Cap the visible plugin list at 7 rows; anything past that scrolls
-          // (D-pad focus drags it via each item's Scrollable.ensureVisible).
-          // topCenter keeps the leftover space below the list empty so the
-          // Impostazioni row stays pinned to the panel bottom. Row height
-          // here mirrors _PluginNavItemState's margin+padding+iconL sizing.
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: sh * (93.0 / 1080.0) * 7),
-              // Plain ListView (shrinkWrap), not .builder — with many
-              // plugins, .builder only lays out whichever items are already
-              // within the viewport, so a D-pad Down past the last built
-              // item called requestFocus() on a FocusNode with nothing
-              // attached yet and just went nowhere (no scroll followed it,
-              // unlike a real ListView.builder scroll which only happens
-              // from an actual drag/fling gesture). Eagerly building every
-              // item — the same tradeoff series_page_layout.dart already
-              // makes for its own D-pad-focusable episode/related lists —
-              // keeps every FocusNode real from the start; each item's own
-              // Scrollable.ensureVisible (see _PluginNavItemState) handles
-              // scrolling the list to follow focus.
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (var i = 0; i < widget.plugins.length; i++)
-                    _PluginNavItem(
-                      plugin: widget.plugins[i],
-                      isSelected: i == widget.selectedIndex,
-                      focusNode: widget.pluginFocusNodes[i],
-                      onTap: () => widget.onPluginSelected(i),
-                      onFocused: () => widget.onPluginFocused(i),
-                      onFocusUp: i > 0
-                          ? () => widget.pluginFocusNodes[i - 1].requestFocus()
-                          : null,
-                      onFocusDown: i < widget.plugins.length - 1
-                          ? () => widget.pluginFocusNodes[i + 1].requestFocus()
-                          : _focusBelowPlugins,
-                      onNavigateRight: widget.onClose,
-                      onNavigateLeft: widget.onClose,
-                      onEsc: widget.onClose,
-                    ),
-                ],
-              ),
+          // A Column, every row built: a lazy list has no node to focus for
+          // the rows out of view. Each scrolls itself into view when it gets
+          // the focus (see _PluginNavItemState). The entries below stay
+          // pinned to the bottom.
+          child: SingleChildScrollView(
+            key: ValueKey(_kind),
+            child: Column(
+              children: [
+                for (final i in _shown)
+                  _PluginNavItem(
+                    plugin: widget.plugins[i],
+                    isSelected: i == widget.selectedIndex,
+                    focusNode: widget.pluginFocusNodes[i],
+                    onTap: () => widget.onPluginSelected(i),
+                    onFocused: () => widget.onPluginFocused(i),
+                    // A glide per step lags behind a held arrow.
+                    glide: () => !_held,
+                    onFocusUp: _up,
+                    onFocusDown: _down,
+                    onNavigateRight: widget.onClose,
+                    onNavigateLeft: widget.onClose,
+                    onEsc: widget.onClose,
+                  ),
+              ],
             ),
           ),
         ),
@@ -360,10 +512,8 @@ class _PluginNavState extends State<PluginNav> {
                   label: 'In riproduzione',
                   focusNode: _audioFn,
                   onTap: () => openTvNowPlaying(context),
-                  onFocusUp: widget.pluginFocusNodes.isNotEmpty
-                      ? () => widget.pluginFocusNodes.last.requestFocus()
-                      : null,
-                  onFocusDown: _focusBelowAudio,
+                  onFocusUp: _up,
+                  onFocusDown: _down,
                   onNavigateRight: widget.onClose,
                   onEsc: widget.onClose,
                 ),
@@ -379,8 +529,8 @@ class _PluginNavState extends State<PluginNav> {
                   label: 'La mia lista',
                   focusNode: _myListFn,
                   onTap: () => context.push('/mylist'),
-                  onFocusUp: _focusAboveMyList,
-                  onFocusDown: () => _calendarFn.requestFocus(),
+                  onFocusUp: _up,
+                  onFocusDown: _down,
                   onNavigateRight: widget.onClose,
                   onEsc: widget.onClose,
                 ),
@@ -390,8 +540,8 @@ class _PluginNavState extends State<PluginNav> {
           label: 'Calendario',
           focusNode: _calendarFn,
           onTap: () => context.push('/calendar'),
-          onFocusUp: _focusAboveCalendar,
-          onFocusDown: () => _settingsFn.requestFocus(),
+          onFocusUp: _up,
+          onFocusDown: _down,
           onNavigateRight: widget.onClose,
           onEsc: widget.onClose,
         ),
@@ -409,8 +559,8 @@ class _PluginNavState extends State<PluginNav> {
               pluginBloc.add(const RefreshPluginsEvent());
             });
           },
-          onFocusUp: _focusAboveSettings,
-          onFocusDown: null,
+          onFocusUp: _up,
+          onFocusDown: _down,
           onNavigateRight: widget.onClose,
           onEsc: widget.onClose,
         ),
@@ -418,6 +568,121 @@ class _PluginNavState extends State<PluginNav> {
       ],
     );
   }
+}
+
+// ── kinds pill ─────────────────────────────────────────────────────────────
+
+/// Video · Musica · Podcast at the top of the menu: one stop for the focus,
+/// ←/→ change the kind. The picked one is filled in white, the focus is the
+/// violet border of the rows.
+class _KindPill extends StatelessWidget {
+  final List<MediaKind> kinds;
+  final MediaKind selected;
+  final FocusNode focusNode;
+  final ValueChanged<MediaKind> onPick;
+  final VoidCallback onEnter;
+  final VoidCallback onLeft;
+  final VoidCallback onRight;
+  final VoidCallback onEsc;
+
+  const _KindPill({
+    required this.kinds,
+    required this.selected,
+    required this.focusNode,
+    required this.onPick,
+    required this.onEnter,
+    required this.onLeft,
+    required this.onRight,
+    required this.onEsc,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = MediaQuery.sizeOf(context).height / 1080.0;
+    final style = DefaultTextStyle.of(context)
+        .style
+        .merge(TextStyle(fontSize: 22 * s, fontWeight: FontWeight.w700));
+    final labels = [
+      for (final (kind, label) in pluginKindLabels)
+        if (kinds.contains(kind)) (kind, label)
+    ];
+    return TvFocusable(
+      focusNode: focusNode,
+      semanticLabel: labels.firstWhere((l) => l.$1 == selected).$2,
+      onActivate: onEnter,
+      onUp: () {},
+      onDown: onEnter,
+      onLeft: onLeft,
+      onRight: onRight,
+      onEsc: onEsc,
+      builder: (context, focused) => AnimatedContainer(
+        duration: AppScale.motion(const Duration(milliseconds: 180)),
+        margin: EdgeInsets.fromLTRB(16 * s, 4 * s, 16 * s, 12 * s),
+        padding: EdgeInsets.all(4 * s),
+        decoration: BoxDecoration(
+          color: focused
+              ? AppTheme.primary.withValues(alpha: 0.2)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+              color: focused ? AppTheme.primary : AppTheme.border, width: 2),
+        ),
+        child: LayoutBuilder(builder: (context, box) {
+          var text = 0.0;
+          for (final (_, label) in labels) {
+            final p = TextPainter(
+              text: TextSpan(text: label, style: style),
+              textDirection: TextDirection.ltr,
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            )..layout();
+            text += p.width.ceilToDouble() + 1;
+            p.dispose();
+          }
+          // The words always whole: less room around them first, then no
+          // icons, and only then all of it smaller.
+          final n = labels.length;
+          final icon = 26 * s, gap = 6 * s, least = 7 * s;
+          double around(double used) => (box.maxWidth - used) / (2 * n);
+          final withIcons = around(text + n * (icon + gap));
+          final icons = withIcons >= least;
+          final pad = math.max(icons ? withIcons : around(text), least);
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (final (kind, label) in labels)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onPick(kind),
+                  child: Container(
+                    padding:
+                        EdgeInsets.symmetric(horizontal: pad, vertical: 12 * s),
+                    decoration: BoxDecoration(
+                      color: kind == selected ? AppTheme.textHigh : null,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (icons) ...[
+                        Icon(pluginKindIcon(kind),
+                            size: icon, color: _ink(kind)),
+                        SizedBox(width: gap),
+                      ],
+                      Text(label,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: style.copyWith(color: _ink(kind))),
+                    ]),
+                  ),
+                ),
+            ]),
+          );
+        }),
+      ),
+    );
+  }
+
+  Color _ink(MediaKind kind) =>
+      kind == selected ? AppTheme.bg : AppTheme.textHigh;
 }
 
 // ── plugin nav item ────────────────────────────────────────────────────────
@@ -428,6 +693,7 @@ class _PluginNavItem extends StatefulWidget {
   final FocusNode focusNode;
   final VoidCallback onTap;
   final VoidCallback onFocused;
+  final bool Function() glide;
   final VoidCallback? onFocusUp;
   final VoidCallback? onFocusDown;
   final VoidCallback? onNavigateRight;
@@ -440,6 +706,7 @@ class _PluginNavItem extends StatefulWidget {
     required this.focusNode,
     required this.onTap,
     required this.onFocused,
+    required this.glide,
     this.onFocusUp,
     this.onFocusDown,
     this.onNavigateRight,
@@ -479,7 +746,9 @@ class _PluginNavItemState extends State<_PluginNavItem> {
           ]) {
             Scrollable.ensureVisible(context,
                 alignmentPolicy: policy,
-                duration: motionDuration(const Duration(milliseconds: 200)));
+                duration: widget.glide()
+                    ? motionDuration(const Duration(milliseconds: 200))
+                    : Duration.zero);
           }
         });
       },

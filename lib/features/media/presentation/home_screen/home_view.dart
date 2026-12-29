@@ -609,6 +609,7 @@ class _HomeViewState extends State<_HomeView> {
                         },
                         onPluginFocused: (_) {},
                         onClose: _closeNav,
+                        open: _navVisibleVN,
                       ),
                     ),
                   ),
