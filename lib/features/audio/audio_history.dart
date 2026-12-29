@@ -155,44 +155,102 @@ class AudioHistory {
 
   // id → [position, duration, when] (seconds, seconds, epoch milliseconds),
   // oldest write first. Rows written before the hour was kept have two.
-  static Map<String, dynamic> _positions(String pluginId) {
-    final m = _read('positions', pluginId);
-    return m is Map<String, dynamic> ? m : {};
+  // The history stays in memory: the heartbeat saves one row every 15 s, and
+  // a save used to read back and re-encode all 300 rows to change one of them.
+  static final _history = <String, _Rows>{};
+
+  /// How far apart two store writes of the same unfinished episode may be.
+  /// A write covers the whole history, so a point reached while a podcast
+  /// plays waits here instead of going to the store every 15 s; the server
+  /// gets it every 15 s all the same.
+  static const saveGap = Duration(seconds: 60);
+
+  /// Per key, when the store last took one of its rows.
+  static final _saved = <String, int>{};
+
+  static _Rows _rows(String pluginId) {
+    final key = _key('positions', pluginId);
+    if (key == null) return _Rows(null, const {});
+    final text = _prefs?.getString(key);
+    final rows = _history[key];
+    if (rows != null && rows.text == text) return rows;
+    // Written outside AudioHistory: take what the store has.
+    _saved.remove(key);
+    final m = _decode(text);
+    return _history[key] =
+        _Rows(text, m is Map<String, dynamic> ? m : <String, dynamic>{});
   }
 
-  static Map<String, EpisodeProgress> positions(String pluginId) => _once(
-      'positions',
-      pluginId,
-      const {},
-      (m) => Map.unmodifiable({
-            if (m is Map<String, dynamic>)
-              for (final e in m.entries)
-                if (e.value case [final int p, final int d, ...final rest])
-                  e.key: EpisodeProgress(
-                      Duration(seconds: p),
-                      Duration(seconds: d),
-                      rest.firstOrNull is int
-                          ? DateTime.fromMillisecondsSinceEpoch(
-                              rest.first as int)
-                          : null)
-          }));
+  static Map<String, EpisodeProgress> positions(String pluginId) {
+    final rows = _rows(pluginId);
+    return rows.progress ??= Map.unmodifiable({
+      for (final e in rows.map.entries)
+        if (e.value case [final int p, final int d, ...final rest])
+          e.key: EpisodeProgress(
+              Duration(seconds: p),
+              Duration(seconds: d),
+              rest.firstOrNull is int
+                  ? DateTime.fromMillisecondsSinceEpoch(rest.first as int)
+                  : null)
+    });
+  }
 
   static void savePosition(AudioTrack t, Duration position, Duration duration,
       {DateTime? savedAt}) {
-    final m = _positions(t.pluginId)..remove(t.id);
+    final key = _key('positions', t.pluginId);
+    if (key == null) return;
+    final rows = _rows(t.pluginId);
+    final when = (savedAt ?? DateTime.now()).millisecondsSinceEpoch;
+    final m = rows.map;
+    m.remove(t.id);
     m[t.id] = [
       position.inSeconds,
       duration.inSeconds,
-      (savedAt ?? DateTime.now()).millisecondsSinceEpoch,
+      when,
     ];
     while (m.length > maxPositions) {
       m.remove(m.keys.first);
     }
-    _write('positions', t.pluginId, m);
+    rows.progress = null;
+    // Half an episode doesn't need the store every 15 s. One heard to the end
+    // does: that's a state, not a tick.
+    final last = _saved[key];
+    if (EpisodeProgress(position, duration).done ||
+        last == null ||
+        when < last ||
+        when - last >= saveGap.inMilliseconds) {
+      _writePositions(key, rows, when);
+    }
   }
 
-  static void forgetPosition(AudioTrack t) =>
-      _write('positions', t.pluginId, _positions(t.pluginId)..remove(t.id));
+  static void forgetPosition(AudioTrack t) {
+    final key = _key('positions', t.pluginId);
+    if (key == null) return;
+    final rows = _rows(t.pluginId);
+    rows.map.remove(t.id);
+    rows.progress = null;
+    _writePositions(key, rows, DateTime.now().millisecondsSinceEpoch);
+  }
+
+  static void _writePositions(String key, _Rows rows, int when) {
+    final text = jsonEncode(rows.map);
+    rows.text = text;
+    _saved[key] = when;
+    _prefs?.setString(key, text);
+  }
+}
+
+/// One plugin's position history: the rows, the text they were read from or
+/// last written as (so a row changed behind AudioHistory's back is still
+/// seen), and the progress map built from them.
+class _Rows {
+  _Rows(this.text, this.map);
+
+  String? text;
+  final Map<String, dynamic> map;
+
+  /// Dropped when a row changes, so the list of episodes is built again.
+  Map<String, EpisodeProgress>? progress;
 }
 
 class EpisodeProgress {
