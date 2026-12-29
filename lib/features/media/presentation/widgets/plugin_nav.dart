@@ -469,8 +469,16 @@ class _PluginNavItemState extends State<_PluginNavItem> {
         if (!v || !context.mounted) return;
         widget.onFocused();
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) {
+          if (!context.mounted) return;
+          // Only when it is out of view, on either side: put at the top every
+          // time, the list slid away from under the first ↓. (The one with
+          // nothing to do leaves the other's glide alone.)
+          for (final policy in const [
+            ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          ]) {
             Scrollable.ensureVisible(context,
+                alignmentPolicy: policy,
                 duration: motionDuration(const Duration(milliseconds: 200)));
           }
         });

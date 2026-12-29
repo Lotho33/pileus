@@ -26,7 +26,7 @@ class _FakeRepo implements MediaRepository {
 
   @override
   Future<List<PluginInfo>> listPlugins() async => [
-        for (var i = 1; i <= 2; i++)
+        for (var i = 1; i <= 12; i++)
           PluginInfo(
               pluginId: 'p$i',
               name: 'Plugin $i',
@@ -132,6 +132,40 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(border(tester, 'Plugin 1').a, 0);
     expect(border(tester, 'Plugin 2').a, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('menu: it scrolls only for an entry out of view', (tester) async {
+    await open(tester);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    Future<void> press(LogicalKeyboardKey k) async {
+      await tester.sendKeyEvent(k);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    double y(int n) => tester.getTopLeft(find.text('Plugin $n')).dy;
+    await press(LogicalKeyboardKey.arrowLeft);
+    final top = y(1), row = y(2) - top;
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(y(1), top);
+    for (var i = 0; i < 10; i++) {
+      await press(LogicalKeyboardKey.arrowDown);
+    }
+    expect(find.text('Plugin 12').hitTestable(), findsOneWidget);
+    expect(border(tester, 'Plugin 12').a, 1);
+    // Back up: still until the first one in view, then by one row.
+    final last = y(12);
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(y(12), last);
+    for (var i = 0; i < 10; i++) {
+      await press(LogicalKeyboardKey.arrowUp);
+    }
+    expect(y(1), moreOrLessEquals(top, epsilon: row / 2));
+    expect(find.text('Plugin 1').hitTestable(), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }
