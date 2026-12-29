@@ -46,7 +46,13 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
   // no room for a title bar on the card itself, unlike the full
   // SearchScreen/browse grid. Reset on every new query so the previous
   // query's title doesn't linger over a freshly loaded, unrelated result set.
-  String? _focusedResultTitle;
+  //
+  // A ValueNotifier, not a setState (as in the home's plugin_page.dart):
+  // rebuilding this State hands CardCarouselBlockView a brand new block and
+  // a freshly mapped item list, whose didUpdateWidget throws BuiltCards
+  // away — one ←/→ inside the preview then rebuilt every card of the window
+  // instead of the one coming in. Only the title above the row reacts.
+  final ValueNotifier<String?> _focusedResultTitleVN = ValueNotifier(null);
 
   // Set true whenever primary focus is observed anywhere inside this
   // subtree. Lets _onGlobalFocusChange tell a genuine "focus has left the
@@ -206,6 +212,7 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
     FocusManager.instance.removeListener(_onGlobalFocusChange);
     _resultsSub?.cancel();
     _recent.dispose();
+    _focusedResultTitleVN.dispose();
     _detachController(widget.controller);
     _debounce?.cancel();
     _controller.removeListener(_onQueryChanged);
@@ -257,7 +264,7 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
     final q = query.trim();
     if (q == _lastQuery) return;
     _lastQuery = q;
-    _focusedResultTitle = null;
+    _focusedResultTitleVN.value = null;
     if (q.length < _kMinSearchLength) {
       // Below the minimum length to actually search — a single-letter
       // query fires a broad, mostly-noise search and empties out almost
@@ -578,25 +585,29 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
                               Padding(
                                 padding: EdgeInsets.only(
                                     bottom: AppScale.space(context, 13)),
-                                child: AnimatedSwitcher(
-                                  duration: AppScale.motion(
-                                      const Duration(milliseconds: 150)),
-                                  switchInCurve: AppScale.fadeCurve,
-                                  switchOutCurve: AppScale.fadeCurve,
-                                  transitionBuilder: (child, anim) =>
-                                      FadeTransition(
-                                          opacity: anim, child: child),
-                                  child: Text(
-                                    _focusedResultTitle ?? items.first.title,
-                                    key: ValueKey(_focusedResultTitle ??
-                                        items.first.title),
-                                    textAlign: TextAlign.center,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: AppScale.caption(context),
-                                      fontWeight: FontWeight.w700,
+                                child: ValueListenableBuilder<String?>(
+                                  valueListenable: _focusedResultTitleVN,
+                                  builder: (context, focused, _) =>
+                                      AnimatedSwitcher(
+                                    duration: AppScale.motion(
+                                        const Duration(milliseconds: 150)),
+                                    switchInCurve: AppScale.fadeCurve,
+                                    switchOutCurve: AppScale.fadeCurve,
+                                    transitionBuilder: (child, anim) =>
+                                        FadeTransition(
+                                            opacity: anim, child: child),
+                                    child: Text(
+                                      focused ?? items.first.title,
+                                      key: ValueKey(
+                                          focused ?? items.first.title),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: AppScale.caption(context),
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -666,10 +677,10 @@ class _QuickSearchAreaState extends State<QuickSearchArea> {
                                                 .firstOrNull;
                                             if (item != null &&
                                                 item.title !=
-                                                    _focusedResultTitle) {
-                                              setState(() =>
-                                                  _focusedResultTitle =
-                                                      item.title);
+                                                    _focusedResultTitleVN
+                                                        .value) {
+                                              _focusedResultTitleVN.value =
+                                                  item.title;
                                             }
                                           },
                                           onFirstCardFocus: (fn) =>

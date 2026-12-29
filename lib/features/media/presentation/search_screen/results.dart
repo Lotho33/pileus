@@ -38,12 +38,24 @@ class _SearchCarousel extends StatefulWidget {
 }
 
 class _SearchCarouselState extends State<_SearchCarousel> {
-  CatalogItem? _focusedItem;
+  // Not a setState on a focus step, as in the home's plugin_page.dart
+  // ("No setState: only the hero/metadata ValueListenableBuilder reacts").
+  // Rebuilding this State would hand CardCarouselBlockView a brand new block
+  // and a freshly mapped item list, whose didUpdateWidget throws BuiltCards
+  // away: one ←/→ then rebuilt every card in the window (11 with 5 visible)
+  // instead of the one coming in. Only the panel below the row reacts.
+  final ValueNotifier<CatalogItem?> _focusedItemVN = ValueNotifier(null);
 
   @override
   void initState() {
     super.initState();
-    if (widget.items.isNotEmpty) _focusedItem = widget.items.first;
+    if (widget.items.isNotEmpty) _focusedItemVN.value = widget.items.first;
+  }
+
+  @override
+  void dispose() {
+    _focusedItemVN.dispose();
+    super.dispose();
   }
 
   @override
@@ -56,7 +68,8 @@ class _SearchCarouselState extends State<_SearchCarousel> {
     if (widget.items.isEmpty ||
         oldWidget.items.isEmpty ||
         widget.items.first.id != oldWidget.items.first.id) {
-      _focusedItem = widget.items.isNotEmpty ? widget.items.first : null;
+      final next = widget.items.isNotEmpty ? widget.items.first : null;
+      if (_focusedItemVN.value?.id != next?.id) _focusedItemVN.value = next;
     }
   }
 
@@ -68,7 +81,7 @@ class _SearchCarouselState extends State<_SearchCarousel> {
   }
 
   void _onItemFocused(CatalogItem item) {
-    if (_focusedItem?.id != item.id) setState(() => _focusedItem = item);
+    if (_focusedItemVN.value?.id != item.id) _focusedItemVN.value = item;
   }
 
   void _loadMore() {
@@ -135,8 +148,12 @@ class _SearchCarouselState extends State<_SearchCarousel> {
               onNavigateUp: widget.onNavigateUp,
             ),
           ),
-          if (_focusedItem != null)
-            _SearchItemInfo(item: _focusedItem!, screenH: widget.screenH),
+          ValueListenableBuilder<CatalogItem?>(
+            valueListenable: _focusedItemVN,
+            builder: (context, item, _) => item == null
+                ? const SizedBox.shrink()
+                : _SearchItemInfo(item: item, screenH: widget.screenH),
+          ),
         ],
       ),
     );
