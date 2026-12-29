@@ -40,6 +40,7 @@ class EpisodeNumberings {
           ? a
           : of(pluginId, seriesId);
 
-  /// Tests only.
+  /// Drops everything remembered — the answers belong to one server's catalog,
+  /// and rebuildGrpcClients clears them on a server switch.
   static void clear() => _byKey.clear();
 }

@@ -9,6 +9,7 @@ import '../db/models/device_session.dart';
 import '../grpc/auth_interceptor.dart';
 import '../grpc/clients/auth_client.dart';
 import '../grpc/clients/media_client.dart';
+import '../grpc/episode_numbering.dart';
 import '../grpc/grpc_channel.dart';
 import '../grpc/host_resolver.dart';
 import '../grpc/reconnectable_channel.dart';
@@ -379,8 +380,13 @@ Future<void> rebuildGrpcClients(
   interceptor.setGrpcHost(host,
       remote: remote, remotePort: remotePort, httpPort: httpPort);
   // The player's prev/next episode-list cache is keyed by plugin+parent id
-  // only — those ids belong to the server we're leaving, so drop them.
+  // only — those ids belong to the server we're leaving, so drop them. Same
+  // for the episode numbering noted from that server's answers: two mycelium
+  // installs reuse the same plugin+series ids, and a server that doesn't
+  // report the field (UNSPECIFIED never overwrites) leaves the old label on
+  // the player overlay and the download options for the whole session.
   clearPlaybackEpisodeCache();
+  EpisodeNumberings.clear();
   final prefs = getIt<SharedPreferences>();
   final oldChannel = _currentChannel;
   final channel = ReconnectableChannel(() => createGrpcChannel(
