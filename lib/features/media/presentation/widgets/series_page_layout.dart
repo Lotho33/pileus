@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
@@ -27,8 +28,9 @@ import '../../../player/resume_lookup.dart' show findResumeEntry;
 import '../../../player/source_continuity.dart' show pickSourceByLabel;
 import '../../../player/source_preference.dart' show preferredFirst;
 import '../../../player/stream_warmer.dart';
+import '../../../../shared/utils/edge_scroll.dart';
 import '../../../../shared/utils/held_arrow.dart';
-import '../../../../shared/utils/safe_focus.dart';
+import '../../../../shared/utils/held_glide.dart';
 import '../../../../shared/widgets/language_badge.dart';
 import '../../../../shared/widgets/pileus_spinner.dart';
 import '../../../../shared/widgets/tv_focusable.dart';

@@ -4,6 +4,12 @@
 // across all parts.
 part of '../series_page_layout.dart';
 
+final _episodeWatch = Stopwatch()..start();
+
+/// The time, for tests: theirs doesn't pass by itself.
+@visibleForTesting
+Duration Function() episodeClock = () => _episodeWatch.elapsed;
+
 class _SeriesPageLayout extends StatefulWidget {
   final String pluginId;
   final CatalogItem item;
@@ -37,31 +43,23 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
   bool _loadError = false;
   int _loadingToken = 0;
 
-  // Dynamic — recomputed every build from the actual available height (see
-  // build()) so the episode list always fits without the CustomScrollView
-  // needing to actually scroll on a shorter window. 5 is only the pre-layout
-  // default before the first frame measures anything.
-  int _pageSize = 5;
+  // Episodes on screen at once.
+  static const _pageSize = 5;
 
   late List<FocusNode> _seasonFns;
+  // One per episode of the season.
   List<FocusNode> _epFns = [];
-  // True while _focusEpisode (below) has a specific target tile it still
-  // needs to focus after the window-shift setState it just triggered lands.
-  // build()'s own "a page-size change disposed the focused node, put focus
-  // somewhere sane" fallback runs in that same window and used to always
-  // win the race — it schedules its postFrameCallback second, after
-  // _focusEpisode's, so it fired second and silently snapped focus back to
-  // the first tile of the new page no matter which specific tile
-  // _focusEpisode was actually trying to land on (e.g. the last tile of the
-  // previous page when navigating Up across a boundary). This flag lets
-  // that fallback recognize a specific target is already being handled and
-  // stand down instead of overriding it.
-  bool _pendingSpecificEpisodeFocus = false;
   final _firstRelatedFn = FocusNode();
   final _seasonScrollCtrl = ScrollController();
   final _rightScrollCtrl = ScrollController();
 
-  int _windowStart = 0;
+  final _epScrollCtrl = ScrollController();
+  // First episode in view. A notifier: a step rebuilds the "4–8 / 40" by the
+  // title, not the page.
+  final _firstEp = ValueNotifier(0);
+  // A row's height, as last laid out.
+  double _epRowH = 0;
+  Duration _steppedAt = Duration.zero;
 
   @override
   void initState() {
@@ -82,6 +80,8 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
     _firstRelatedFn.dispose();
     _seasonScrollCtrl.dispose();
     _rightScrollCtrl.dispose();
+    _epScrollCtrl.dispose();
+    _firstEp.dispose();
     _epHold.stop();
     super.dispose();
   }
@@ -129,8 +129,9 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
           _episodes = episodes;
           _prevEpisodes = [];
           _loadingEpisodes = false;
-          _windowStart = 0;
         });
+        _firstEp.value = 0;
+        if (_epScrollCtrl.hasClients) _epScrollCtrl.jumpTo(0);
         // Focus first episode after rebuild
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _epFns.isNotEmpty) _epFns[0].requestFocus();
@@ -138,6 +139,7 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
       }
     } catch (_) {
       if (mounted && token == _loadingToken) {
+        _rebuildEpFns(0);
         setState(() {
           _episodes = [];
           _prevEpisodes = [];
@@ -148,17 +150,15 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
     }
   }
 
-  // Moves focus one episode tile from local window index [localIdx] in
-  // direction [delta] (+1 down / -1 up). Single source for both a plain
-  // keypress (via _EpisodeTileRow's onUp/onDown) and the hold-repeat paths,
-  // which re-derive localIdx fresh from FocusNode.hasFocus every tick
+  // Moves focus one episode from episode [i] in direction [delta] (+1 down /
+  // -1 up). Single source for both a plain keypress (via _EpisodeTileRow's onUp/onDown) and the hold-repeat paths,
+  // which re-derive the index fresh from FocusNode.hasFocus every tick
   // instead of a value bound once when the hold started — that's what lets
   // a hold keep advancing tile-to-tile instead of re-targeting the same
   // neighbour forever.
   //
-  // Interior moves and window-edge slides both fire freely and repeatedly:
-  // they keep focus inside the episode list, so a hold or a burst of fast
-  // presses just keeps travelling through it (an earlier time-based guard
+  // Moves inside the list fire freely and repeatedly: they keep focus
+  // inside the episode list, so a hold or a burst of fast presses just keeps travelling through it (an earlier time-based guard
   // here throttled every window-edge crossing to ~4/sec and silently
   // swallowed anything faster, which read as "up/down often does nothing").
   // Only the two transitions that actually LEAVE the list — off the end →
@@ -166,39 +166,18 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
   // while a direction is held ([fromHold] true): otherwise a hold that runs
   // off the end of a short season cascades straight into the next section
   // in the same gesture. A deliberate discrete press still crosses.
-  void _moveEpisode(int localIdx, int delta, {bool fromHold = false}) {
-    final allEpisodes = _loadingEpisodes && _prevEpisodes.isNotEmpty
-        ? _prevEpisodes
-        : _episodes;
-    final winStart =
-        _windowStart.clamp(0, (allEpisodes.length - 1).clamp(0, 9999));
-    final winEnd = (winStart + _pageSize).clamp(0, allEpisodes.length);
-    final displayLen = winEnd - winStart;
-    final hasRelated = (widget.item.extra['related'] ?? '').isNotEmpty ||
-        (widget.item.extra['similar'] ?? '').isNotEmpty;
-
+  void _moveEpisode(int i, int delta, {bool fromHold = false}) {
+    final to = i + delta;
+    if (to >= 0 && to < _epFns.length) {
+      _focusEpisode(to, fromHold: fromHold);
+      return;
+    }
+    if (fromHold) return;
     if (delta > 0) {
-      if (localIdx < displayLen - 1) {
-        if (localIdx + 1 < _epFns.length) _epFns[localIdx + 1].requestFocus();
-        return;
-      }
-      if (winEnd < allEpisodes.length) {
-        _focusEpisode(winStart + _pageSize);
-        return;
-      }
-      if (hasRelated && !fromHold) _firstRelatedFn.requestFocus();
-      return;
-    }
-
-    if (localIdx > 0) {
-      if (localIdx - 1 < _epFns.length) _epFns[localIdx - 1].requestFocus();
-      return;
-    }
-    if (winStart > 0) {
-      _focusEpisode(winStart - 1);
-      return;
-    }
-    if (widget.seasons.length > 1 && !fromHold) {
+      final hasRelated = (widget.item.extra['related'] ?? '').isNotEmpty ||
+          (widget.item.extra['similar'] ?? '').isNotEmpty;
+      if (hasRelated) _firstRelatedFn.requestFocus();
+    } else if (widget.seasons.length > 1) {
       _seasonFns[_selectedIdx].requestFocus();
     }
   }
@@ -241,44 +220,61 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
       return;
     }
     if (!_epHold.repeat()) return;
-    final localIdx = _epFns.indexWhere((n) => n.hasFocus);
-    if (localIdx == -1) return;
-    _moveEpisode(localIdx, key == LogicalKeyboardKey.arrowDown ? 1 : -1,
+    final at = _epFns.indexWhere((n) => n.hasFocus);
+    if (at == -1) return;
+    _moveEpisode(at, key == LogicalKeyboardKey.arrowDown ? 1 : -1,
         fromHold: true);
   }
 
   bool _epHoldTick(LogicalKeyboardKey key) {
     if (!mounted) return false;
-    final localIdx = _epFns.indexWhere((n) => n.hasFocus);
+    final at = _epFns.indexWhere((n) => n.hasFocus);
     // Focus left the episode list entirely (e.g. the hold already carried it
     // into related/season pills) — nothing left to repeat.
-    if (localIdx == -1) return false;
-    _moveEpisode(localIdx, key == LogicalKeyboardKey.arrowDown ? 1 : -1,
+    if (at == -1) return false;
+    _moveEpisode(at, key == LogicalKeyboardKey.arrowDown ? 1 : -1,
         fromHold: true);
     return true;
   }
 
-  // Slide window so that episode [globalIdx] is visible, then focus it.
-  void _focusEpisode(int globalIdx) {
-    final all = _loadingEpisodes && _prevEpisodes.isNotEmpty
-        ? _prevEpisodes
-        : _episodes;
-    final clamped = globalIdx.clamp(0, (all.length - 1).clamp(0, 9999));
-    // Keep window start so that clamped is inside [windowStart, windowStart+_pageSize)
-    int newStart = _windowStart;
-    if (clamped < newStart) newStart = clamped;
-    if (clamped >= newStart + _pageSize) newStart = clamped - _pageSize + 1;
-    newStart = newStart.clamp(0, (all.length - _pageSize).clamp(0, 9999));
-    _pendingSpecificEpisodeFocus = true;
-    setState(() => _windowStart = newStart);
+  // Focuses episode [i]; the list slides when it nears an edge, as the other
+  // rows and lists do (edgeScrollFirst, glideTo).
+  void _focusEpisode(int i, {bool fromHold = false}) {
+    final first = edgeScrollFirst(
+        first: _firstEp.value,
+        focused: i,
+        visible: _pageSize,
+        count: _epFns.length);
+    final now = episodeClock();
+    final since = now - _steppedAt;
+    _steppedAt = now;
+    if (_epScrollCtrl.hasClients) {
+      glideTo(_epScrollCtrl,
+          (first * _epRowH).clamp(0.0, _epScrollCtrl.position.maxScrollExtent),
+          far: _epRowH * 3,
+          ms: 200,
+          stride: _epRowH,
+          // The pace the hold really has: a remote's repeats don't fall on
+          // the one asked for.
+          held: !fromHold
+              ? null
+              : since < _epHold.interval
+                  ? _epHold.interval
+                  : since > _epHold.interval * 2
+                      ? _epHold.interval * 2
+                      : since);
+    }
+    _firstEp.value = first;
+    final n = _epFns[i];
+    if (n.context != null) {
+      n.requestFocus();
+      return;
+    }
+    // Jumped to: not built yet.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _pendingSpecificEpisodeFocus = false;
-      if (!mounted) return;
-      final localIdx = clamped - newStart;
-      if (localIdx >= 0 && localIdx < _epFns.length) {
-        _epFns[localIdx].requestFocus();
-      }
+      if (mounted && i < _epFns.length) _epFns[i].requestFocus();
     });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   String _seasonLabel(int i) => seasonLabelOf(widget.seasons[i], i);
@@ -314,37 +310,6 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
     final allEpisodes = _loadingEpisodes && _prevEpisodes.isNotEmpty
         ? _prevEpisodes
         : _episodes;
-
-    // Visible window: _pageSize episodes starting at _windowStart
-    final winStart =
-        _windowStart.clamp(0, (allEpisodes.length - 1).clamp(0, 9999));
-    final winEnd = (winStart + _pageSize).clamp(0, allEpisodes.length);
-    final displayEpisodes = allEpisodes.isNotEmpty
-        ? allEpisodes.sublist(winStart, winEnd)
-        : <EpisodeInfo>[];
-
-    // Ensure we have the right number of focus nodes (no-op if count unchanged)
-    if (_epFns.length != displayEpisodes.length) {
-      // _rebuildEpFns disposes the old nodes outright — if one of them
-      // currently holds focus (this branch can fire mid-session, e.g. when
-      // _pageSize gets corrected after first layout measurement), disposing
-      // it without requesting focus elsewhere leaves the D-pad dead. Same
-      // fix as _loadSeason's own rebuild path below (requestFocus in a
-      // postFrameCallback, since the new nodes don't exist until the
-      // rebuild triggered by this build() pass actually completes).
-      final hadFocus = anyHasFocus(_epFns);
-      _rebuildEpFns(displayEpisodes.length);
-      // Skip this generic fallback when _focusEpisode is already mid-flight
-      // for this exact rebuild — its own postFrameCallback (scheduled
-      // before this build() call ever ran) knows the specific tile to
-      // land on; this one only knows "focus was somewhere in here" and
-      // would otherwise always win the race and override it with tile 0.
-      if (hadFocus && !_pendingSpecificEpisodeFocus) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _epFns.isNotEmpty) _epFns[0].requestFocus();
-        });
-      }
-    }
 
     final allEpisodeIds = allEpisodes.map((e) => e.id).toList();
     final allEpisodeTitles = allEpisodes.map((e) => e.title).toList();
@@ -520,8 +485,7 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                   // hard-clipped (Column overflow) when pills were present.
                   // Shrink the tile height instead so 5 always physically
                   // fit, with or without pills, at any resolution.
-                  const targetEpisodes = 5;
-                  const computedPageSize = targetEpisodes;
+                  const targetEpisodes = _pageSize;
                   // Floor guarded: on a very short layout box `tileH` itself
                   // can be below 40, and `clamp(lo, hi)` throws when lo > hi
                   // (that ArgumentError was the blank page when season pills
@@ -539,18 +503,17 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                       ? (availWithPills / targetEpisodes)
                           .clamp(tileFloor, tileHFit)
                       : tileHFit;
-                  // winStart/winEnd/displayEpisodes above are already computed
-                  // for this frame using the OLD _pageSize (they run before
-                  // this LayoutBuilder measures anything) — updating the field
-                  // directly here wouldn't reach them until some later,
-                  // unrelated rebuild. Scheduling a setState instead forces an
-                  // immediate follow-up build that recomputes them with the
-                  // right value — same "measure now, correct next frame"
-                  // pattern already used for _selectedPlugin in home_screen.dart.
-                  if (computedPageSize != _pageSize) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) setState(() => _pageSize = computedPageSize);
-                    });
+                  // Another size of row (a text scale, a window resized): the
+                  // same episode stays on top.
+                  if (_epRowH != tileHFit) {
+                    _epRowH = tileHFit;
+                    if (_firstEp.value > 0) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted || !_epScrollCtrl.hasClients) return;
+                        _epScrollCtrl.jumpTo((_firstEp.value * _epRowH).clamp(
+                            0.0, _epScrollCtrl.position.maxScrollExtent));
+                      });
+                    }
                   }
 
                   return Column(
@@ -844,7 +807,8 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                                   onDown: () {
                                                     if (mounted &&
                                                         _epFns.isNotEmpty) {
-                                                      _epFns[0].requestFocus();
+                                                      _epFns[_firstEp.value]
+                                                          .requestFocus();
                                                     }
                                                   },
                                                   onFocused: () {
@@ -912,12 +876,16 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                                 SizedBox(
                                                     width:
                                                         sh * (12.0 / 1080.0)),
-                                                Text(
-                                                  '${winStart + 1}–$winEnd / ${allEpisodes.length}',
-                                                  style: TextStyle(
-                                                      color: AppTheme.textLow,
-                                                      fontSize:
-                                                          sh * (15.0 / 1080.0)),
+                                                ValueListenableBuilder(
+                                                  valueListenable: _firstEp,
+                                                  builder: (_, first, __) =>
+                                                      Text(
+                                                    '${first + 1}–${first + _pageSize} / ${allEpisodes.length}',
+                                                    style: TextStyle(
+                                                        color: AppTheme.textLow,
+                                                        fontSize: sh *
+                                                            (15.0 / 1080.0)),
+                                                  ),
                                                 ),
                                               ],
                                               if (_loadingEpisodes) ...[
@@ -933,13 +901,13 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                       ),
                                     ),
 
-                                    // Episode list — sliding window of _pageSize tiles
+                                    // Episode list — _pageSize rows on screen
                                     SliverToBoxAdapter(
                                       child: AnimatedOpacity(
                                         opacity: _loadingEpisodes ? 0.45 : 1.0,
                                         duration: AppScale.motion(
                                             const Duration(milliseconds: 200)),
-                                        child: displayEpisodes.isEmpty
+                                        child: allEpisodes.isEmpty
                                             ? Align(
                                                 alignment: Alignment.topLeft,
                                                 child: Column(
@@ -1004,103 +972,99 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                                                                 'similar'] ??
                                                             '')
                                                         .isNotEmpty;
-                                                return Column(
-                                                  children: [
-                                                    for (int i = 0;
-                                                        i <
-                                                            displayEpisodes
-                                                                .length;
-                                                        i++)
-                                                      SizedBox(
-                                                        height: tileHFit,
-                                                        child: _EpisodeTileRow(
-                                                          textHeight: tileTextH,
-                                                          pluginId:
-                                                              widget.pluginId,
-                                                          item: displayEpisodes[
-                                                              i],
-                                                          allEpisodeIds:
-                                                              allEpisodeIds,
-                                                          allEpisodeTitles:
-                                                              allEpisodeTitles,
-                                                          allEpisodeThumbs:
-                                                              allEpisodeThumbs,
-                                                          allEpisodeNumbers:
-                                                              allEpisodeNumbers,
-                                                          allSeasonNumbers:
-                                                              allSeasonNumbers,
-                                                          episodeIndex:
-                                                              winStart + i,
-                                                          allSeasonIds:
-                                                              allSeasonIds,
-                                                          allSeasonLabels:
-                                                              allSeasonLabels,
-                                                          seasonIndex:
-                                                              _selectedIdx,
-                                                          autofocus: i == 0 &&
-                                                              !_loadingEpisodes,
-                                                          focusNode:
-                                                              _epFns.length > i
-                                                                  ? _epFns[i]
-                                                                  : null,
-                                                          seriesPosterUrl:
-                                                              _posterUrl,
-                                                          seriesCoverUrl:
-                                                              seriesCoverUrl,
-                                                          parentId:
-                                                              widget.item.id,
-                                                          seriesTitle:
-                                                              widget.item.title,
-                                                          seriesPlot: (widget
-                                                                      .series
-                                                                      ?.plot
-                                                                      .isNotEmpty ??
-                                                                  false)
-                                                              ? widget
-                                                                  .series!.plot
-                                                              : (widget.item
-                                                                          .extra[
-                                                                      'plot'] ??
-                                                                  ''),
-                                                          seriesRating: widget
-                                                              .item.rating,
-                                                          seriesYear: (widget
-                                                                          .series
-                                                                          ?.year ??
-                                                                      0) >
-                                                                  0
-                                                              ? widget
-                                                                  .series!.year
-                                                              : widget
-                                                                  .item.year,
-                                                          seriesGenres: widget
-                                                                  .series
-                                                                  ?.genres
-                                                                  .toList() ??
-                                                              const <String>[],
-                                                          onRight: hasRelated
-                                                              ? () => _firstRelatedFn
-                                                                  .requestFocus()
+                                                return SizedBox(
+                                                  height: tileHFit *
+                                                      math.min(_pageSize,
+                                                          allEpisodes.length),
+                                                  child: ListView.builder(
+                                                    controller: _epScrollCtrl,
+                                                    primary: false,
+                                                    padding: EdgeInsets.zero,
+                                                    physics:
+                                                        const NeverScrollableScrollPhysics(),
+                                                    itemExtent: tileHFit,
+                                                    // The next rows are there before the focus is.
+                                                    scrollCacheExtent:
+                                                        ScrollCacheExtent
+                                                            .pixels(
+                                                                tileHFit * 2),
+                                                    itemCount:
+                                                        allEpisodes.length,
+                                                    itemBuilder: (_, i) =>
+                                                        _EpisodeTileRow(
+                                                      textHeight: tileTextH,
+                                                      pluginId: widget.pluginId,
+                                                      item: allEpisodes[i],
+                                                      allEpisodeIds:
+                                                          allEpisodeIds,
+                                                      allEpisodeTitles:
+                                                          allEpisodeTitles,
+                                                      allEpisodeThumbs:
+                                                          allEpisodeThumbs,
+                                                      allEpisodeNumbers:
+                                                          allEpisodeNumbers,
+                                                      allSeasonNumbers:
+                                                          allSeasonNumbers,
+                                                      episodeIndex: i,
+                                                      allSeasonIds:
+                                                          allSeasonIds,
+                                                      allSeasonLabels:
+                                                          allSeasonLabels,
+                                                      seasonIndex: _selectedIdx,
+                                                      autofocus: i == 0 &&
+                                                          !_loadingEpisodes,
+                                                      focusNode:
+                                                          _epFns.length > i
+                                                              ? _epFns[i]
                                                               : null,
-                                                          // Explicit onDown/onUp for every tile — prevents key
-                                                          // from escaping to the CustomScrollView or a parent
-                                                          // widget. Logic lives in _moveEpisode (single source
-                                                          // shared with the hold-repeat timer below).
-                                                          onDown: () =>
-                                                              _moveEpisode(
-                                                                  i, 1),
-                                                          onUp: () =>
-                                                              _moveEpisode(
-                                                                  i, -1),
-                                                          onHoldChanged:
-                                                              _onEpisodeHoldChanged,
-                                                          isDirectionHeld:
-                                                              _isEpisodeDirectionHeld,
-                                                          onHeldMove:
-                                                              _onEpisodeHeldMove,
-                                                        ),
-                                                      ),
-                                                  ],
+                                                      seriesPosterUrl:
+                                                          _posterUrl,
+                                                      seriesCoverUrl:
+                                                          seriesCoverUrl,
+                                                      parentId: widget.item.id,
+                                                      seriesTitle:
+                                                          widget.item.title,
+                                                      seriesPlot: (widget
+                                                                  .series
+                                                                  ?.plot
+                                                                  .isNotEmpty ??
+                                                              false)
+                                                          ? widget.series!.plot
+                                                          : (widget.item.extra[
+                                                                  'plot'] ??
+                                                              ''),
+                                                      seriesRating:
+                                                          widget.item.rating,
+                                                      seriesYear: (widget.series
+                                                                      ?.year ??
+                                                                  0) >
+                                                              0
+                                                          ? widget.series!.year
+                                                          : widget.item.year,
+                                                      seriesGenres: widget
+                                                              .series?.genres
+                                                              .toList() ??
+                                                          const <String>[],
+                                                      onRight: hasRelated
+                                                          ? () => _firstRelatedFn
+                                                              .requestFocus()
+                                                          : null,
+                                                      // Explicit onDown/onUp for every tile — prevents key
+                                                      // from escaping to the CustomScrollView or a parent
+                                                      // widget. Logic lives in _moveEpisode (single source
+                                                      // shared with the hold-repeat timer below).
+                                                      onDown: () =>
+                                                          _moveEpisode(i, 1),
+                                                      onUp: () =>
+                                                          _moveEpisode(i, -1),
+                                                      onHoldChanged:
+                                                          _onEpisodeHoldChanged,
+                                                      isDirectionHeld:
+                                                          _isEpisodeDirectionHeld,
+                                                      onHeldMove:
+                                                          _onEpisodeHeldMove,
+                                                    ),
+                                                  ),
                                                 );
                                               }),
                                       ),
@@ -1124,7 +1088,10 @@ class _SeriesPageLayoutState extends State<_SeriesPageLayout> {
                               firstFocusNode: _firstRelatedFn,
                               onBack: () {
                                 if (_epFns.isNotEmpty) {
-                                  _epFns[_epFns.length - 1].requestFocus();
+                                  _epFns[math.min(_firstEp.value + _pageSize,
+                                              _epFns.length) -
+                                          1]
+                                      .requestFocus();
                                 }
                               },
                             ),

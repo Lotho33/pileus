@@ -269,6 +269,23 @@ class _Ease extends Simulation {
   bool isDone(double time) => time >= _secs;
 }
 
+/// Glides to [to], or goes there at once when it is more than [far] away
+/// (nothing in between is built). Kept with Hardware modesto, like the film
+/// rows' glide: it only moves what is drawn already. [held]: how often an
+/// arrow held down steps, [stride] px each; it goes on at that speed.
+void glideTo(ScrollController s, double to,
+    {required double far, int ms = 260, double stride = 0, Duration? held}) {
+  final d = motionDuration(Duration(milliseconds: ms));
+  final by = (to - s.offset).abs();
+  if (d == Duration.zero || by > far) {
+    s.jumpTo(to);
+  } else if (by > .5 && held != null) {
+    holdScrollTo(s, to, stride: stride, interval: held);
+  } else if (by > .5) {
+    s.animateTo(to, duration: d, curve: Curves.easeOutCubic);
+  }
+}
+
 /// The same for a list that scrolls: [s] goes to [to] at the pace of a held
 /// arrow.
 void holdScrollTo(ScrollController s, double to,

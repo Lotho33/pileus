@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/grpc/clients/media_client.dart'
     hide ContinueWatchingItem;
-import '../../../../core/motion.dart';
 import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/utils/edge_scroll.dart';
@@ -93,23 +92,6 @@ class HoldPace {
             : since;
     _stepped = t;
     return true;
-  }
-}
-
-/// Glides to [to], or goes there at once when it is more than [far] away
-/// (nothing in between is built). Kept with Hardware modesto, like the film
-/// rows' glide: it only moves what is drawn already. [held]: how often an
-/// arrow held down steps, [stride] px each; it goes on at that speed.
-void glideTo(ScrollController s, double to,
-    {required double far, int ms = 260, double stride = 0, Duration? held}) {
-  final d = motionDuration(Duration(milliseconds: ms));
-  final by = (to - s.offset).abs();
-  if (d == Duration.zero || by > far) {
-    s.jumpTo(to);
-  } else if (by > .5 && held != null) {
-    holdScrollTo(s, to, stride: stride, interval: held);
-  } else if (by > .5) {
-    s.animateTo(to, duration: d, curve: Curves.easeOutCubic);
   }
 }
 
