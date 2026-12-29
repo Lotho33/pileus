@@ -210,11 +210,13 @@ class PlayerOverlayState extends State<PlayerOverlay> {
         {IconData? icon,
         String? label,
         required String semantic,
+        bool dim = false,
         VoidCallback? onPressed}) {
       return _ShakaButton(
         icon: icon,
         label: label,
         semanticLabel: semantic,
+        dim: dim,
         onPressed: onPressed,
         focusNode: fn,
         onLeft: () => _moveIn(_rowChain, fn, -1),
@@ -364,11 +366,16 @@ class PlayerOverlayState extends State<PlayerOverlay> {
                               onPressed: widget.onPrevEpisode),
                           gap,
                         ],
+                        // Inert while loading, but a stop all the same: a
+                        // skip makes it load, and a button that can't hold
+                        // the focus handed it to play/pause — the next OK
+                        // paused instead of skipping again.
                         rowButton(_skipBackFn,
                             label: '−10',
                             semantic: 'Indietro di 10 secondi',
+                            dim: widget.loading,
                             onPressed: widget.loading
-                                ? null
+                                ? () {}
                                 : () => _seekBy(const Duration(seconds: -10))),
                         gap,
                         // Focusable while loading too: it's where the
@@ -385,8 +392,9 @@ class PlayerOverlayState extends State<PlayerOverlay> {
                         rowButton(_skipFwdFn,
                             label: '+10',
                             semantic: 'Avanti di 10 secondi',
+                            dim: widget.loading,
                             onPressed: widget.loading
-                                ? null
+                                ? () {}
                                 : () => _seekBy(const Duration(seconds: 10))),
                         if (hasEpisodeNav) ...[
                           gap,
