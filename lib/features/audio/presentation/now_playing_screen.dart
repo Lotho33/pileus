@@ -1137,6 +1137,9 @@ class _LyricsViewState extends State<LyricsView> {
                 child: AnimatedDefaultTextStyle(
                   duration: AppScale.motion(const Duration(milliseconds: 250)),
                   style: TextStyle(
+                    // It replaces the page's style: without a font, Roboto.
+                    fontFamily: AppTheme.bodyFont,
+                    fontFamilyFallback: AppTheme.fontFallback,
                     fontSize: l.synced ? 24 : 17,
                     height: 1.3,
                     fontWeight: l.synced ? FontWeight.w800 : FontWeight.w500,
