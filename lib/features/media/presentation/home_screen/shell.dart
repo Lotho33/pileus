@@ -270,20 +270,25 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
   // plot. plot/rating/genres/year already come back from GetContinueWatching
   // (watch_history columns), so the hero is never metadata-less even if the
   // details lookup fails.
-  CatalogItem _cwPlaceholderItem(ContinueWatchingItem item) {
+  //
+  // No picture while the lookup is on its way: the card's own is a small
+  // still, and across the screen it showed as a blur for a moment before the
+  // real backdrop. [still]: the lookup found none, that one is all there is.
+  CatalogItem _cwPlaceholderItem(ContinueWatchingItem item,
+      {bool still = false}) {
     final displayTitle =
         item.showTitle.isNotEmpty ? item.showTitle : item.title;
     return CatalogItem(
       id: item.parentID.isNotEmpty ? item.parentID : item.playableID,
       title: displayTitle,
-      posterUrl: item.poster,
+      posterUrl: still ? item.poster : '',
       logoUrl: '',
       mediaType: '',
       isDir: false,
       year: item.year,
       rating: item.rating,
       extra: {
-        'fanart_url': item.poster,
+        'fanart_url': still ? item.poster : '',
         'plot': item.plot,
         'genres': item.genres.join(', '),
       }.entries,
@@ -315,6 +320,12 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
     if (cachedHero == null || logoMetaPending(cachedHero)) {
       _fetchCwHero(item, key);
     }
+  }
+
+  void _cwHeroNotFound(ContinueWatchingItem item, String key) {
+    if (!mounted || _cwHeroCache[key] != null) return;
+    final hero = _cwPlaceholders[key] = _cwPlaceholderItem(item, still: true);
+    if (_cwFocusedKey == key) _cwDisplayVN.value = hero;
   }
 
   // Per-card cooldown so a `_fetchCwHero` that keeps failing (no parentID,
@@ -376,11 +387,14 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
       if (parentId.isEmpty && isEpisode) {
         // No usable id to look the show up with — keep the placeholder
         // (already carries plot/rating/genres/year from the CW row).
+        _cwHeroNotFound(item, key);
         return;
       }
       final lookupId = parentId.isNotEmpty ? parentId : item.playableID;
       final resp = await repo.getDetails(item.providerID, lookupId);
-      if (!mounted || _cwFocusedKey != key) return;
+      // Kept even if the focus has moved on: back on the card within the
+      // cooldown, it is not asked again.
+      if (!mounted) return;
       final title = item.showTitle.isNotEmpty ? item.showTitle : item.title;
       CatalogItem? display;
       if (resp.hasSeries()) {
@@ -429,6 +443,8 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
         if (mounted && _cwFocusedKey == key) {
           _cwDisplayVN.value = display;
         }
+      } else {
+        _cwHeroNotFound(item, key);
       }
     } catch (e) {
       // Was swallowing this indiscriminately, unauthenticated included —
@@ -443,6 +459,7 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
             .add(ProfileLockedEvent(getIt<AuthInterceptor>().profileId ?? ''));
         return;
       }
+      _cwHeroNotFound(item, key);
       if (kDebugMode) debugPrint('[CW Hero] fetch error key=$key: $e');
     }
   }
