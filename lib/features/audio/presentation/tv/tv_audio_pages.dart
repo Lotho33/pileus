@@ -501,22 +501,27 @@ class _TrackPageState extends State<_TrackPage> {
           canRequestFocus: false,
           skipTraversal: true,
           onKeyEvent: (_, e) {
+            final down = e.logicalKey == LogicalKeyboardKey.arrowDown;
             if (!isTvArrow(e) ||
-                e.logicalKey != LogicalKeyboardKey.arrowRight) {
+                !down && e.logicalKey != LogicalKeyboardKey.arrowRight) {
               return KeyEventResult.ignored;
             }
-            // Between the buttons first, then over to the list.
+            // Between the buttons first, then over to the list, where it was
+            // left. (↓ past the last button went to whichever song was drawn
+            // right below it: the eighth, the first time.)
             final n = FocusManager.instance.primaryFocus;
             final was = n?.rect;
-            final right = n?.enclosingScope?.traversalDescendants.any((o) =>
+            final button = n?.enclosingScope?.traversalDescendants.any((o) =>
                     o != n &&
                     was != null &&
-                    o.rect.left >= was.right &&
                     o.rect.left < u(620) &&
-                    (o.rect.center.dy - was.center.dy).abs() <
-                        was.height / 2) ??
+                    (down
+                        ? o.rect.top >= was.bottom
+                        : o.rect.left >= was.right &&
+                            (o.rect.center.dy - was.center.dy).abs() <
+                                was.height / 2)) ??
                 false;
-            if (right) return KeyEventResult.ignored;
+            if (button) return KeyEventResult.ignored;
             _list.currentState?.focus();
             return KeyEventResult.handled;
           },

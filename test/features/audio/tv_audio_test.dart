@@ -28,6 +28,7 @@ import 'package:pileus/features/media/bloc/discovery_state.dart';
 import 'package:pileus/features/media/data/media_repository.dart';
 import 'package:pileus/features/media/my_list.dart';
 import 'package:pileus/features/media/plugin_kinds.dart';
+import 'package:pileus/shared/utils/tap_guard.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 CatalogItem _item(String id, String title,
@@ -385,6 +386,27 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(focused(), contains('Album 0'));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('album: ↓ past the last button goes to the list, where it was',
+      (tester) async {
+    // Past the guard on two pages opened in a row (TapGuard: real time).
+    await tester.runAsync(() => Future.delayed(TapGuard.window));
+    await home(tester);
+    await press(tester, down, 6);
+    await press(tester, LogicalKeyboardKey.select);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(focused(), 'Riproduci');
+    for (var i = 0; i < 4 && !focused().contains('Canzone'); i++) {
+      await press(tester, down);
+    }
+    expect(focused(), contains('Canzone numero 0'));
+    await press(tester, down, 3);
+    await press(tester, left);
+    for (var i = 0; i < 4 && !focused().contains('Canzone'); i++) {
+      await press(tester, down);
+    }
+    expect(focused(), contains('Canzone numero 3'));
   });
 
   testWidgets('artist: songs and albums as rows, buttons above',
