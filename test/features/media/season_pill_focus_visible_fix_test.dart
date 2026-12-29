@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pileus/core/di/injection.dart';
 import 'package:pileus/core/grpc/auth_interceptor.dart';
 import 'package:pileus/core/grpc/generated/media.pb.dart';
+import 'package:pileus/core/theme/app_theme.dart';
 import 'package:pileus/features/media/data/media_repository.dart';
 import 'package:pileus/features/media/presentation/widgets/series_page_layout.dart';
 import 'package:pileus/features/player/stream_warmer.dart';
@@ -91,5 +92,15 @@ void main() {
     await tester.sendKeyEvent(up);
     await tester.pump(const Duration(milliseconds: 300));
     expect(pill().border, isNot(before.border));
+  });
+
+  testWidgets('the pills have the font of the app', (tester) async {
+    await open(tester);
+    final style = tester
+        .widget<RichText>(find.descendant(
+            of: find.text('Stagione 2'), matching: find.byType(RichText)))
+        .text
+        .style!;
+    expect(style.fontFamily, AppTheme.bodyFont);
   });
 }

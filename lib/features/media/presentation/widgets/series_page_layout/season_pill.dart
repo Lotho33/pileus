@@ -101,6 +101,9 @@ class _SeasonPillState extends State<_SeasonPill> {
           child: AnimatedDefaultTextStyle(
             duration: AppScale.motion(const Duration(milliseconds: 150)),
             style: TextStyle(
+              // It replaces the page's style: without a font it was Roboto.
+              fontFamily: AppTheme.bodyFont,
+              fontFamilyFallback: AppTheme.fontFallback,
               color: widget.selected
                   ? AppTheme.textHigh
                   : (focused ? AppTheme.textHigh : AppTheme.textMid),
