@@ -13,6 +13,7 @@ import '../../features/media/data/media_repository.dart';
 import '../sdui/sport_theme.dart'
     show
         sportIcon,
+        readableOn,
         sportAccentColor,
         isLiveNow,
         liveStartAt,
@@ -24,6 +25,8 @@ import '../../features/player/source_tree.dart';
 import '../../core/motion.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
+
+const _popupBg = Color(0xFF0E0E0E);
 
 // ── Entry point ───────────────────────────────────────────────────────────────
 
@@ -145,6 +148,9 @@ class _LiveEventPopupState extends State<_LiveEventPopup> {
     final hasBadges = homeBadge.isNotEmpty && awayBadge.isNotEmpty;
     final hasPoster = poster.isNotEmpty;
     final accent = sportAccentColor(sportCat);
+    // The sport's name on its own chip.
+    final accentText = readableOn(
+        accent, Color.alphaBlend(accent.withValues(alpha: 0.18), _popupBg));
 
     // Was a flat maxWidth: 620 + fixed 80/48 inset — pixel literals, unlike
     // the rest of the app's AppScale-relative (screen-height-anchored)
@@ -167,7 +173,7 @@ class _LiveEventPopupState extends State<_LiveEventPopup> {
           constraints: BoxConstraints(maxWidth: popupMaxW),
           child: Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF0E0E0E),
+              color: _popupBg,
               borderRadius: const BorderRadius.all(Radius.circular(14)),
               border:
                   Border.all(color: accent.withValues(alpha: 0.30), width: 1),
@@ -217,12 +223,12 @@ class _LiveEventPopupState extends State<_LiveEventPopup> {
                                 children: [
                                   Icon(sportIcon(sportCat),
                                       size: AppScale.space(context, 12),
-                                      color: accent),
+                                      color: accentText),
                                   const SizedBox(width: 4),
                                   Text(
                                     sportCat.toUpperCase().replaceAll('-', ' '),
                                     style: TextStyle(
-                                        color: accent,
+                                        color: accentText,
                                         fontSize: AppScale.space(context, 14),
                                         letterSpacing: 1.0,
                                         fontWeight: FontWeight.w700),
@@ -733,8 +739,8 @@ class _SourceRowsState extends State<_SourceRows> {
                         ),
                         child: Text('MIGLIORE',
                             style: TextStyle(
-                                color: Colors.white60,
-                                fontSize: AppScale.space(context, 13),
+                                color: Colors.white,
+                                fontSize: AppScale.space(context, 15),
                                 letterSpacing: 1)),
                       ),
                   ],
