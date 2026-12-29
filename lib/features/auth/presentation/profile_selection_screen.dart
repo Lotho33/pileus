@@ -20,6 +20,7 @@ import '../../../shared/widgets/on_screen_keyboard.dart';
 import '../../../shared/widgets/pileus_spinner.dart';
 import '../../../shared/widgets/settings/dialog_action_button.dart';
 import '../../../shared/widgets/tv_focusable.dart';
+import 'widgets/change_server_dialog.dart';
 import 'widgets/profile_pin_dialog.dart';
 import '../../../shared/widgets/profile_avatar_cache.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
@@ -276,8 +277,8 @@ class _ProfileSelectionViewState extends State<_ProfileSelectionView> {
                   SizedBox(height: AppScale.space(context, 32)),
                   TvFocusable(
                     focusNode: _changeServerFn,
-                    onActivate: () =>
-                        context.read<AuthBloc>().add(const ChangeServerEvent()),
+                    // One OK too many here lost the pairing: it asks first.
+                    onActivate: () => showChangeServerDialog(context),
                     onUp: () => _fns[_focusedIndex].requestFocus(),
                     builder: (context, focused) => Text(
                       'Cambia server',
