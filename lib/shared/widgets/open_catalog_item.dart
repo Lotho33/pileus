@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
 import '../../core/grpc/clients/media_client.dart';
+import '../../core/perf_profile.dart' show tvUi;
+import '../../core/utils/media_type.dart' show isAudioMediaType;
 import 'live_event_popup.dart';
 import '../utils/tap_guard.dart';
 
@@ -25,7 +27,7 @@ void openCatalogItem(BuildContext ctx, String pluginId, CatalogItem item) {
     // blank behind a spinner until GetDetails round-trips.
     ctx.pushGuarded('/details/$pluginId/${Uri.encodeComponent(item.id)}',
         extra: item);
-  } else if (item.isDir) {
+  } else if (item.isDir && !(tvUi && isAudioMediaType(mt))) {
     ctx.pushGuarded('/browse/$pluginId/${Uri.encodeComponent(item.id)}',
         extra: item.title);
   } else {
