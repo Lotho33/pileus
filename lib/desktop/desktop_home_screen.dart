@@ -47,7 +47,13 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 /// on plugin/catalog change — same pattern as the mobile home.
 class DesktopHomeScreen extends StatefulWidget {
   final PluginInfo plugin;
-  const DesktopHomeScreen({super.key, required this.plugin});
+  // The shell holds this pane mounted in an `IndexedStack`, so neither
+  // AppLifecycleReactor.isBackgrounded nor ModalRoute.isCurrent can tell
+  // whether it is the one on screen — the shell says so (as MobileHomeScreen
+  // does), and the live refresher stops polling while it isn't.
+  final bool visible;
+  const DesktopHomeScreen(
+      {super.key, required this.plugin, this.visible = true});
 
   @override
   State<DesktopHomeScreen> createState() => _DesktopHomeScreenState();
@@ -89,6 +95,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
   void initState() {
     super.initState();
     _syncBlocs();
+    _liveRefresher.setVisible(widget.visible);
     _liveRefresher.watch(_catalogs);
   }
 
@@ -97,6 +104,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
     super.didUpdateWidget(old);
     _syncBlocs();
     if (old.plugin != widget.plugin) _liveRefresher.watch(_catalogs);
+    _liveRefresher.setVisible(widget.visible);
   }
 
   @override

@@ -232,7 +232,11 @@ class _DesktopShellState extends State<DesktopShell> {
                             child: IndexedStack(
                               index: _section.index,
                               children: [
-                                _homePane(ps, active),
+                                // Every pane stays mounted here: the home's
+                                // live-row poll has to be told when it stops
+                                // being the one on screen.
+                                _homePane(ps, active,
+                                    _section == DesktopSection.home),
                                 DesktopSearchScreen(
                                     visible: _section == DesktopSection.search,
                                     homePluginId: active?.pluginId),
@@ -275,7 +279,7 @@ class _DesktopShellState extends State<DesktopShell> {
     );
   }
 
-  Widget _homePane(PluginState ps, PluginInfo? active) {
+  Widget _homePane(PluginState ps, PluginInfo? active, bool visible) {
     if (ps is PluginLoading || ps is PluginInitial) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -299,7 +303,8 @@ class _DesktopShellState extends State<DesktopShell> {
     if (active == null) {
       return const _ErrorPane(message: 'Nessun plugin configurato sul server.');
     }
-    return DesktopHomeScreen(key: ValueKey(active.pluginId), plugin: active);
+    return DesktopHomeScreen(
+        key: ValueKey(active.pluginId), plugin: active, visible: visible);
   }
 }
 
