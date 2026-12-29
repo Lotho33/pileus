@@ -189,6 +189,11 @@ class _PlaybackViewState extends State<_PlaybackView> {
   List<SkipInterval> _skipIntervals = [];
   SkipInterval? _activeSkip;
   bool _skipDismissed = false;
+  // The profile's "autoplay" choices; _skipLeft: the seconds counted on
+  // «Salta sigla» before it skips by itself.
+  late final _autoplay = PlayerAutoplay(getIt<SettingsRepository>(),
+      enabled: !widget.args.isLive && !widget.args.isAudio);
+  int? _skipLeft;
   // The user closed the next-episode banner for this episode.
   bool _nextEpisodeDismissed = false;
 
@@ -1371,13 +1376,24 @@ class _PlaybackViewState extends State<_PlaybackView> {
         break;
       }
     }
-    if (active != _activeSkip) {
-      final wasNull = _activeSkip == null;
+    final auto = _autoSkipRuns(pos)
+        ? _autoplay.skip.tick(pos, active, _autoplay.skipIntroSec)
+        : AutoSkipTick(left: active == null ? null : _skipLeft);
+    if (auto.seekTo != null) {
+      _engine.seek(auto.seekTo!);
       setState(() {
         _activeSkip = active;
-        if (active != null) _skipDismissed = false;
+        _skipDismissed = true;
+        _skipLeft = null;
       });
-      if (active != null && wasNull) {
+    } else if (active != _activeSkip || auto.left != _skipLeft) {
+      final appeared = active != null && _activeSkip == null;
+      setState(() {
+        if (active != null && active != _activeSkip) _skipDismissed = false;
+        _activeSkip = active;
+        _skipLeft = auto.left;
+      });
+      if (appeared) {
         // Same reasoning as _openSettings(): the overlay controls may
         // already hold real focus in this scope, making the button's own
         // autofocus a no-op — push focus explicitly once it's mounted.
@@ -1403,11 +1419,19 @@ class _PlaybackViewState extends State<_PlaybackView> {
         currentSourceLabel: _currentSourceLabel,
       );
       if (hasNext && dur.inSeconds > kMinDurationForEndOfEpisodeLogicSec) {
-        final tick = nextEpisodeTick(
+        var tick = nextEpisodeTick(
             position: pos,
             duration: dur,
             skips: _skipIntervals,
-            dismissed: _nextEpisodeDismissed);
+            dismissed: _nextEpisodeDismissed,
+            nextSec: _autoplay.nextEpisodeSec);
+        if (_autoplay.arrivedAtEnd(tick)) {
+          // «Mai da solo»: the last picture stays, with the way to go on,
+          // back if it had been closed.
+          _nextEpisodeDismissed = false;
+          _engine.pause();
+          tick = const NextEpisodeTick(bannerSecs: kNextEpisodeNever);
+        }
         if (tick.bannerSecs != null) {
           final wasShown = _uiCubit.state.nextEpisodeSecs != null;
           _uiCubit.setNextEpisodeSecs(tick.bannerSecs);
@@ -1504,7 +1528,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
       title: _currentTitle ?? widget.args.showTitle,
       subtitle: (_currentTitle ?? '').isNotEmpty ? widget.args.subtitle : '',
       artworkUrl: _currentEpisodePoster(),
-      onPlay: _engine.play,
+      onPlay: _play,
       // No pause on a live (the remote's pause key is ignored too). A no-op,
       // not null: without a handler the browser pauses the <video> itself.
       onPause: widget.args.isLive ? () {} : _engine.pause,
@@ -1570,6 +1594,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
       _skipIntervals = intervals;
       _activeSkip = null;
       _skipDismissed = false;
+      _skipLeft = null;
       _autoAdvanced = false;
       _nextEpisodeDismissed = false;
       _playbackError = null;
@@ -1627,7 +1652,10 @@ class _PlaybackViewState extends State<_PlaybackView> {
       !_skipDismissed &&
       _videoStarted &&
       !(_activeSkip!.type == SkipType.ed &&
-          _uiCubit.state.nextEpisodeSecs != null);
+          _uiCubit.state.nextEpisodeSecs != null) &&
+      // «Subito» is about to skip it: no button for a moment.
+      !(_engine.playing &&
+          _autoplay.skip.skipsAtOnce(_activeSkip!, _autoplay.skipIntroSec));
 
   bool get _remoteOutroToNext =>
       _activeSkip?.type == SkipType.ed && _hasNextEpisode && !_resolvingEpisode;
@@ -1639,14 +1667,73 @@ class _PlaybackViewState extends State<_PlaybackView> {
           : _activeSkip!.label;
 
   void _remoteSkip() {
-    if (!_remoteSkipShown) return;
-    if (_remoteOutroToNext) {
-      setState(() => _skipDismissed = true);
+    if (_remoteSkipShown) _skipNow();
+  }
+
+  /// The skip button's OK, here or on the phone.
+  void _skipNow() {
+    final skip = _activeSkip;
+    if (skip == null) return;
+    final toNext = _remoteOutroToNext;
+    _dismissSkip();
+    if (toNext) {
       _goToEpisode(_currentEpisodeIndex + 1);
     } else {
-      _engine.seek(Duration(milliseconds: (_activeSkip!.end * 1000).toInt()));
-      setState(() => _skipDismissed = true);
+      _engine.seek(Duration(milliseconds: (skip.end * 1000).toInt()));
     }
+  }
+
+  /// Skipped or closed: nothing skips it by itself any more.
+  void _dismissSkip() {
+    final skip = _activeSkip;
+    if (skip != null) _autoplay.skip.settle(skip);
+    setState(() {
+      _skipDismissed = true;
+      _skipLeft = null;
+    });
+  }
+
+  /// Back while the seconds are counted: only the count goes.
+  bool _cancelAutoSkip() {
+    final skip = _activeSkip;
+    if (_skipLeft == null || skip == null || !_remoteSkipShown) return false;
+    _autoplay.skip.settle(skip);
+    setState(() => _skipLeft = null);
+    return true;
+  }
+
+  // The count follows a video that is really playing where it should: not
+  // before the resume point is reached, nor under a prompt or a held ←/→.
+  bool _autoSkipRuns(Duration pos) =>
+      pos > Duration.zero &&
+      _videoStarted &&
+      _resumeSeek.isDone &&
+      !_transitioningEpisode &&
+      !_resolvingEpisode &&
+      !_remoteSeek.active &&
+      _playbackError == null &&
+      _takeoverPrompt == null &&
+      _engine.playing &&
+      !_engine.buffering;
+
+  // Play on an episode held at its end («Mai da solo») goes on to the next
+  // one: the engine would start it over.
+  bool _playNextFromEnd() {
+    if (_engine.playing ||
+        !_hasNextEpisode ||
+        !_autoplay.heldAtEnd(_engine.position, _engine.duration)) {
+      return false;
+    }
+    _goToEpisode(_currentEpisodeIndex + 1);
+    return true;
+  }
+
+  void _play() {
+    if (!_playNextFromEnd()) _engine.play();
+  }
+
+  void _playOrPause() {
+    if (!_playNextFromEnd()) _engine.playOrPause();
   }
 
   /// Tells the phone about a change it shows (not every position tick).
@@ -1726,12 +1813,12 @@ class _PlaybackViewState extends State<_PlaybackView> {
     if (c.hasAction()) {
       switch (c.action) {
         case RemoteAction.REMOTE_PLAY:
-          if (!live) _engine.play();
+          if (!live) _play();
         case RemoteAction.REMOTE_PAUSE:
           if (!live) _engine.pause();
         case RemoteAction.REMOTE_TOGGLE:
           // A live can't pause: ⏯ is its mute, as on the remote.
-          live ? _toggleMute() : _engine.playOrPause();
+          live ? _toggleMute() : _playOrPause();
         case RemoteAction.REMOTE_STOP:
           _exitPlayer();
         case RemoteAction.REMOTE_SKIP:
@@ -2003,6 +2090,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
     _skipIntervals = const [];
     _activeSkip = null;
     _skipDismissed = false;
+    _skipLeft = null;
+    _autoplay.newEpisode();
   }
 
   // ── Input ──────────────────────────────────────────────────────────────────
@@ -2206,6 +2295,12 @@ class _PlaybackViewState extends State<_PlaybackView> {
     }
   }
 
+  static final _playKeys = {
+    LogicalKeyboardKey.space,
+    LogicalKeyboardKey.mediaPlay,
+    LogicalKeyboardKey.mediaPlayPause,
+  };
+
   static final _seekKeys = {
     LogicalKeyboardKey.arrowLeft,
     LogicalKeyboardKey.arrowRight,
@@ -2275,9 +2370,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
     // take ←/→/OK); otherwise the hidden-controls keys are ours. Not
     // node.hasPrimaryFocus: once the overlay is excluded, focus settles on
     // the route's scope rather than back on this node.
-    final promptUp =
-        (_activeSkip != null && !_skipDismissed && _videoStarted) ||
-            _uiCubit.state.nextEpisodeSecs != null;
+    final promptUp = _remoteSkipShown || _uiCubit.state.nextEpisodeSecs != null;
     final hiddenAndOurs = !_uiCubit.state.overlayVisible && !promptUp;
     final loading = !widget.args.isLive &&
         _isLoadingFor(context.read<PlaybackBloc>().state, _uiCubit.state);
@@ -2305,6 +2398,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
         _closeSettings();
         return KeyEventResult.handled;
       }
+      if (!blocked && _cancelAutoSkip()) return KeyEventResult.handled;
       final playing = _engine.playing && _videoStarted;
       if (_uiCubit.state.overlayVisible && playing && !blocked && !loading) {
         _uiCubit.hideOverlay();
@@ -2346,6 +2440,12 @@ class _PlaybackViewState extends State<_PlaybackView> {
       return KeyEventResult.ignored;
     }
 
+    // At the end of the file the banner holds focus, and ⏯ would only show
+    // the controls.
+    if (_playKeys.contains(key) && _playNextFromEnd()) {
+      return KeyEventResult.handled;
+    }
+
     if (hiddenAndOurs && !widget.args.isLive && _videoStarted) {
       if (_seekKeys.contains(key)) {
         if (!loading) _stepRemoteSeek(key);
@@ -2354,7 +2454,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
       if (_okKeys.contains(key) ||
           key == LogicalKeyboardKey.space ||
           key == LogicalKeyboardKey.mediaPlayPause) {
-        if (!loading) _engine.playOrPause();
+        if (!loading) _playOrPause();
         _revealOverlay();
         return KeyEventResult.handled;
       }
@@ -2377,7 +2477,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
     switch (key) {
       case LogicalKeyboardKey.space:
       case LogicalKeyboardKey.mediaPlayPause:
-        if (!widget.args.isLive && !loading) _engine.playOrPause();
+        if (!widget.args.isLive && !loading) _playOrPause();
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowRight:
       // A TV remote's dedicated fast-forward button (see
@@ -2620,6 +2720,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                 : PlayerOverlay(
                                     key: _overlayKey,
                                     engine: _engine,
+                                    onPlayPause: _playOrPause,
                                     title: _currentTitle,
                                     episodeIndex: _currentEpisodeIndex,
                                     episodeCount: _currentEpisodeList.length,
@@ -2747,12 +2848,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                     ),
 
                   // ── Skip button ───────────────────────────────────────
-                  if (_activeSkip != null &&
-                      !_skipDismissed &&
-                      _videoStarted &&
-                      // The countdown banner already offers "Vai subito".
-                      !(_activeSkip!.type == SkipType.ed &&
-                          _uiCubit.state.nextEpisodeSecs != null))
+                  if (_remoteSkipShown)
                     Builder(builder: (_) {
                       // On the ending/outro, if there's a next episode, this
                       // becomes "jump to next episode" instead of "skip to
@@ -2768,23 +2864,12 @@ class _PlaybackViewState extends State<_PlaybackView> {
                           key: _skipIntroKey,
                           label: outroToNext
                               ? 'Prossimo episodio'
-                              : _activeSkip!.label,
+                              : skipLabel(_activeSkip!, _skipLeft),
                           icon: outroToNext
                               ? Icons.skip_next_rounded
                               : Icons.fast_forward_rounded,
-                          onSkip: () {
-                            if (outroToNext) {
-                              setState(() => _skipDismissed = true);
-                              _goToEpisode(_currentEpisodeIndex + 1);
-                            } else {
-                              _engine.seek(Duration(
-                                  milliseconds:
-                                      (_activeSkip!.end * 1000).toInt()));
-                              setState(() => _skipDismissed = true);
-                            }
-                          },
-                          onDismiss: () =>
-                              setState(() => _skipDismissed = true),
+                          onSkip: _skipNow,
+                          onDismiss: _dismissSkip,
                           // Reveal the overlay first — the seek bar is inside
                           // ExcludeFocus while it's hidden, so a bare
                           // requestFocus would land nowhere.

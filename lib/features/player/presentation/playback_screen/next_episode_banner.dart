@@ -61,7 +61,7 @@ class _NextEpisodeBannerState extends State<_NextEpisodeBanner> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Prossimo episodio in ${widget.secsRemaining}s',
+            nextEpisodeBannerTitle(widget.secsRemaining),
             style: const TextStyle(
                 color: Colors.white54, fontSize: 13, letterSpacing: 0.3),
           ),

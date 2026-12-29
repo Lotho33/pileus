@@ -387,7 +387,8 @@ class PlayerOverlayState extends State<PlayerOverlay> {
                             semantic: playing ? 'Pausa' : 'Riproduci',
                             onPressed: widget.loading
                                 ? () {}
-                                : widget.engine.playOrPause),
+                                : widget.onPlayPause ??
+                                    widget.engine.playOrPause),
                         gap,
                         rowButton(_skipFwdFn,
                             label: '+10',

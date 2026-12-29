@@ -72,6 +72,9 @@ class PlayerOverlay extends StatefulWidget {
   final bool buffering;
   final double bufferingPercent;
 
+  // Play/pause, when it is more than the engine's own.
+  final VoidCallback? onPlayPause;
+
   // True only while the overlay is actually on screen. When false the
   // position/duration StreamBuilders below stop subscribing — otherwise the
   // seek bar's Column (CustomPaint + two formatted-time Text widgets)
@@ -83,6 +86,7 @@ class PlayerOverlay extends StatefulWidget {
     super.key,
     required this.engine,
     required this.onBack,
+    this.onPlayPause,
     required this.onOpenSettings,
     this.onOpenInfo,
     this.title,
