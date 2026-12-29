@@ -3,6 +3,8 @@ import 'package:grpc/grpc.dart';
 import 'package:pileus/core/grpc/auth_interceptor.dart';
 import 'package:pileus/core/grpc/clients/media_client.dart'
     show
+        CatalogItem,
+        DetailsResponse,
         ResolveResponse,
         ResolveStreamEvent,
         StreamSource,
@@ -295,4 +297,84 @@ void main() {
       // FAILED_PRECONDITION does.
     }, timeout: const Timeout(Duration(seconds: 10)));
   });
+
+  group('a stored stream id that no longer resolves', () {
+    Future<(_Titles, PlaybackState)> resume(String id, ResumeOf of,
+        {Map<String, String> items = const {}}) async {
+      final repo = _Titles(items, prefs, AuthInterceptor());
+      final bloc = PlaybackBloc(repo);
+      addTearDown(bloc.close);
+      bloc.add(SelectStreamEvent(
+          pluginId: 'p', streamId: id, startPositionSec: 42, resumeOf: of));
+      final end = await bloc.stream.firstWhere((s) =>
+          s is PlaybackReady || s is PlaybackFailed || s is PlaybackRetrying);
+      await Future<void>.delayed(Duration.zero);
+      return (repo, end);
+    }
+
+    test('a movie: its own id from the plugin, and the old row goes', () async {
+      final (repo, end) = await resume('film-old', const ResumeOf(),
+          items: {'film-old': 'film'});
+      expect((end as PlaybackReady).streamId, 'film-ita');
+      expect(end.sourceLabel, 'Italiano');
+      expect(repo.asked, ['film-old', 'film-ita']);
+      expect(repo.deleted, ['film-old']);
+    });
+
+    test('still one of its versions: a real failure, no other language',
+        () async {
+      final (repo, end) = await resume('film-sub', const ResumeOf(),
+          items: {'film-sub': 'film'});
+      expect(end, isA<PlaybackRetrying>());
+      expect(repo.asked, ['film-sub']);
+      expect(repo.deleted, isEmpty);
+    });
+
+    test('a plugin that hands the stream id back has said nothing', () async {
+      final (repo, end) = await resume('film-old', const ResumeOf(),
+          items: {'film-old': 'film-old'});
+      expect(end, isA<PlaybackRetrying>());
+      expect(repo.asked, ['film-old']);
+    });
+  });
+}
+
+/// Movies with two versions each; only "…-ita" plays. [items]: what
+/// GetDetails answers for a stream id.
+class _Titles extends MediaRepository {
+  _Titles(this.items, super.prefs, super.interceptor);
+  final Map<String, String> items;
+  final asked = <String>[];
+  final deleted = <String>[];
+
+  @override
+  Future<DetailsResponse> getDetails(String pluginId, String mediaId,
+          {bool urgent = false, bool fresh = false}) async =>
+      DetailsResponse(item: CatalogItem(id: items[mediaId]));
+
+  @override
+  Future<StreamsResponse> getStreams(String pluginId, String mediaId) async =>
+      StreamsResponse(sources: [
+        StreamSource(id: '$mediaId-ita', label: 'Italiano'),
+        StreamSource(id: '$mediaId-sub', label: 'Giapponese (Sub ITA)'),
+      ]);
+
+  @override
+  Stream<ResolveStreamEvent> resolveStream(String pluginId, String streamId,
+      {double startPositionSec = 0, bool takeOver = false}) {
+    expect(startPositionSec, 42);
+    asked.add(streamId);
+    return streamId.endsWith('-ita')
+        ? Stream.value(_resultEvent('http://x/1.m3u8'))
+        : Stream.error(const GrpcError.notFound('gone'));
+  }
+
+  @override
+  Future<bool> deleteProgress(
+      {required String providerID,
+      required String playableID,
+      bool queueOffline = true}) async {
+    deleted.add(playableID);
+    return true;
+  }
 }

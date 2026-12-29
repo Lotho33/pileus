@@ -95,6 +95,7 @@ class MobilePlaybackScreen extends StatelessWidget {
           bloc.add(SelectStreamEvent(
               pluginId: pluginId,
               streamId: direct,
+              resumeOf: args.resumeOf,
               startPositionSec: startPositionSec,
               takeOver: args.takeOver));
         } else {
@@ -678,6 +679,10 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     if (s.streamId.isNotEmpty) {
       _curStreamId = s.streamId;
       _progress.mediaId = s.streamId;
+    }
+    if (s.sourceLabel.isNotEmpty) {
+      _curSourceLabel = s.sourceLabel;
+      _progress.args = _currentArgs(seekTo: _progress.args.seekTo);
     }
     _ensureEngineInitialized();
     _skipIntervals = parseSkipTimes(s.extra['skip_times']);

@@ -2,6 +2,17 @@ import 'package:equatable/equatable.dart';
 
 import '../engine/stream_format.dart';
 
+/// The title a stored stream id (a Continue Watching row) belongs to: lets
+/// the bloc find the title again when that id no longer resolves.
+class ResumeOf extends Equatable {
+  final String parentId; // '' for a movie
+  final String title;
+  final int seasonNumber;
+  const ResumeOf({this.parentId = '', this.title = '', this.seasonNumber = 0});
+  @override
+  List<Object?> get props => [parentId, title, seasonNumber];
+}
+
 abstract class PlaybackEvent extends Equatable {
   const PlaybackEvent();
   @override
@@ -55,14 +66,33 @@ class SelectStreamEvent extends PlaybackEvent {
   // playback lease to this device instead of failing again. Never set by
   // the normal resolve path.
   final bool takeOver;
+
+  /// Set on a launch with a stored id — see [ResumeOf].
+  final ResumeOf? resumeOf;
+
+  /// Set by the bloc on the version it falls back to: its label, and the
+  /// stored id it stands in for.
+  final String sourceLabel;
+  final String replaces;
   const SelectStreamEvent({
     required this.pluginId,
     required this.streamId,
     this.startPositionSec = 0,
     this.takeOver = false,
+    this.resumeOf,
+    this.sourceLabel = '',
+    this.replaces = '',
   });
   @override
-  List<Object?> get props => [pluginId, streamId, startPositionSec, takeOver];
+  List<Object?> get props => [
+        pluginId,
+        streamId,
+        startPositionSec,
+        takeOver,
+        resumeOf,
+        sourceLabel,
+        replaces
+      ];
 }
 
 /// Offline-downloads playback (see PlaybackArgs.directUrl's doc) — no

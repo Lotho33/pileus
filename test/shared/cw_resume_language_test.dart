@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:grpc/grpc.dart' show GrpcError;
 import 'package:pileus/core/di/injection.dart' show getIt;
 import 'package:pileus/core/grpc/auth_interceptor.dart';
 import 'package:pileus/core/grpc/generated/media.pb.dart'
@@ -15,6 +16,8 @@ import 'package:pileus/core/grpc/generated/media.pb.dart'
         BrowseResponse,
         DetailsResponse,
         EpisodeInfo,
+        ResolveResponse,
+        ResolveStreamEvent,
         StreamSource,
         StreamsResponse;
 import 'package:pileus/desktop/desktop_playback_screen.dart';
@@ -174,8 +177,18 @@ class _Repo extends Fake implements MediaRepository {
   /// The stream ids Continue Watching was told, in order.
   static final saved = <String>[];
 
-  /// The episode list, held back until completed.
-  Completer<void>? list;
+  /// (stream id, start) of every resolve.
+  static final resolved = <(String, double)>[];
+
+  @override
+  Stream<ResolveStreamEvent> resolveStream(String pluginId, String streamId,
+      {double startPositionSec = 0, bool takeOver = false}) {
+    resolved.add((streamId, startPositionSec));
+    return '::'.allMatches(streamId).length == 1
+        ? Stream.value(ResolveStreamEvent(
+            result: ResolveResponse(resolvedUrl: 'http://x/1.m3u8')))
+        : Stream.error(const GrpcError.notFound('stream not resolved'));
+  }
 
   @override
   void releasePlayback() {}
@@ -192,7 +205,6 @@ class _Repo extends Fake implements MediaRepository {
   Future<BrowseResponse> browse(
       String pluginId, String parentId, String childId,
       {bool cache = false}) async {
-    await list?.future;
     return BrowseResponse(episodes: [
       EpisodeInfo(id: 'e1', title: 'Uno', episodeNumber: 1, seasonNumber: 1),
       EpisodeInfo(id: 'e2', title: 'Due', episodeNumber: 2, seasonNumber: 1),
@@ -227,6 +239,7 @@ void main() {
     _Bloc.seen.clear();
     _Bloc.hold = false;
     _Repo.saved.clear();
+    _Repo.resolved.clear();
     clearPlaybackEpisodeCache();
     final prefs = await SharedPreferences.getInstance();
     await getIt.reset();
@@ -347,6 +360,26 @@ void main() {
         expect(engine.playing, isFalse);
         expect(_Repo.saved.skip(saves), isEmpty,
             reason: 'nor written down as the new version');
+        await close(tester);
+      });
+
+      testWidgets('a stored version that is gone: the episode, same position',
+          (tester) async {
+        getIt.unregister<PlaybackBloc>();
+        getIt.registerFactory<PlaybackBloc>(
+            () => PlaybackBloc(getIt<MediaRepository>()));
+        await resume(tester, 'e1::sub::ita');
+        // A resolve's stream is torn down outside the fake clock: two here.
+        for (var i = 0; i < 2; i++) {
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 50)));
+          await settle(tester);
+        }
+        expect(_Repo.resolved, [('e1::sub::ita', 100.0), ('e1::ita', 100.0)]);
+        expect(engine.opens.single, const Duration(seconds: 100));
+        await at(tester, 101);
+        await tester.pump(const Duration(seconds: 16));
+        expect(_Repo.saved.toSet(), {'e1::ita'});
         await close(tester);
       });
 

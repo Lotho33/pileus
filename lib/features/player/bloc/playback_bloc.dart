@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/grpc/clients/media_client.dart' show ResolveResponse;
+import '../../../core/grpc/clients/media_client.dart'
+    show ResolveResponse, StreamSource;
 import '../../../core/grpc/grpc_errors.dart';
 import '../../../core/utils/metrics.dart';
 import '../../../core/utils/perf_log.dart';
 import '../../../features/media/data/media_repository.dart';
+import '../playback_episode_list.dart';
 import '../source_preference.dart';
 import 'playback_event.dart';
 import 'playback_state.dart';
@@ -16,6 +18,7 @@ const _retryDelays = [
   Duration(seconds: 10)
 ];
 const _resolveStreamTimeout = Duration(seconds: 30);
+const _replacementTimeout = Duration(seconds: 15);
 
 class PlaybackBloc extends Bloc<PlaybackEvent, PlaybackState> {
   final MediaRepository _repo;
@@ -89,6 +92,69 @@ class PlaybackBloc extends Bloc<PlaybackEvent, PlaybackState> {
       emit(PlaybackFailed(grpcMessage(e)));
     }
   }
+
+  /// The version to play when a stored stream id doesn't resolve: the title
+  /// is asked for its versions again, by its own id, and the usual rule
+  /// chooses. [known] is false when that couldn't be asked. No source when
+  /// the title still lists the stored one: a real failure, and moving to
+  /// another language by itself would be a surprise.
+  Future<({bool known, StreamSource? source})> _replacementFor(
+      SelectStreamEvent event, ResumeOf of) async {
+    try {
+      var item = '';
+      if (of.parentId.isNotEmpty) {
+        final target = episodeMatchKey(of.title);
+        final eps = await resolvePlaybackEpisodes(_repo,
+                pluginId: event.pluginId,
+                parentId: of.parentId,
+                target: target,
+                seasonNumber: of.seasonNumber,
+                cancelled: () => isClosed) ??
+            const [];
+        final i = matchPlaybackEpisode(eps,
+            currentId: event.streamId, target: target);
+        if (i >= 0) item = eps[i].id;
+      } else {
+        // A row knows only the stream of a movie: the plugin says which.
+        item = (await _repo.getDetails(event.pluginId, event.streamId)).item.id;
+        if (item == event.streamId) item = ''; // it only gave it back
+      }
+      if (item.isEmpty) return (known: true, source: null);
+      final sources = (await _repo.getStreams(event.pluginId, item)).sources;
+      if (sources.isEmpty || sources.any((s) => s.id == event.streamId)) {
+        return (known: true, source: null);
+      }
+      return (
+        known: true,
+        source: choosePlaySource(sources,
+            pluginId: event.pluginId, seriesId: of.parentId)
+      );
+    } catch (_) {
+      return (known: false, source: null);
+    }
+  }
+
+  /// True when another version is on its way in place of [event]'s.
+  Future<bool> _fallBack(SelectStreamEvent event, ResumeOf of) async {
+    final r = await _replacementFor(event, of).timeout(_replacementTimeout,
+        onTimeout: () => (known: false, source: null));
+    if (r.known) _resumeChecked = true;
+    final source = r.source;
+    if (source == null || isClosed) return false;
+    perf('bloc: stored stream gone → ${source.id}');
+    add(SelectStreamEvent(
+        pluginId: event.pluginId,
+        streamId: source.id,
+        startPositionSec: event.startPositionSec,
+        takeOver: event.takeOver,
+        sourceLabel: source.label,
+        // A series' row is replaced by the server on the next save.
+        replaces: of.parentId.isEmpty ? event.streamId : ''));
+    return true;
+  }
+
+  /// The title has answered about the stored id: not asked again.
+  bool _resumeChecked = false;
 
   Future<void> _onSelectStream(
       SelectStreamEvent event, Emitter<PlaybackState> emit) async {
@@ -185,6 +251,10 @@ class PlaybackBloc extends Bloc<PlaybackEvent, PlaybackState> {
           debugPrint('[player] resolveStream attempt $attempt failed: $e');
         }
         lastError = e;
+        final of = event.resumeOf;
+        if (of != null && !_resumeChecked && !isUnavailable(e)) {
+          if (await _fallBack(event, of)) return;
+        }
         continue;
       }
       if (resolved == null || resolved.resolvedUrl.isEmpty) {
@@ -197,6 +267,9 @@ class PlaybackBloc extends Bloc<PlaybackEvent, PlaybackState> {
         // still retried by the catch above.
         perf('bloc: resolve closed with no result (attempt $attempt) '
             '→ PlaybackFailed');
+        final of = event.resumeOf;
+        if (of != null && !_resumeChecked && await _fallBack(event, of)) return;
+        if (isClosed) return;
         emit(const PlaybackFailed('Stream non disponibile: URL non risolto.'));
         return;
       }
@@ -212,9 +285,18 @@ class PlaybackBloc extends Bloc<PlaybackEvent, PlaybackState> {
         httpHeaders: resolved.httpHeaders,
         extra: Map<String, String>.from(resolved.extra),
         streamId: event.streamId,
+        sourceLabel: event.sourceLabel,
       ));
+      // The movie's old row would stay next to the new one, never playing.
+      if (event.replaces.isNotEmpty) {
+        _repo
+            .deleteProgress(
+                providerID: event.pluginId, playableID: event.replaces)
+            .ignore();
+      }
       return;
     }
+    if (isClosed) return;
     perf('bloc: PlaybackFailed $lastError');
     emit(PlaybackFailed(grpcMessage(lastError!)));
   }

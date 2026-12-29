@@ -114,6 +114,7 @@ class PlaybackScreen extends StatelessWidget {
           bloc.add(SelectStreamEvent(
               pluginId: pluginId,
               streamId: args.directStreamId!,
+              resumeOf: args.resumeOf,
               startPositionSec: startPositionSec,
               takeOver: args.takeOver));
         } else {

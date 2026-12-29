@@ -267,6 +267,7 @@ class WebPlaybackScreen extends StatelessWidget {
           bloc.add(SelectStreamEvent(
               pluginId: pluginId,
               streamId: direct,
+              resumeOf: args.resumeOf,
               startPositionSec: startPositionSec,
               takeOver: args.takeOver));
         } else {
@@ -923,6 +924,7 @@ class _ViewState extends State<_View> {
     if (_opened) return;
     _opened = true;
     if (s.streamId.isNotEmpty) _curStreamId = s.streamId;
+    if (s.sourceLabel.isNotEmpty) _curSourceLabel = s.sourceLabel;
     unawaited(_loadLanguages());
     // The new stream is confirmed resolved and about to attach — the
     // transition started by _openEpisode is over, heartbeat/dispose saves

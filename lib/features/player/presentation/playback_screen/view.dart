@@ -2560,6 +2560,9 @@ class _PlaybackViewState extends State<_PlaybackView> {
           if (state is PlaybackReady) {
             perf('screen: got PlaybackReady → _startPlayback');
             if (state.streamId.isNotEmpty) _currentStreamId = state.streamId;
+            if (state.sourceLabel.isNotEmpty) {
+              _currentSourceLabel = state.sourceLabel;
+            }
             _startPlayback(state.resolvedUrl, state.httpHeaders, state.extra,
                 format: state.format);
           }

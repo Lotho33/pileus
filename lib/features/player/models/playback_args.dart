@@ -1,4 +1,5 @@
 import '../../../core/utils/media_type.dart';
+import '../bloc/playback_event.dart' show ResumeOf;
 import '../engine/stream_format.dart';
 
 class PlaybackArgs {
@@ -8,6 +9,12 @@ class PlaybackArgs {
   final bool isMusic;
   final bool isLive;
   final String? directStreamId;
+
+  /// What [directStreamId] is a version of, for when it no longer resolves.
+  ResumeOf? get resumeOf => isLive
+      ? null
+      : ResumeOf(
+          parentId: parentId, title: title ?? '', seasonNumber: seasonNumber);
   // Offline-downloads playback (mycelium-contract "Offline downloads"): when
   // set, the player opens this URL directly and skips GetStreams/
   // ResolveStream entirely — see PlaybackBloc's UseDirectUrlEvent. epPluginId/

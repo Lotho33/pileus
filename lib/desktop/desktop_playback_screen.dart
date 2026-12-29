@@ -88,6 +88,7 @@ class DesktopPlaybackScreen extends StatelessWidget {
           bloc.add(SelectStreamEvent(
               pluginId: pluginId,
               streamId: direct,
+              resumeOf: args.resumeOf,
               startPositionSec: startPositionSec));
         } else {
           bloc.add(InitializeVideoEvent(
@@ -665,6 +666,10 @@ class _ViewState extends State<_View> with WindowListener {
     if (s.streamId.isNotEmpty) {
       _curStreamId = s.streamId;
       _progress.mediaId = s.streamId;
+    }
+    if (s.sourceLabel.isNotEmpty) {
+      _curSourceLabel = s.sourceLabel;
+      _progress.args = _currentArgs(seekTo: _progress.args.seekTo);
     }
     // Fires for both the very first stream and every subsequent episode
     // (see _openEpisode's cold path, which dispatches SelectStreamEvent and
