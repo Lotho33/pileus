@@ -5,6 +5,11 @@ import '../../../../core/theme/app_scale.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/tv_focusable.dart';
 
+/// How far off the bottom the TV player puts it, in screen heights: clear of
+/// the controls' bar at every density. At 0.11 it covered the time left at
+/// the end of the bar.
+const kSkipButtonBottom = 0.23;
+
 class SkipIntroButton extends StatefulWidget {
   final String label;
   final IconData icon;

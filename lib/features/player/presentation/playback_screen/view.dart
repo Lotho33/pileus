@@ -2751,7 +2751,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                           !_resolvingEpisode;
                       return Positioned(
                         right: sz.width * 0.025,
-                        bottom: sz.height * 0.11,
+                        bottom: sz.height * kSkipButtonBottom,
                         child: SkipIntroButton(
                           key: _skipIntroKey,
                           label: outroToNext
