@@ -1097,6 +1097,10 @@ class _ViewState extends State<_View> with WindowListener {
     final old = _curStreamId;
     if (src.id == old) return;
     final at = _lastPos.inSeconds;
+    // Silent while the new version resolves; nothing to save meanwhile
+    // (_transitioningEpisode, cleared when it opens or fails).
+    _transitioningEpisode = true;
+    _engine.pause();
     _curStreamId = src.id;
     _curSourceLabel = src.label;
     SourceMemory.remember(

@@ -2053,6 +2053,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     if (id == _curStreamId) return;
     _liveFailover?.switchedTo(id);
     _errorGrace.cancel();
+    _engine.pause(); // not the old channel's sound under the loading
     _curStreamId = id;
     if (i < widget.args.liveSourceLabels.length) {
       _curSourceLabel = widget.args.liveSourceLabels[i];
@@ -2095,6 +2096,10 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
     final old = _curStreamId;
     if (src.id == old) return;
     final at = _lastPos.inSeconds;
+    // Silent while the new version resolves; nothing to save meanwhile
+    // (_transitioningEpisode, cleared when it opens or fails).
+    _transitioningEpisode = true;
+    _engine.pause();
     _curStreamId = src.id;
     _curSourceLabel = src.label;
     SourceMemory.remember(

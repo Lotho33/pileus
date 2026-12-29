@@ -610,6 +610,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
   void _switchLiveSourceTo(String srcId) {
     _liveFailover?.switchedTo(srcId);
     _errorGrace.cancel();
+    _engine.pause(); // not the old channel's sound under the loading
     setState(() {
       _pendingErrorText = null;
       _playbackError = null;
@@ -2170,6 +2171,10 @@ class _PlaybackViewState extends State<_PlaybackView> {
     final old = _currentStreamId;
     if (src.id == old) return;
     final at = _lastEnginePos.inSeconds;
+    // Silent while the new version resolves; nothing to save meanwhile
+    // (_transitioningEpisode, cleared when it opens or fails).
+    _transitioningEpisode = true;
+    _engine.pause();
     _forgetInterruption();
     _closeSettings();
     _currentStreamId = src.id;

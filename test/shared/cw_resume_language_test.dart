@@ -172,7 +172,7 @@ class _Plugins extends Fake implements PluginBloc {
 
 class _Repo extends Fake implements MediaRepository {
   /// The stream ids Continue Watching was told, in order.
-  final saved = <String>[];
+  static final saved = <String>[];
 
   /// The episode list, held back until completed.
   Completer<void>? list;
@@ -226,6 +226,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     _Bloc.seen.clear();
     _Bloc.hold = false;
+    _Repo.saved.clear();
     clearPlaybackEpisodeCache();
     final prefs = await SharedPreferences.getInstance();
     await getIt.reset();
@@ -272,17 +273,19 @@ void main() {
   ]) {
     group(name, () {
       /// As continueWatchingPlayerExtra sends it: no episode list.
-      Future<void> resume(WidgetTester tester, String stream) async {
+      Future<void> resume(WidgetTester tester, String stream,
+          {Map<String, dynamic>? live}) async {
         tester.view.physicalSize = const Size(1280, 720);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        final extra = <String, dynamic>{
-          'streamId': stream,
-          'pluginId': 'p',
-          'parentId': 'serie',
-          'title': 'Uno',
-          'seekTo': 100,
-        };
+        final extra = live ??
+            <String, dynamic>{
+              'streamId': stream,
+              'pluginId': 'p',
+              'parentId': 'serie',
+              'title': 'Uno',
+              'seekTo': 100,
+            };
         await tester.pumpWidget(MaterialApp.router(
           routerConfig:
               GoRouter(initialLocation: '/', initialExtra: extra, routes: [
@@ -305,6 +308,9 @@ void main() {
             await tester.tapAt(const Offset(300, 200));
             await settle(tester);
           }
+          // The double-tap guard is on the clock, and outlives a test.
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 700)));
           await tester.tap(find.byIcon(Icons.tune_rounded));
         }
         await settle(tester);
@@ -325,6 +331,51 @@ void main() {
         expect(_Bloc.seen.last.startPositionSec, 101);
         await close(tester);
       });
+
+      testWidgets('the old version is silent while the new one resolves',
+          (tester) async {
+        await resume(tester, 'e1::sub');
+        await at(tester, 101);
+        await openMenu(tester);
+        _Bloc.hold = true;
+        final opens = engine.opens.length;
+        final saves = _Repo.saved.length;
+        await tester.tap(find.text('Italiano (Doppiato)'));
+        await settle(tester);
+        expect(_Bloc.seen.last.streamId, 'e1::ita');
+        expect(engine.opens, hasLength(opens), reason: 'still resolving');
+        expect(engine.playing, isFalse);
+        expect(_Repo.saved.skip(saves), isEmpty,
+            reason: 'nor written down as the new version');
+        await close(tester);
+      });
+
+      // The computer has no source list of its own on a live channel.
+      if (name != 'computer') {
+        testWidgets('live: the old source is silent too', (tester) async {
+          await resume(tester, 'a::1', live: const {
+            'isLive': true,
+            'title': 'Canale',
+            'streamId': 'a::1',
+            'liveSources': ['a::1', 'a::2'],
+            'liveSourceLabels': ['Prima', 'Seconda'],
+          });
+          await at(tester, 5);
+          _Bloc.hold = true;
+          if (name == 'TV') {
+            tester
+                .widget<PlayerLiveOverlay>(find.byType(PlayerLiveOverlay))
+                .onSwitchSource('a::2', 'Seconda');
+          } else {
+            await openMenu(tester);
+            await tester.tap(find.text('Seconda'));
+          }
+          await settle(tester);
+          expect(_Bloc.seen.last.streamId, 'a::2');
+          expect(engine.playing, isFalse);
+          await close(tester);
+        });
+      }
     });
   }
 }
