@@ -279,8 +279,11 @@ class _EpisodeTileRowState extends State<_EpisodeTileRow> {
                     children: [
                       // Flexible: on a tile shorter than the fonts' floors
                       // the lines get clipped, never an overflow.
+                      // Room by the two lines' heights: in equal halves the
+                      // title's «g» and «p» were cut off.
                       if (item.title.isNotEmpty)
                         Flexible(
+                          flex: 7,
                           child: Text(
                             item.title,
                             style: TextStyle(
@@ -302,26 +305,24 @@ class _EpisodeTileRowState extends State<_EpisodeTileRow> {
                           item.plot.isNotEmpty ||
                           kind.isNotEmpty)
                         Flexible(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text.rich(
-                              episodeMetaSpan(
-                                [
-                                  if (item.duration > 0) '${item.duration} min',
-                                  if (item.plot.isNotEmpty)
-                                    item.plot.replaceAll('\n', ' ').trim(),
-                                ],
-                                kind: kind,
-                                kindAt: item.duration > 0 ? 1 : 0,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color:
-                                      focused ? Colors.white70 : Colors.white54,
-                                  fontSize: epDurFs,
-                                  height: 1.0),
+                          flex: 5,
+                          child: Text.rich(
+                            episodeMetaSpan(
+                              [
+                                if (item.duration > 0) '${item.duration} min',
+                                if (item.plot.isNotEmpty)
+                                  item.plot.replaceAll('\n', ' ').trim(),
+                              ],
+                              kind: kind,
+                              kindAt: item.duration > 0 ? 1 : 0,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color:
+                                    focused ? Colors.white70 : Colors.white54,
+                                fontSize: epDurFs,
+                                height: 1.2),
                           ),
                         ),
                     ],
