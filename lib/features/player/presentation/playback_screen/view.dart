@@ -1300,6 +1300,9 @@ class _PlaybackViewState extends State<_PlaybackView> {
   // landed or falls back to seeking, per its own doc.
 
   void _maybeResumeSeek(Duration pos) {
+    // Not the last ticks of the version being left: already past the target,
+    // they passed for the resume landed, and the new one opened from 0.
+    if (!_playbackReady) return;
     _resumeSeek.onPosition(pos, _engine.seek);
   }
 

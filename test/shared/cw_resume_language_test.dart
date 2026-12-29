@@ -59,8 +59,8 @@ class _Engine extends ChangeNotifier implements PlayerEngine {
     notifyListeners();
   }
 
-  void at(num sec) {
-    playing = true;
+  void at(num sec, {bool playing = true}) {
+    this.playing = playing;
     position = Duration(milliseconds: (sec * 1000).round());
     positions.add(position);
     notifyListeners();
@@ -148,12 +148,13 @@ class _Engine extends ChangeNotifier implements PlayerEngine {
 class _Bloc extends Bloc<PlaybackEvent, PlaybackState> implements PlaybackBloc {
   static final seen = <SelectStreamEvent>[];
   static bool hold = false;
+  static var release = Completer<void>();
   _Bloc() : super(const PlaybackInitial()) {
-    on<PlaybackEvent>((e, emit) {
+    on<PlaybackEvent>((e, emit) async {
       if (e is! SelectStreamEvent) return;
       seen.add(e);
       emit(const ResolvingMediaStream());
-      if (hold) return;
+      if (hold) await release.future;
       emit('::'.allMatches(e.streamId).length == 1
           ? PlaybackReady(
               resolvedUrl: 'http://x/1.m3u8',
@@ -351,6 +352,7 @@ void main() {
         await at(tester, 101);
         await openMenu(tester);
         _Bloc.hold = true;
+        _Bloc.release = Completer<void>(); // in the test's zone
         final opens = engine.opens.length;
         final saves = _Repo.saved.length;
         await tester.tap(find.text('Italiano (Doppiato)'));
@@ -360,6 +362,13 @@ void main() {
         expect(engine.playing, isFalse);
         expect(_Repo.saved.skip(saves), isEmpty,
             reason: 'nor written down as the new version');
+        // Its last tick, on its way when it was paused.
+        engine.at(101.4, playing: false);
+        await tester.pump();
+        _Bloc.release.complete();
+        await settle(tester);
+        expect(engine.opens.last, const Duration(seconds: 101),
+            reason: 'from where the old one was');
         await close(tester);
       });
 
