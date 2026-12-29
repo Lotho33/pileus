@@ -666,9 +666,8 @@ class _ViewState extends State<_View> with WindowListener {
     await _engine.open(s.resolvedUrl,
         headers: s.httpHeaders,
         startPosition: _progress.pendingStartPosition,
-        format: widget.args.isAudio
-            ? s.format.forAudio(s.resolvedUrl)
-            : s.format);
+        format:
+            widget.args.isAudio ? s.format.forAudio(s.resolvedUrl) : s.format);
     _progress.markStarted(_engine);
     // The cold path's counterpart to the warm path's own clear in
     // _openEpisode — this is the "new stream confirmed open" signal for
@@ -920,7 +919,13 @@ class _ViewState extends State<_View> with WindowListener {
         _curYear = (details != null && details.item.year > 0)
             ? details.item.year
             : null;
+        // Not the outgoing episode's markers and picture while this one is
+        // on its way: a stopped engine is back at 0:00.
+        _skipIntervals = const [];
+        _activeSkip = null;
+        _skipDismissed = false;
         _opened = false;
+        _started = false;
         _resolvingEpisode = false;
         _autoAdvanced = false;
         _nextEpisodeDismissed = false;

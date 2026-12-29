@@ -1879,6 +1879,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
             : widget.args.year;
         _currentDurationSeconds = prefetched.durationSeconds;
         _playbackReady = false;
+        _coverOutgoing();
         _resolvingEpisode = false;
         _autoAdvanced = false;
         _nextEpisodeDismissed = false;
@@ -1954,6 +1955,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
         _currentDurationSeconds =
             (ep != null && ep.duration > 0) ? ep.duration * 60 : null;
         _playbackReady = false;
+        _coverOutgoing();
         _resolvingEpisode = false;
         _autoAdvanced = false;
         _nextEpisodeDismissed = false;
@@ -1991,6 +1993,16 @@ class _PlaybackViewState extends State<_PlaybackView> {
         },
       );
     }
+  }
+
+  // The cover back up and the outgoing episode's markers gone, until the next
+  // one has a frame. A stopped engine goes back to 0:00 and keeps showing that
+  // frame (Android), and "Salta sigla" came up for the old episode's opening.
+  void _coverOutgoing() {
+    _videoStarted = false;
+    _skipIntervals = const [];
+    _activeSkip = null;
+    _skipDismissed = false;
   }
 
   // ── Input ──────────────────────────────────────────────────────────────────

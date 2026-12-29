@@ -1243,7 +1243,11 @@ class _ViewState extends State<_View> {
       _curMediaId = target.mediaId;
       _curStreamId = null; // learnt again from PlaybackReady
       _curTitle = target.title.isNotEmpty ? target.title : _curTitle;
+      _skipIntervals = const [];
+      _activeSkip = null;
+      _skipDismissed = false;
       _opened = false;
+      _videoStarted = false;
       _resolvingEpisode = false;
       _autoAdvanced = false;
       _nextEpisodeDismissed = false;

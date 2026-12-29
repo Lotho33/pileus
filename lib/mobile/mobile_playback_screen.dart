@@ -1401,6 +1401,7 @@ class _MobilePlayerViewState extends State<_MobilePlayerView> {
         _activeSkip = null;
         _skipDismissed = false;
         _opened = false;
+        _started = false;
         _resolvingEpisode = false;
         _autoAdvanced = false;
         _nextEpisodeDismissed = false;
