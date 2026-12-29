@@ -45,9 +45,9 @@ class FilterChipButton extends StatelessWidget {
                 : Colors.white.withValues(alpha: focused ? 0.14 : 0.06),
             borderRadius: BorderRadius.circular(40 * u),
             border: Border.all(
-              color: focused
-                  ? AppTheme.primary
-                  : (selected ? AppTheme.primary : Colors.transparent),
+              // The focus' alone, as in the side menu: on the chosen chip
+              // too, it could not be told where the remote was.
+              color: focused ? AppTheme.primary : Colors.transparent,
               width: 2,
             ),
           ),
