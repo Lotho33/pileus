@@ -33,6 +33,12 @@ class _MobileShellState extends State<MobileShell> {
   // and reloads each time it's selected again.
   static const _calendarTab = 3;
   int _calendarVisits = 0;
+  // «La mia lista» is built on first open for the same reason: its plugin
+  // filter loads the plugin directory in initState, so mounting it with the
+  // shell would ask for a list the user hasn't seen yet. Unlike the calendar
+  // it needs no re-key — the saved titles load once for the session (MyList).
+  static const _myListTab = 2;
+  late bool _myListBuilt = widget.initialTab == _myListTab;
   DateTime? _lastBack;
 
   // PluginBloc's 30s poll feeds the home's plugin rows, and this shell keeps
@@ -113,11 +119,13 @@ class _MobileShellState extends State<MobileShell> {
               children: [
                 MobileHomeScreen(visible: _tab == 0),
                 MobileSearchScreen(visible: _tab == 1),
-                const MobileMyListScreen(),
+                _myListBuilt
+                    ? const MobileMyListScreen()
+                    : const SizedBox.shrink(),
                 _calendarVisits == 0
                     ? const SizedBox.shrink()
                     : CalendarScreen(
-                        key: ValueKey(_calendarVisits),
+                        reload: _calendarVisits,
                         embedded: true,
                         openLive: showLiveSheet),
                 const MobileSettingsScreen(),
@@ -149,6 +157,7 @@ class _MobileShellState extends State<MobileShell> {
               selectedIndex: _tab,
               onDestinationSelected: (i) {
                 if (i == _calendarTab) _calendarVisits++;
+                if (i == _myListTab) _myListBuilt = true;
                 setState(() => _tab = i);
                 _applyPollPause(i);
               },
