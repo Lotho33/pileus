@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/utils/svg_pad.dart';
 import '../../../../core/motion.dart';
 import '../../../../core/grpc/clients/media_client.dart' show PluginInfo;
 import '../../../../core/di/injection.dart';
@@ -131,7 +132,17 @@ class PluginIcon extends StatefulWidget {
 }
 
 class PluginIconState extends State<PluginIcon> {
-  String? _svg; // null = deciding, "" = no icon, non-empty = svg body
+  // null = deciding, "" = no icon, non-empty = svg body
+  String? _body;
+  String? get _svg => _body;
+  set _svg(String? body) {
+    _body = body;
+    _padded = null;
+  }
+
+  /// The air around a logo, as a share of its side.
+  static const _iconPad = 0.08;
+  String? _padded;
 
   @override
   void initState() {
@@ -197,12 +208,16 @@ class PluginIconState extends State<PluginIcon> {
       color: widget.color,
     );
     if (_svg == null || _svg!.isEmpty) return fallback;
-    return SvgPicture.string(
-      _svg!,
-      width: widget.size,
-      height: widget.size,
-      colorFilter: ColorFilter.mode(widget.color, BlendMode.srcIn),
-      placeholderBuilder: (_) => fallback,
+    // As big as it was, with its air outside the box the row gives it.
+    return Transform.scale(
+      scale: 1 + 2 * _iconPad,
+      child: SvgPicture.string(
+        _padded ??= padSvg(_svg!, _iconPad),
+        width: widget.size,
+        height: widget.size,
+        colorFilter: ColorFilter.mode(widget.color, BlendMode.srcIn),
+        placeholderBuilder: (_) => fallback,
+      ),
     );
   }
 }
