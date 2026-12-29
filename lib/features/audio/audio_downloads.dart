@@ -450,9 +450,10 @@ class AudioDownloads extends ChangeNotifier {
         } else if (d.status == 'completed') {
           final t = device.transferFor(d.downloadId);
           if (t != null && t.error.isEmpty) continue; // on its way
-          // Picks up from where it stopped; not for ever.
-          if (t != null && ++e.tries > 20) {
-            _fail(e, t.error);
+          // Picks up from where it stopped; not for ever. Counted with no
+          // record either: start() leaves one only when there is a file.
+          if (++e.tries > 20) {
+            _fail(e, t?.error ?? 'File non disponibile sul server');
           } else {
             device.start(d);
           }
