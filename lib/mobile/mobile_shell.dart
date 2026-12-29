@@ -125,7 +125,7 @@ class _MobileShellState extends State<MobileShell> {
                 _calendarVisits == 0
                     ? const SizedBox.shrink()
                     : CalendarScreen(
-                        key: ValueKey(_calendarVisits),
+                        reload: _calendarVisits,
                         embedded: true,
                         openLive: showLiveSheet),
                 const MobileSettingsScreen(),

@@ -38,7 +38,12 @@ class CalendarScreen extends StatefulWidget {
   /// desktop's dialog); without one, the TV's D-pad popup.
   final void Function(BuildContext context, String pluginId, CatalogItem item)?
       openLive;
-  const CalendarScreen({super.key, this.embedded = false, this.openLive});
+
+  /// Bumped by the phone's shell every time this tab is selected again:
+  /// reloads the data without rebuilding the screen (see didUpdateWidget).
+  final int reload;
+  const CalendarScreen(
+      {super.key, this.embedded = false, this.reload = 0, this.openLive});
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -93,6 +98,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
         if (!d.shows(_plugin)) _plugin = '';
       });
     });
+  }
+
+  @override
+  void didUpdateWidget(CalendarScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The shell reselects this tab without re-keying it, so the State (scroll
+    // position, an answer in flight, the plugin directory) survives: a new
+    // key would throw it away and load the plugin directory again — a
+    // ListPlugins per visit that only feeds the plugin chip.
+    if (widget.reload != oldWidget.reload) _load();
   }
 
   /// Back on the first row: its day too, which is no stop for the remote and
