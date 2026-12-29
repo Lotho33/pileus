@@ -344,6 +344,7 @@ class PlayerOverlayState extends State<PlayerOverlay> {
                         onScrubStart: _onScrubStart,
                         onScrubEnd: _onScrubEnd,
                         focusNode: _seekBarFn,
+                        onNavigateUp: widget.onNavigateToSkip,
                         onNavigateDown: () => _playPauseFn.requestFocus(),
                         onActivity: widget.onActivity,
                         disabled: widget.loading,

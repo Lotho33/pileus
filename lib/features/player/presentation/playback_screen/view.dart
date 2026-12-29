@@ -1697,6 +1697,17 @@ class _PlaybackViewState extends State<_PlaybackView> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  /// Off the prompt, back to the seek bar right under it. The overlay first:
+  /// the bar is inside ExcludeFocus while hidden, so a bare requestFocus
+  /// would land nowhere.
+  void _promptToBar() {
+    _uiCubit.showOverlay();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _overlayKey.currentState?.focusSeekBar();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   /// The skip button's OK, here or on the phone.
   void _skipNow() {
     final skip = _activeSkip;
@@ -2689,7 +2700,10 @@ class _PlaybackViewState extends State<_PlaybackView> {
                               p.overlayVisible != c.overlayVisible ||
                               p.settingsOpen != c.settingsOpen ||
                               p.buffering != c.buffering ||
-                              p.bufferingPercent != c.bufferingPercent,
+                              p.bufferingPercent != c.bufferingPercent ||
+                              // onNavigateToSkip below.
+                              (p.nextEpisodeSecs == null) !=
+                                  (c.nextEpisodeSecs == null),
                           builder: (context, uiState) {
                             // Play/pause, ±10s skip and the seek bar all get
                             // disabled while this is true — starting/committing a
@@ -2765,11 +2779,8 @@ class _PlaybackViewState extends State<_PlaybackView> {
                                     onOpenSettings: _openSettings,
                                     onOpenInfo: _openInfo,
                                     onActivity: () => _uiCubit.showOverlay(),
-                                    onNavigateToSkip: (_activeSkip != null &&
-                                            !_skipDismissed &&
-                                            _videoStarted)
-                                        ? () => _skipIntroKey.currentState
-                                            ?.requestInitialFocus()
+                                    onNavigateToSkip: _promptUp && _videoStarted
+                                        ? () => _focusPrompt(evenFromBar: true)
                                         : null,
                                     onPrevEpisode: !_resolvingEpisode &&
                                             (_currentEpisodeIndex > 0 ||
@@ -2906,17 +2917,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                               : Icons.fast_forward_rounded,
                           onSkip: _skipNow,
                           onDismiss: _dismissSkip,
-                          // Reveal the overlay first — the seek bar is inside
-                          // ExcludeFocus while it's hidden, so a bare
-                          // requestFocus would land nowhere.
-                          onExitUp: () {
-                            _uiCubit.showOverlay();
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (mounted) {
-                                _overlayKey.currentState?.focusSeekBar();
-                              }
-                            });
-                          },
+                          onExit: _promptToBar,
                         ),
                       );
                     }),
@@ -2934,7 +2935,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                           : null;
                       return Positioned(
                         right: sz.width * 0.025,
-                        bottom: sz.height * 0.20,
+                        bottom: sz.height * kSkipButtonBottom,
                         child: _NextEpisodeBanner(
                           key: _nextEpisodeKey,
                           secsRemaining: uiState.nextEpisodeSecs!,
@@ -2944,6 +2945,7 @@ class _PlaybackViewState extends State<_PlaybackView> {
                               ? episodeKindOf(widget.args.epPluginId,
                                   _currentEpisodeList[_currentEpisodeIndex + 1])
                               : '',
+                          onExit: _promptToBar,
                           onPlay: () {
                             _uiCubit.setNextEpisodeSecs(null);
                             _goToEpisode(_currentEpisodeIndex + 1);

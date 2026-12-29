@@ -15,9 +15,9 @@ class SkipIntroButton extends StatefulWidget {
   final IconData icon;
   final VoidCallback onSkip;
   final VoidCallback onDismiss;
-  // Up off either button hands focus back to the player overlay, so the user
+  // Up or Down off either button hands focus back to the player overlay, so the user
   // isn't stranded on the floating Skip-intro button once they land on it.
-  final VoidCallback? onExitUp;
+  final VoidCallback? onExit;
 
   const SkipIntroButton({
     super.key,
@@ -25,7 +25,7 @@ class SkipIntroButton extends StatefulWidget {
     required this.onSkip,
     required this.onDismiss,
     this.icon = Icons.fast_forward_rounded,
-    this.onExitUp,
+    this.onExit,
   });
 
   @override
@@ -60,7 +60,8 @@ class SkipIntroButtonState extends State<SkipIntroButton> {
           // Timed prompt — needs to be reachable the instant it appears.
           autofocus: true,
           onActivate: widget.onSkip,
-          onUp: widget.onExitUp,
+          onUp: widget.onExit,
+          onDown: widget.onExit,
           onRight: () => _dismissFn.requestFocus(),
           builder: (context, focused) => AnimatedContainer(
             duration: AppScale.motion(const Duration(milliseconds: 120)),
@@ -97,7 +98,8 @@ class SkipIntroButtonState extends State<SkipIntroButton> {
         TvFocusable(
           focusNode: _dismissFn,
           onActivate: widget.onDismiss,
-          onUp: widget.onExitUp,
+          onUp: widget.onExit,
+          onDown: widget.onExit,
           onLeft: () => _skipFn.requestFocus(),
           builder: (context, focused) => AnimatedContainer(
             duration: AppScale.motion(const Duration(milliseconds: 120)),
