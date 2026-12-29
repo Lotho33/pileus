@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/motion.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../media/episode_kind.dart';
 import '../../player_info.dart';
 
 /// The player's info panel: a translucent column on the right with what is
@@ -151,9 +152,9 @@ class _PlayerInfoPanelState extends State<PlayerInfoPanel> {
                       color: AppTheme.textMid,
                       fontSize: fs(13, 24),
                       fontWeight: FontWeight.w600)),
-            if (i.badge.isNotEmpty) ...[
+            if (i.badge.isNotEmpty || i.kind.isNotEmpty) ...[
               SizedBox(height: fs(4, 8)),
-              Text(i.badge,
+              Text.rich(episodeMetaSpan([i.badge], kind: i.kind),
                   style: TextStyle(
                       color: AppTheme.primary,
                       fontSize: fs(13, 24),
