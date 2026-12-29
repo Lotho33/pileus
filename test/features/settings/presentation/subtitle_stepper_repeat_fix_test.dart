@@ -34,11 +34,19 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  Future<void> pastPlayback(WidgetTester t) async {
+    for (var i = 0; i < 2; i++) {
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pumpAndSettle();
+    }
+  }
+
   testWidgets('two right presses in one frame step Dimensione twice',
       (t) async {
     await openPreferences(t);
+    await pastPlayback(t);
     expect(find.text('32'), findsOneWidget);
-    // The language row takes focus first, Dimensione is the next one down.
+    // The language row takes focus first, then the two of «Riproduzione».
     await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await t.pumpAndSettle();
     expect(find.text('32'), findsOneWidget);
@@ -55,6 +63,7 @@ void main() {
 
   testWidgets('control: one press per frame reaches the same value', (t) async {
     await openPreferences(t);
+    await pastPlayback(t);
     await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await t.pumpAndSettle();
     await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -69,13 +78,14 @@ void main() {
   testWidgets('two right presses in one frame step Posizione verticale twice',
       (t) async {
     await openPreferences(t);
-    expect(find.text('80'), findsOneWidget);
+    await pastPlayback(t);
+    expect(repo.getSubtitleBottomPadding(), 80);
     // Dimensione, colore, Sfondo, then Posizione verticale.
     for (var i = 0; i < 4; i++) {
       await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await t.pumpAndSettle();
     }
-    expect(find.text('80'), findsOneWidget);
+    expect(repo.getSubtitleBottomPadding(), 80);
 
     await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);

@@ -426,7 +426,10 @@ class _PlayerSeekBarState extends State<PlayerSeekBar> {
                         size: Size(trackWidth, 8),
                         painter: _SeekBarPainter(
                           posFrac: thumbFrac,
-                          skipIntervals: widget.skipIntervals,
+                          // No length yet: any marker would fill the bar.
+                          skipIntervals: widget.durSec > 1
+                              ? widget.skipIntervals
+                              : const [],
                           durSec: dur,
                           colorForType: _colorForType,
                           focused: focused,

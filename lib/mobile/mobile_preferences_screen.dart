@@ -12,6 +12,7 @@ import '../features/player/source_preference.dart' show PreferredLanguage;
 import '../features/settings/data/settings_repository.dart';
 import '../shared/utils/tap_guard.dart';
 import '../shared/widgets/metrics_dialog.dart';
+import '../shared/widgets/settings/autoplay_choice_tiles.dart';
 
 class MobilePreferencesScreen extends StatefulWidget {
   const MobilePreferencesScreen({super.key});
@@ -55,6 +56,8 @@ class _MobilePreferencesScreenState extends State<MobilePreferencesScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
+          _header('Riproduzione'),
+          AutoplayChoiceTiles(settings: _s),
           _header('Player'),
           SwitchListTile(
             value: _original,

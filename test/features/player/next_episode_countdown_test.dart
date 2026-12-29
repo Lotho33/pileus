@@ -9,12 +9,14 @@ void main() {
 
   NextEpisodeTick at(double secs,
           {List<SkipInterval> skips = const [ed, op],
-          bool dismissed = false}) =>
+          bool dismissed = false,
+          int? nextSec}) =>
       nextEpisodeTick(
         position: Duration(milliseconds: (secs * 1000).round()),
         duration: dur,
         skips: skips,
         dismissed: dismissed,
+        nextSec: nextSec,
       );
 
   test('hidden mid-episode and during the opening', () {
@@ -60,5 +62,35 @@ void main() {
     expect(at(1426, skips: [late]).bannerSecs, 14);
     const early = SkipInterval(type: SkipType.ed, start: 1415, end: 1440);
     expect(at(1416, skips: [early]).bannerSecs, 19);
+  });
+
+  test('chosen seconds: both in the ending and at the end of the file', () {
+    for (final n in [5, 10, 20, 30]) {
+      expect(at(1300, nextSec: n).bannerSecs, n);
+      expect(at(1300.0 + n - 1, nextSec: n).advance, isFalse);
+      expect(at(1300.0 + n, nextSec: n).advance, isTrue);
+      expect(at(1439.0 - n, skips: [], nextSec: n).bannerSecs, isNull);
+      expect(at(1440.0 - n, skips: [], nextSec: n).bannerSecs, n);
+      expect(at(1440, skips: [], nextSec: n).advance, isTrue);
+    }
+    expect(at(1310, dismissed: true, nextSec: 5).advance, isFalse);
+  });
+
+  test('«Mai da solo»: offered where the countdown would be, never started',
+      () {
+    NextEpisodeTick never(double t,
+            {List<SkipInterval> skips = const [ed, op],
+            bool dismissed = false}) =>
+        at(t, skips: skips, dismissed: dismissed, nextSec: -1);
+    expect(never(600).bannerSecs, isNull);
+    expect(never(1300).bannerSecs, -1);
+    expect(never(1380).bannerSecs, -1);
+    expect(never(1409, skips: []).bannerSecs, isNull);
+    expect(never(1410, skips: []).bannerSecs, -1);
+    expect(never(1310, dismissed: true).bannerSecs, isNull);
+    for (var t = 1290.0; t <= 1440; t += 0.25) {
+      expect(never(t).advance, isFalse);
+      expect(never(t).ended, t >= 1439.5, reason: '$t');
+    }
   });
 }

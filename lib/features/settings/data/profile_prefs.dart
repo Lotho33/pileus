@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../media/data/plugin_prefs.dart';
+import 'autoplay_options.dart';
 
 /// The person-scoped preferences blob that mycelium stores per profile
 /// (`preferences_json` on `ProfileResponse`) and echoes back on every
@@ -17,6 +18,7 @@ import '../../media/data/plugin_prefs.dart';
 ///                "hiddenPlugins": ["pluginC"],
 ///                "catalogs": { "pluginA": {"order":[...], "hidden":[...]} } },
 ///   "playback": { "language": "it" },
+///   "autoplay": { "skipIntroSec": 5, "nextEpisodeSec": 10 },
 ///   "deviceSubtitles": { "<deviceId>": { "fontSize": 40.0, … } } }
 /// ```
 ///
@@ -56,6 +58,10 @@ class ProfilePrefs {
   final PluginPrefs pluginPrefs;
   // "it" | "original" — see PreferredLanguage in source_preference.dart.
   final String? preferredLanguage;
+  // The "autoplay" block as it came, keys this build doesn't know included
+  // (see autoplay_options.dart). A block of its own rather than two keys of
+  // "playback": older versions rewrite that one with only the keys they know.
+  final Map<String, dynamic> autoplay;
   // deviceId → its own subtitle block (same keys as "subtitles").
   final Map<String, Map<String, dynamic>> deviceSubtitles;
   // Milliseconds since the epoch of the last edit this blob carries, so two
@@ -74,6 +80,7 @@ class ProfilePrefs {
     this.pluginOrder = const [],
     this.pluginPrefs = const PluginPrefs(),
     this.preferredLanguage,
+    this.autoplay = const {},
     this.deviceSubtitles = const {},
     this.updatedAt,
     Map<String, dynamic> unknownBlocks = const {},
@@ -98,10 +105,27 @@ class ProfilePrefs {
       pluginOrder: pluginOrder,
       pluginPrefs: pluginPrefs,
       preferredLanguage: preferredLanguage,
+      autoplay: autoplay,
       deviceSubtitles: next,
       unknownBlocks: _unknownBlocks,
     );
   }
+
+  /// «Salta la sigla da solo»: null = no, else one of [kSkipIntroOptions].
+  int? get skipIntroSec =>
+      autoplayOption(autoplay['skipIntroSec'], kSkipIntroOptions);
+
+  /// «Prossimo episodio»: null = automatic, else one of [kNextEpisodeOptions].
+  int? get nextEpisodeSec =>
+      autoplayOption(autoplay['nextEpisodeSec'], kNextEpisodeOptions);
+
+  /// With [key] of the "autoplay" block set; null (the factory choice)
+  /// removes it.
+  ProfilePrefs withAutoplay(String key, int? value) => copyWith(autoplay: {
+        for (final e in autoplay.entries)
+          if (e.key != key) e.key: e.value,
+        if (value != null) key: value,
+      });
 
   static const empty = ProfilePrefs();
 
@@ -113,6 +137,7 @@ class ProfilePrefs {
       pluginOrder.isEmpty &&
       pluginPrefs.isEmpty &&
       preferredLanguage == null &&
+      autoplay.isEmpty &&
       deviceSubtitles.isEmpty &&
       _unknownBlocks.isEmpty;
 
@@ -131,6 +156,7 @@ class ProfilePrefs {
           : const <String, dynamic>{};
       final playback = root['playback'];
       final pb = playback is Map ? playback : const <dynamic, dynamic>{};
+      final ap = root['autoplay'];
       final ds = root['deviceSubtitles'];
       final deviceSubs = <String, Map<String, dynamic>>{
         if (ds is Map)
@@ -144,6 +170,7 @@ class ProfilePrefs {
               e.key != 'subtitles' &&
               e.key != 'plugins' &&
               e.key != 'playback' &&
+              e.key != 'autoplay' &&
               e.key != 'deviceSubtitles' &&
               e.key != 'updatedAt')
             e.key.toString(): e.value,
@@ -159,6 +186,7 @@ class ProfilePrefs {
         // it ignores keys it doesn't know.
         pluginPrefs: p.isEmpty ? const PluginPrefs() : PluginPrefs.fromJson(p),
         preferredLanguage: pb['language'] as String?,
+        autoplay: ap is Map ? ap.cast<String, dynamic>() : const {},
         deviceSubtitles: deviceSubs,
         updatedAt: (root['updatedAt'] as num?)?.toInt(),
         unknownBlocks: unknown,
@@ -192,6 +220,7 @@ class ProfilePrefs {
     if (sub.isEmpty &&
         plugins.isEmpty &&
         playback.isEmpty &&
+        autoplay.isEmpty &&
         deviceSubtitles.isEmpty &&
         _unknownBlocks.isEmpty) {
       if (updatedAt == null) return '{}';
@@ -202,6 +231,7 @@ class ProfilePrefs {
       if (sub.isNotEmpty) 'subtitles': sub,
       if (plugins.isNotEmpty) 'plugins': plugins,
       if (playback.isNotEmpty) 'playback': playback,
+      if (autoplay.isNotEmpty) 'autoplay': autoplay,
       if (deviceSubtitles.isNotEmpty) 'deviceSubtitles': deviceSubtitles,
       if (updatedAt != null) 'updatedAt': updatedAt,
       ..._unknownBlocks,
@@ -216,6 +246,7 @@ class ProfilePrefs {
     List<String>? pluginOrder,
     PluginPrefs? pluginPrefs,
     String? preferredLanguage,
+    Map<String, dynamic>? autoplay,
     int? updatedAt,
   }) =>
       ProfilePrefs(
@@ -227,6 +258,7 @@ class ProfilePrefs {
         pluginOrder: pluginOrder ?? this.pluginOrder,
         pluginPrefs: pluginPrefs ?? this.pluginPrefs,
         preferredLanguage: preferredLanguage ?? this.preferredLanguage,
+        autoplay: autoplay ?? this.autoplay,
         deviceSubtitles: deviceSubtitles,
         updatedAt: updatedAt ?? this.updatedAt,
         unknownBlocks: _unknownBlocks,

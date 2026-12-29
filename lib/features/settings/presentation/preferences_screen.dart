@@ -22,6 +22,7 @@ import '../../../shared/widgets/pileus_spinner.dart';
 import '../../../shared/widgets/tv_focusable.dart';
 import '../bloc/settings_cubit.dart';
 import '../bloc/settings_state.dart';
+import '../data/autoplay_options.dart';
 import '../data/settings_repository.dart';
 import '../../player/source_preference.dart' show PreferredLanguage;
 
@@ -114,6 +115,10 @@ class _PreferencesBodyState extends State<_PreferencesBody> {
         // Same sections, order and wording as pileus-vega's PreferencesPage.
         const SettingsSectionHeader('Lingua'),
         _PreferredLanguagePrefRow(focusNode: _firstFn),
+        SizedBox(height: AppScale.space(context, 12)),
+        const SettingsSectionHeader('Riproduzione'),
+        const _AutoplayPrefRow(nextEpisode: false),
+        const _AutoplayPrefRow(nextEpisode: true),
         SizedBox(height: AppScale.space(context, 12)),
         const SettingsSectionHeader('Sottotitoli'),
         SettingsStepperRow(
@@ -375,6 +380,46 @@ class _PreferredLanguagePrefRowState extends State<_PreferredLanguagePrefRow> {
         _repo.setPreferredLanguage(
             v ? PreferredLanguage.original.id : PreferredLanguage.italian.id);
       },
+    );
+  }
+}
+
+/// «Salta la sigla da solo» and «Prossimo episodio» (autoplay_options.dart):
+/// of the profile, on every device.
+class _AutoplayPrefRow extends StatefulWidget {
+  final bool nextEpisode;
+  const _AutoplayPrefRow({required this.nextEpisode});
+
+  @override
+  State<_AutoplayPrefRow> createState() => _AutoplayPrefRowState();
+}
+
+class _AutoplayPrefRowState extends State<_AutoplayPrefRow> {
+  final _repo = getIt<SettingsRepository>();
+  late int? _value =
+      widget.nextEpisode ? _repo.getNextEpisodeSec() : _repo.getSkipIntroSec();
+
+  void _step(int dir) {
+    final options =
+        widget.nextEpisode ? kNextEpisodeOptions : kSkipIntroOptions;
+    final next = options[(options.indexOf(_value) + dir) % options.length];
+    setState(() => _value = next);
+    widget.nextEpisode
+        ? _repo.setNextEpisodeSec(next)
+        : _repo.setSkipIntroSec(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsStepperRow(
+      label: widget.nextEpisode ? kNextEpisodeTitle : kSkipIntroTitle,
+      caption: widget.nextEpisode ? kNextEpisodeCaption : kSkipIntroCaption,
+      value: widget.nextEpisode
+          ? nextEpisodeOptionLabel(_value)
+          : skipIntroOptionLabel(_value),
+      onLeft: () => _step(-1),
+      onRight: () => _step(1),
+      onActivate: () => _step(1),
     );
   }
 }

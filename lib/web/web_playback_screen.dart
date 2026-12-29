@@ -17,6 +17,7 @@ import '../core/utils/perf_log.dart' show kPerfDiagnostics;
 import '../core/grpc/clients/media_client.dart' show StreamSource;
 import '../features/audio/audio_controller.dart';
 import '../features/media/data/media_repository.dart';
+import '../features/settings/data/autoplay_options.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../core/grpc/episode_numbering.dart';
 import '../features/player/player_info.dart';
@@ -27,6 +28,7 @@ import '../features/player/bloc/playback_bloc.dart';
 import '../features/player/bloc/playback_event.dart';
 import '../features/player/bloc/playback_state.dart';
 import '../features/player/audio_lang_pref.dart';
+import '../features/player/autoplay.dart';
 import '../features/player/forced_subtitles.dart';
 import '../features/player/engine/buffer_policy.dart' show hlsJsBuffer;
 import '../features/player/engine/media_track.dart';
@@ -432,6 +434,11 @@ class _ViewState extends State<_View> {
   List<SkipInterval> _skipIntervals = const [];
   SkipInterval? _activeSkip;
   bool _skipDismissed = false;
+  // The profile's "autoplay" choices; _skipLeft: the seconds counted on
+  // «Salta sigla» before it skips by itself.
+  late final _autoplay = PlayerAutoplay(getIt<SettingsRepository>(),
+      enabled: !widget.args.isLive && !widget.args.isAudio);
+  int? _skipLeft;
 
   // Audit finding A3: a fatal error after the stream had already opened
   // (token expiry, a decode error, a blocked mid-stream request) used to
@@ -726,6 +733,16 @@ class _ViewState extends State<_View> {
       'timeupdate',
       ((web.Event _) => _onTimeUpdate()).toJS,
     );
+    // The browser's own Play on an episode held at its end: the event comes
+    // before the position goes back to 0.
+    _video.addEventListener(
+      'play',
+      ((web.Event _) {
+        if (mounted && !_transitioningEpisode && _playNextFromEnd()) {
+          _video.pause();
+        }
+      }).toJS,
+    );
     // No pause on a live: the browser's controls still show the button, so
     // a pause is undone at once — whoever resumed later would be out of the
     // shared stream, behind everyone else. Not when the page is in the
@@ -912,6 +929,7 @@ class _ViewState extends State<_View> {
       _skipIntervals = parseSkipTimes(s.extra['skip_times']);
       _activeSkip = null;
       _skipDismissed = false;
+      _skipLeft = null;
     });
     _armResumeCoverSafetyTimer();
     if (_videoReady) {
@@ -995,6 +1013,13 @@ class _ViewState extends State<_View> {
     return true;
   }
 
+  Duration get _videoDuration {
+    final d = _video.duration;
+    return d.isFinite && d > 0
+        ? Duration(milliseconds: (d * 1000).round())
+        : Duration.zero;
+  }
+
   Duration get _videoPosition {
     final t = _video.currentTime;
     return t.isFinite && t > 0
@@ -1058,10 +1083,21 @@ class _ViewState extends State<_View> {
     }
 
     final active = activeSkipInterval(_skipIntervals, pos);
-    if (active != _activeSkip) {
+    final auto = _autoSkipRuns(pos)
+        ? _autoplay.skip.tick(pos, active, _autoplay.skipIntroSec)
+        : AutoSkipTick(left: active == null ? null : _skipLeft);
+    if (auto.seekTo != null) {
+      _video.currentTime = auto.seekTo!.inMilliseconds / 1000;
       setState(() {
         _activeSkip = active;
-        if (active != null) _skipDismissed = false;
+        _skipDismissed = true;
+        _skipLeft = null;
+      });
+    } else if (active != _activeSkip || auto.left != _skipLeft) {
+      setState(() {
+        if (active != null && active != _activeSkip) _skipDismissed = false;
+        _activeSkip = active;
+        _skipLeft = auto.left;
       });
     }
 
@@ -1083,11 +1119,19 @@ class _ViewState extends State<_View> {
     );
 
     if (!_nav.hasNext) return;
-    final tick = nextEpisodeTick(
+    var tick = nextEpisodeTick(
         position: pos,
         duration: dur,
         skips: _skipIntervals,
-        dismissed: _nextEpisodeDismissed);
+        dismissed: _nextEpisodeDismissed,
+        nextSec: _autoplay.nextEpisodeSec);
+    if (_autoplay.arrivedAtEnd(tick)) {
+      // «Mai da solo»: the last picture stays, with the way to go on, back
+      // if it had been closed.
+      _nextEpisodeDismissed = false;
+      _video.pause();
+      tick = const NextEpisodeTick(bannerSecs: kNextEpisodeNever);
+    }
     if (_nextEpisodeSecs != tick.bannerSecs) {
       setState(() => _nextEpisodeSecs = tick.bannerSecs);
     }
@@ -1100,6 +1144,48 @@ class _ViewState extends State<_View> {
         _goToNextEpisode();
       }
     }
+  }
+
+  // The count follows a video that is really playing where it should: not
+  // before the resume point is reached, nor under a prompt.
+  bool _autoSkipRuns(Duration pos) =>
+      pos > Duration.zero &&
+      _videoStarted &&
+      _resumeSeek.isDone &&
+      !_transitioningEpisode &&
+      !_resolvingEpisode &&
+      _fatalError == null &&
+      _takeoverPrompt == null &&
+      !_video.paused &&
+      !_buffering;
+
+  bool get _skipShown =>
+      _activeSkip != null &&
+      !_skipDismissed &&
+      // The countdown banner already offers "Vai subito".
+      !(_activeSkip!.type == SkipType.ed && _nextEpisodeSecs != null) &&
+      // «Subito» is about to skip it: no button for a moment.
+      !(!_video.paused &&
+          _autoplay.skip.skipsAtOnce(_activeSkip!, _autoplay.skipIntroSec));
+
+  /// Skipped or closed: nothing skips it by itself any more.
+  void _dismissSkip() {
+    final skip = _activeSkip;
+    if (skip != null) _autoplay.skip.settle(skip);
+    setState(() {
+      _skipDismissed = true;
+      _skipLeft = null;
+    });
+  }
+
+  // Play on an episode held at its end («Mai da solo») goes on to the next
+  // one: it would start over.
+  bool _playNextFromEnd() {
+    if (!_nav.hasNext || !_autoplay.heldAtEnd(_videoPosition, _videoDuration)) {
+      return false;
+    }
+    _goToNextEpisode();
+    return true;
   }
 
   // "Stai ancora guardando?" (still_watching.dart): the countdown would
@@ -1219,6 +1305,8 @@ class _ViewState extends State<_View> {
         _skipIntervals = parseSkipTimes(prefetched.skipTimesJson);
         _activeSkip = null;
         _skipDismissed = false;
+        _skipLeft = null;
+        _autoplay.newEpisode();
         _opened = true;
         _videoStarted = false;
         _resolvingEpisode = false;
@@ -1243,7 +1331,13 @@ class _ViewState extends State<_View> {
       _curMediaId = target.mediaId;
       _curStreamId = null; // learnt again from PlaybackReady
       _curTitle = target.title.isNotEmpty ? target.title : _curTitle;
+      _skipIntervals = const [];
+      _activeSkip = null;
+      _skipDismissed = false;
+      _skipLeft = null;
+      _autoplay.newEpisode();
       _opened = false;
+      _videoStarted = false;
       _resolvingEpisode = false;
       _autoAdvanced = false;
       _nextEpisodeDismissed = false;
@@ -1306,7 +1400,11 @@ class _ViewState extends State<_View> {
       title: _curTitle.isNotEmpty ? _curTitle : widget.args.showTitle,
       subtitle: _curTitle.isNotEmpty ? widget.args.subtitle : '',
       artworkUrl: _currentEpisodePoster(),
-      onPlay: () => _video.play().toDart.catchError((_) => null),
+      onPlay: () {
+        if (!_playNextFromEnd()) {
+          _video.play().toDart.catchError((_) => null);
+        }
+      },
       // No pause on a live (see the 'pause' listener). A no-op, not null:
       // without a handler the browser pauses the <video> itself.
       onPause: widget.args.isLive ? () {} : () => _video.pause(),
@@ -2105,10 +2203,7 @@ class _ViewState extends State<_View> {
                 );
               },
             ),
-            if (_activeSkip != null &&
-                !_skipDismissed &&
-                // The countdown banner already offers "Vai subito".
-                !(_activeSkip!.type == SkipType.ed && _nextEpisodeSecs != null))
+            if (_skipShown)
               Positioned(
                 right: 28,
                 bottom: 28,
@@ -2117,21 +2212,22 @@ class _ViewState extends State<_View> {
                       _nav.hasNext &&
                       !_resolvingEpisode;
                   return PointerSkipButton(
-                    label:
-                        outroToNext ? 'Prossimo episodio' : _activeSkip!.label,
+                    label: outroToNext
+                        ? 'Prossimo episodio'
+                        : skipLabel(_activeSkip!, _skipLeft),
                     icon: outroToNext
                         ? Icons.skip_next_rounded
                         : Icons.fast_forward_rounded,
                     onSkip: () {
                       if (outroToNext) {
-                        setState(() => _skipDismissed = true);
+                        _dismissSkip();
                         _goToNextEpisode();
                       } else {
                         _video.currentTime = _activeSkip!.end;
-                        setState(() => _skipDismissed = true);
+                        _dismissSkip();
                       }
                     },
-                    onDismiss: () => setState(() => _skipDismissed = true),
+                    onDismiss: _dismissSkip,
                   );
                 }),
               ),

@@ -202,6 +202,18 @@ Color sportAccentColor(String cat) {
   }
 }
 
+/// [color] light enough to be read as text on [background] (WCAG [ratio]),
+/// moved towards white only as far as needed: the sport accents are dark
+/// colours, made for fills and borders.
+Color readableOn(Color color, Color background, {double ratio = 4.5}) {
+  final bg = background.computeLuminance();
+  for (var t = 0.0; t < 1; t += 0.05) {
+    final c = Color.lerp(color, Colors.white, t)!;
+    if ((c.computeLuminance() + 0.05) / (bg + 0.05) >= ratio) return c;
+  }
+  return Colors.white;
+}
+
 /// Material icon per sport category. Replaces an emoji-based version: the
 /// Linux desktop build ships no colour-emoji font (Android's system font
 /// has them), so the emoji rendered as tofu there. Material Icons are part

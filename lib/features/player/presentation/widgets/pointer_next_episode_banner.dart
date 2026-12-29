@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../media/episode_kind.dart';
+import '../../autoplay.dart';
 
 /// Mouse/touch equivalent of the TV player's `_NextEpisodeBanner`
 /// (`presentation/playback_screen/next_episode_banner.dart`, private to that
@@ -41,7 +42,7 @@ class PointerNextEpisodeBanner extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Prossimo episodio in ${secsRemaining}s',
+            nextEpisodeBannerTitle(secsRemaining),
             style: const TextStyle(
                 color: Colors.white54, fontSize: 13, letterSpacing: 0.3),
           ),

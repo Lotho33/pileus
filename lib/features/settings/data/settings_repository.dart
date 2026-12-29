@@ -397,6 +397,16 @@ class SettingsRepository {
   Future<void> setPreferredLanguage(String v) =>
       _updateBlob((b) => b.copyWith(preferredLanguage: v));
 
+  /// «Salta la sigla da solo» and «Prossimo episodio» — person-scoped and
+  /// server-synced (ProfilePrefs "autoplay" block); null = factory. The
+  /// values are in autoplay_options.dart.
+  int? getSkipIntroSec() => _blob.skipIntroSec;
+  Future<void> setSkipIntroSec(int? v) =>
+      _updateBlob((b) => b.withAutoplay('skipIntroSec', v));
+  int? getNextEpisodeSec() => _blob.nextEpisodeSec;
+  Future<void> setNextEpisodeSec(int? v) =>
+      _updateBlob((b) => b.withAutoplay('nextEpisodeSec', v));
+
   // Subtitles are per device AND profile, saved on the server in the
   // profile's blob under this device's id (ProfilePrefs.deviceSubtitles):
   // a TV and a phone of the same person want different sizes. Read order:

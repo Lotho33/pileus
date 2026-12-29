@@ -265,7 +265,7 @@ class _LiveSheetState extends State<_LiveSheet> {
                     trailing: (i) => i == 0
                           ? const Text('MIGLIORE',
                               style: TextStyle(
-                                  color: AppTheme.textLow,
+                                  color: AppTheme.textMid,
                                   fontSize: 10,
                                   letterSpacing: 1))
                         : null,

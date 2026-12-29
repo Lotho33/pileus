@@ -149,7 +149,8 @@ class _LiveEventLayoutState extends State<_LiveEventLayout> {
                 imageUrl: backdropSrc(bgUrl, backdropCacheWidth(context)),
                 fit: BoxFit.cover,
                 memCacheWidth: backdropCacheWidth(context),
-                fadeInDuration: AppScale.motion(const Duration(milliseconds: 400)),
+                fadeInDuration:
+                    AppScale.motion(const Duration(milliseconds: 400)),
                 errorWidget: (_, __, ___) => const SizedBox.shrink(),
               ),
             ),
@@ -199,8 +200,8 @@ class _LiveEventLayoutState extends State<_LiveEventLayout> {
                             child: Text(
                               sportCat.toUpperCase().replaceAll('-', ' '),
                               style: TextStyle(
-                                  color: AppTheme.textMid,
-                                  fontSize: sh * (11.0 / 1080.0),
+                                  color: AppTheme.textHigh,
+                                  fontSize: sh * (15.0 / 1080.0),
                                   letterSpacing: 1.4),
                             ),
                           ),
@@ -403,8 +404,8 @@ class _SourceListState extends State<_SourceList> {
                         ),
                         child: Text('MIGLIORE',
                             style: TextStyle(
-                                color: AppTheme.textMid,
-                                fontSize: sh * (10.0 / 1080.0),
+                                color: AppTheme.textHigh,
+                                fontSize: sh * (15.0 / 1080.0),
                                 letterSpacing: 1)),
                       ),
                   ],
