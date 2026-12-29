@@ -295,6 +295,14 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
     );
   }
 
+  // Without a [fanart] the hero shows the card's own still, not the picture the
+  // server measured behind the logo.
+  LogoMeta _cwLogoMeta(LogoMeta meta, String fanart) => fanart.isNotEmpty
+      ? meta
+      : (LogoMeta.fromBuffer(meta.writeToBuffer())
+        ..backdropMean.clear()
+        ..backdropHigh.clear());
+
   // The hero item for the current context: the continue-watching hero while
   // that strip is active, otherwise whatever card is focused in a regular
   // row ([fromRow], the ValueListenableBuilder's current value).
@@ -406,7 +414,8 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
           title: title,
           posterUrl: s.posterUrl.isNotEmpty ? s.posterUrl : item.poster,
           logoUrl: s.logoUrl,
-          logoMeta: s.hasLogoMeta() ? s.logoMeta : null,
+          logoMeta:
+              s.hasLogoMeta() ? _cwLogoMeta(s.logoMeta, s.fanartUrl) : null,
           mediaType: 'series',
           isDir: false,
           year: s.year,
@@ -424,7 +433,8 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
           title: title,
           posterUrl: m.posterUrl.isNotEmpty ? m.posterUrl : item.poster,
           logoUrl: m.logoUrl,
-          logoMeta: m.hasLogoMeta() ? m.logoMeta : null,
+          logoMeta:
+              m.hasLogoMeta() ? _cwLogoMeta(m.logoMeta, m.fanartUrl) : null,
           mediaType: 'movie',
           isDir: false,
           year: m.year,
@@ -923,14 +933,13 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
                         height: zTitleH,
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: SmartLogo(
-                            url: item.logoUrl,
-                            meta: item.logoMeta,
+                          child: HomeHeroLogo(
+                            item: item,
+                            noPicture: _heroBackgroundDisabled,
                             // ~2 righe di titolo in altezza: loghi di plugin diversi
                             // restano visivamente consistenti.
                             maxWidth: metaW * 0.65,
                             maxHeight: zTitleH,
-                            alignment: Alignment.centerLeft,
                             fallback: SizedBox(
                               width: metaW,
                               child: Text(
@@ -1311,10 +1320,7 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
                     return Stack(
                       fit: StackFit.expand,
                       children: [
-                        // A touch lighter than AppTheme.bg (0xFF0D0D1A) —
-                        // that read too near-black, and a black-lettered
-                        // logo (glow disabled here) needs some contrast.
-                        const ColoredBox(color: Color(0xFF181528)),
+                        const ColoredBox(color: kHomeModestBg),
                         if (!_isLivePlugin && !_heroBackgroundDisabled)
                           Positioned(
                             // Sits a bit below the search bar, not flush with
@@ -1367,21 +1373,9 @@ class _StandardHomeShellState extends State<_StandardHomeShell> {
                           left: 0,
                           top: 0,
                           bottom: 0,
-                          width: screenW * 0.6,
+                          width: screenW * kHomeShadeWidth,
                           child: const DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                                stops: [0.0, 0.504, 0.917, 1.0],
-                                colors: [
-                                  Color(0xEE000000),
-                                  Color(0xAA000000),
-                                  Color(0x0E000000),
-                                  Colors.transparent
-                                ],
-                              ),
-                            ),
+                            decoration: BoxDecoration(gradient: kHomeShade),
                           ),
                         ),
                       // Metadata zones — each layer is independent, fixed

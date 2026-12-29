@@ -22,6 +22,26 @@ import '../../../../shared/widgets/soft_glow.dart';
 // of the first pieces split out per the design audit's file-size
 // recommendation (§08).
 
+/// The picture the hero shows for [it]; empty = none, a flat background.
+String homeHeroImageUrl(CatalogItem? it) {
+  if (it == null) return '';
+  final fanart = it.extra['fanart_url'] ?? '';
+  if (fanart.isNotEmpty) return fanart;
+  // Catalog-level static background provided by the plugin (any catalog type)
+  final catalogBg = it.extra['catalog_bg_url'] ?? '';
+  if (catalogBg.isNotEmpty) return catalogBg;
+  // For live/sport items skip posterUrl (usually low-quality team logos); let
+  // the sport gradient show instead.
+  if ((it.extra['sport_cat'] ?? '').isNotEmpty) return '';
+  // A music or podcast cover is a small square: across the screen it is a
+  // blur.
+  if (isAudioMediaType(it.mediaType)) return '';
+  return it.posterUrl;
+}
+
+/// What the hero is painted with when there is no picture.
+const kHomeHeroFlat = Color(0xFF0A0A0F);
+
 class HomeHeroBackground extends StatefulWidget {
   final CatalogItem? item;
   final String sportCat;
@@ -68,22 +88,8 @@ class _HomeHeroBackgroundState extends State<HomeHeroBackground> {
   // card doesn't restart the wait.
   String _pendingUrl = '';
 
-  String _urlFor(CatalogItem? it) {
-    if (widget.forceAnonymous) return '';
-    if (it == null) return '';
-    final fanart = it.extra['fanart_url'] ?? '';
-    if (fanart.isNotEmpty) return fanart;
-    // Catalog-level static background provided by the plugin (any catalog type)
-    final catalogBg = it.extra['catalog_bg_url'] ?? '';
-    if (catalogBg.isNotEmpty) return catalogBg;
-    // For live/sport items skip posterUrl (usually low-quality team logos); let
-    // the sport gradient show instead.
-    if ((it.extra['sport_cat'] ?? '').isNotEmpty) return '';
-    // A music or podcast cover is a small square: across the screen it is a
-    // blur.
-    if (isAudioMediaType(it.mediaType)) return '';
-    return it.posterUrl;
-  }
+  String _urlFor(CatalogItem? it) =>
+      widget.forceAnonymous ? '' : homeHeroImageUrl(it);
 
   @override
   void initState() {
@@ -139,7 +145,7 @@ class _HomeHeroBackgroundState extends State<HomeHeroBackground> {
         if (widget.sportCat.isNotEmpty)
           _SportGradientBg(sportCat: widget.sportCat)
         else
-          const ColoredBox(color: Color(0xFF0A0A0F)),
+          const ColoredBox(color: kHomeHeroFlat),
         Positioned.fill(
           child: CachedNetworkImage(
             // Web-only, no-op on every other platform — see image_sizing.dart's
@@ -194,7 +200,7 @@ class _HomeHeroBackgroundState extends State<HomeHeroBackground> {
     }
     return widget.confined
         ? const SizedBox.shrink()
-        : const ColoredBox(color: Color(0xFF0A0A0F));
+        : const ColoredBox(color: kHomeHeroFlat);
   }
 
   @override

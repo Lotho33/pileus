@@ -354,6 +354,9 @@ class LogoMeta extends $pb.GeneratedMessage {
     $core.double? coverage,
     $core.int? color,
     $core.String? halo,
+    $core.Iterable<LogoEdge>? edges,
+    $core.Iterable<$core.double>? backdropMean,
+    $core.Iterable<$core.double>? backdropHigh,
   }) {
     final result = LogoMeta._();
     if (width != null) result.width = width;
@@ -366,6 +369,9 @@ class LogoMeta extends $pb.GeneratedMessage {
     if (coverage != null) result.coverage = coverage;
     if (color != null) result.color = color;
     if (halo != null) result.halo = halo;
+    if (edges != null) result.edges.addAll(edges);
+    if (backdropMean != null) result.backdropMean.addAll(backdropMean);
+    if (backdropHigh != null) result.backdropHigh.addAll(backdropHigh);
     return result;
   }
 
@@ -392,6 +398,12 @@ class LogoMeta extends $pb.GeneratedMessage {
     ..aD(8, _omitFieldNames ? '' : 'coverage', fieldType: $pb.PbFieldType.OF)
     ..aI(9, _omitFieldNames ? '' : 'color', fieldType: $pb.PbFieldType.OU3)
     ..aOS(10, _omitFieldNames ? '' : 'halo')
+    ..pPM<LogoEdge>(11, _omitFieldNames ? '' : 'edges',
+        subBuilder: LogoEdge.$_createMessage)
+    ..p<$core.double>(
+        12, _omitFieldNames ? '' : 'backdropMean', $pb.PbFieldType.KF)
+    ..p<$core.double>(
+        13, _omitFieldNames ? '' : 'backdropHigh', $pb.PbFieldType.KF)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -497,6 +509,8 @@ class LogoMeta extends $pb.GeneratedMessage {
 
   /// halo suggested for a dark background: "" (none) or "light". A client
   /// drawing on a light background decides from the values above instead.
+  /// It looks at the whole logo and at no picture: clients that know the fields
+  /// below decide from those instead (pileus-contract.md, "Logo readability").
   @$pb.TagNumber(10)
   $core.String get halo => $_getSZ(9);
   @$pb.TagNumber(10)
@@ -505,6 +519,129 @@ class LogoMeta extends $pb.GeneratedMessage {
   $core.bool hasHalo() => $_has(9);
   @$pb.TagNumber(10)
   void clearHalo() => $_clearField(10);
+
+  /// The logo's outer contour, by thirds: left, middle, right. Empty = measured
+  /// before this field existed; it comes with a later response.
+  @$pb.TagNumber(11)
+  $pb.PbList<LogoEdge> get edges => $_getList(10);
+
+  /// The title's background picture (fanart) where a TV home draws the logo over
+  /// it, in 3 columns x 2 rows, row by row from the top left: WCAG luminance,
+  /// average and 90th percentile, of the picture alone (no client gradient).
+  /// Empty = no picture, not measured yet, or a logo that reads on any.
+  @$pb.TagNumber(12)
+  $pb.PbList<$core.double> get backdropMean => $_getList(11);
+
+  @$pb.TagNumber(13)
+  $pb.PbList<$core.double> get backdropHigh => $_getList(12);
+}
+
+/// LogoEdge describes a stretch of a logo's outer contour: the visible pixels
+/// touching the transparency around it. The luminances are those of its bare
+/// part, without the share in outline.
+class LogoEdge extends $pb.GeneratedMessage {
+  factory LogoEdge({
+    $core.double? lumLow,
+    $core.double? lumMid,
+    $core.double? lumHigh,
+    $core.double? share,
+    $core.double? outline,
+  }) {
+    final result = LogoEdge._();
+    if (lumLow != null) result.lumLow = lumLow;
+    if (lumMid != null) result.lumMid = lumMid;
+    if (lumHigh != null) result.lumHigh = lumHigh;
+    if (share != null) result.share = share;
+    if (outline != null) result.outline = outline;
+    return result;
+  }
+
+  LogoEdge._();
+
+  factory LogoEdge.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LogoEdge()..mergeFromBuffer(data, registry);
+  factory LogoEdge.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LogoEdge()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LogoEdge',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'mycelium'),
+      createEmptyInstance: LogoEdge.$_createMessage)
+    ..aD(1, _omitFieldNames ? '' : 'lumLow', fieldType: $pb.PbFieldType.OF)
+    ..aD(2, _omitFieldNames ? '' : 'lumMid', fieldType: $pb.PbFieldType.OF)
+    ..aD(3, _omitFieldNames ? '' : 'lumHigh', fieldType: $pb.PbFieldType.OF)
+    ..aD(4, _omitFieldNames ? '' : 'share', fieldType: $pb.PbFieldType.OF)
+    ..aD(5, _omitFieldNames ? '' : 'outline', fieldType: $pb.PbFieldType.OF)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LogoEdge clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LogoEdge copyWith(void Function(LogoEdge) updates) =>
+      super.copyWith((message) => updates(message as LogoEdge)) as LogoEdge;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LogoEdge() / LogoEdge.new instead')
+  static LogoEdge create() => LogoEdge._();
+  static $pb.GeneratedMessage $_createMessage() => LogoEdge._();
+  @$core.override
+  LogoEdge createEmptyInstance() => LogoEdge._();
+  @$core.pragma('dart2js:noInline')
+  static LogoEdge getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LogoEdge>(LogoEdge.$_createMessage);
+  static LogoEdge? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.double get lumLow => $_getN(0);
+  @$pb.TagNumber(1)
+  set lumLow($core.double value) => $_setFloat(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLumLow() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLumLow() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.double get lumMid => $_getN(1);
+  @$pb.TagNumber(2)
+  set lumMid($core.double value) => $_setFloat(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLumMid() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLumMid() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.double get lumHigh => $_getN(2);
+  @$pb.TagNumber(3)
+  set lumHigh($core.double value) => $_setFloat(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLumHigh() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLumHigh() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.double get share => $_getN(3);
+  @$pb.TagNumber(4)
+  set share($core.double value) => $_setFloat(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasShare() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearShare() => $_clearField(4);
+
+  /// Share of this stretch with a clearly different colour just inside it (an
+  /// outline, a plate): it reads whatever is behind.
+  @$pb.TagNumber(5)
+  $core.double get outline => $_getN(4);
+  @$pb.TagNumber(5)
+  set outline($core.double value) => $_setFloat(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasOutline() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearOutline() => $_clearField(5);
 }
 
 /// EpisodeInfo is the rich episode object returned when browsing a season.

@@ -100,7 +100,31 @@ message LogoMeta {
   uint32 color       = 9;  // dominant colour, 0xRRGGBB
   // halo suggested for a dark background: "" (none) or "light". A client
   // drawing on a light background decides from the values above instead.
+  // It looks at the whole logo and at no picture: clients that know the fields
+  // below decide from those instead (pileus-contract.md, "Logo readability").
   string halo        = 10;
+  // The logo's outer contour, by thirds: left, middle, right. Empty = measured
+  // before this field existed; it comes with a later response.
+  repeated LogoEdge edges = 11;
+  // The title's background picture (fanart) where a TV home draws the logo over
+  // it, in 3 columns x 2 rows, row by row from the top left: WCAG luminance,
+  // average and 90th percentile, of the picture alone (no client gradient).
+  // Empty = no picture, not measured yet, or a logo that reads on any.
+  repeated float backdrop_mean = 12;
+  repeated float backdrop_high = 13;
+}
+
+// LogoEdge describes a stretch of a logo's outer contour: the visible pixels
+// touching the transparency around it. The luminances are those of its bare
+// part, without the share in outline.
+message LogoEdge {
+  float lum_low  = 1;  // 10th percentile
+  float lum_mid  = 2;
+  float lum_high = 3;  // 90th percentile
+  float share    = 4;  // of the whole contour
+  // Share of this stretch with a clearly different colour just inside it (an
+  // outline, a plate): it reads whatever is behind.
+  float outline  = 5;
 }
 
 // EpisodeInfo is the rich episode object returned when browsing a season.
