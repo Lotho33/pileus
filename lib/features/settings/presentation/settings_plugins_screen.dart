@@ -11,6 +11,7 @@ import '../../media/bloc/plugin_bloc.dart';
 import '../../media/bloc/plugin_event.dart';
 import '../../media/bloc/plugin_state.dart';
 import '../../media/data/media_repository.dart';
+import '../../media/no_plugins.dart';
 import '../../media/presentation/widgets/plugin_nav.dart' show PluginIcon;
 import '../../../shared/widgets/ambient_glow_background.dart';
 import '../../../shared/widgets/error_retry_view.dart';
@@ -172,9 +173,16 @@ class _SettingsPluginsBodyState extends State<_SettingsPluginsBody> {
                   }
                   if (state is PluginsLoaded) {
                     if (state.plugins.isEmpty && _hidden.isEmpty) {
-                      return const Center(
-                        child: Text('Nessun plugin disponibile',
-                            style: TextStyle(color: AppTheme.textLow)),
+                      // With its own button: the rows below don't exist, and
+                      // with nothing focused Back does nothing either.
+                      return ErrorRetryView(
+                        icon: Icons.extension_off_rounded,
+                        title: NoPluginsText.none.title,
+                        message: NoPluginsText.none.message,
+                        retryFocusNode: _reorderFn,
+                        onRetry: () => context
+                            .read<PluginBloc>()
+                            .add(const LoadPluginsEvent()),
                       );
                     }
                     final pluginBloc = context.read<PluginBloc>();

@@ -26,6 +26,11 @@ class ErrorRetryView extends StatefulWidget {
   final VoidCallback? onSecondary;
   final String? secondaryLabel;
 
+  /// A third way out, on the right of the other two.
+  final VoidCallback? onTertiary;
+  final String? tertiaryLabel;
+  final IconData tertiaryIcon;
+
   /// Whether the first action button grabs focus on mount — true wherever
   /// this view owns the screen, false if it's embedded under something that
   /// manages focus itself.
@@ -50,6 +55,9 @@ class ErrorRetryView extends StatefulWidget {
     this.retryLabel = 'Riprova',
     this.onSecondary,
     this.secondaryLabel,
+    this.onTertiary,
+    this.tertiaryLabel,
+    this.tertiaryIcon = Icons.people_alt_outlined,
     this.autofocus = true,
     this.retryFocusNode,
   });
@@ -60,6 +68,7 @@ class ErrorRetryView extends StatefulWidget {
 
 class _ErrorRetryViewState extends State<ErrorRetryView> {
   final FocusNode _secondaryFn = FocusNode();
+  final FocusNode _tertiaryFn = FocusNode();
   FocusNode? _ownRetryFn;
 
   /// The retry button's node: the caller's when it supplied one (see
@@ -97,6 +106,7 @@ class _ErrorRetryViewState extends State<ErrorRetryView> {
     // Only what we created — a caller-supplied node is theirs to dispose.
     _ownRetryFn?.dispose();
     _secondaryFn.dispose();
+    _tertiaryFn.dispose();
     super.dispose();
   }
 
@@ -105,10 +115,13 @@ class _ErrorRetryViewState extends State<ErrorRetryView> {
     final hasRetry = widget.onRetry != null;
     final hasSecondary =
         widget.onSecondary != null && widget.secondaryLabel != null;
+    final hasTertiary =
+        widget.onTertiary != null && widget.tertiaryLabel != null;
 
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: AppScale.space(context, 560)),
+        constraints: BoxConstraints(
+            maxWidth: AppScale.space(context, hasTertiary ? 760 : 560)),
         child: Padding(
           padding: EdgeInsets.all(AppScale.space(context, 32)),
           child: Column(
@@ -156,9 +169,11 @@ class _ErrorRetryViewState extends State<ErrorRetryView> {
               ],
               if (hasRetry || hasSecondary) ...[
                 SizedBox(height: AppScale.space(context, 28)),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
+                // Wraps rather than overflowing with big text.
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: AppScale.space(context, 12),
+                  runSpacing: AppScale.space(context, 12),
                   children: [
                     if (hasRetry)
                       _ErrorActionButton(
@@ -172,8 +187,6 @@ class _ErrorRetryViewState extends State<ErrorRetryView> {
                             ? () => _secondaryFn.requestFocus()
                             : null,
                       ),
-                    if (hasRetry && hasSecondary)
-                      SizedBox(width: AppScale.space(context, 12)),
                     if (hasSecondary)
                       _ErrorActionButton(
                         icon: Icons.settings_outlined,
@@ -183,6 +196,23 @@ class _ErrorRetryViewState extends State<ErrorRetryView> {
                         autofocus: widget.autofocus && !hasRetry,
                         onTap: widget.onSecondary!,
                         onLeft: hasRetry ? () => _retryFn.requestFocus() : null,
+                        onRight: hasTertiary
+                            ? () => _tertiaryFn.requestFocus()
+                            : null,
+                      ),
+                    if (hasTertiary)
+                      _ErrorActionButton(
+                        icon: widget.tertiaryIcon,
+                        label: widget.tertiaryLabel!,
+                        primary: false,
+                        focusNode: _tertiaryFn,
+                        autofocus: false,
+                        onTap: widget.onTertiary!,
+                        onLeft: hasSecondary
+                            ? () => _secondaryFn.requestFocus()
+                            : hasRetry
+                                ? () => _retryFn.requestFocus()
+                                : null,
                       ),
                   ],
                 ),

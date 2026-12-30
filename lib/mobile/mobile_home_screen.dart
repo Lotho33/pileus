@@ -55,6 +55,7 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 import '../shared/responsive.dart' show captionBoxHeight;
 import '../shared/utils/tap_guard.dart';
 import '../features/media/my_list.dart';
+import '../features/media/no_plugins.dart';
 
 class MobileHomeScreen extends StatelessWidget {
   /// Whether this tab is the one on screen (the shell keeps every tab alive
@@ -262,6 +263,17 @@ class _MobileHomeViewState extends State<_MobileHomeView> {
     );
   }
 
+  Widget _noPlugins() {
+    final text = NoPluginsText.current();
+    return _ErrorBody(
+      icon: Icons.extension_off_rounded,
+      message: '${text.title}.\n${text.message}',
+      onRetry: text.allHidden
+          ? null
+          : () => context.read<PluginBloc>().add(const LoadPluginsEvent()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<PluginBloc, PluginState>(
@@ -289,9 +301,7 @@ class _MobileHomeViewState extends State<_MobileHomeView> {
                   : null,
               secondaryLabel: certMismatch ? 'Ripeti ricerca' : null,
             ),
-          _ when plugins.isEmpty => const _ErrorBody(
-              message: 'Nessun plugin configurato sul server.',
-            ),
+          _ when plugins.isEmpty => _noPlugins(),
           _ when active != null => _PluginContent(
               key: ValueKey(active.pluginId),
               plugin: active,
@@ -1106,11 +1116,13 @@ class _CwCard extends StatelessWidget {
 }
 
 class _ErrorBody extends StatelessWidget {
+  final IconData icon;
   final String message;
   final VoidCallback? onRetry;
   final VoidCallback? onSecondary;
   final String? secondaryLabel;
   const _ErrorBody({
+    this.icon = Icons.cloud_off_rounded,
     required this.message,
     this.onRetry,
     this.onSecondary,
@@ -1125,8 +1137,7 @@ class _ErrorBody extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.cloud_off_rounded,
-                color: AppTheme.textLow, size: 44),
+            Icon(icon, color: AppTheme.textLow, size: 44),
             const SizedBox(height: 14),
             Text(message,
                 textAlign: TextAlign.center,

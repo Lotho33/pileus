@@ -27,6 +27,7 @@ import 'desktop_settings_pane.dart';
 import 'widgets/desktop_nav_rail.dart';
 import '../features/downloads/presentation/downloads_page.dart';
 import '../features/media/my_list.dart';
+import '../features/media/no_plugins.dart';
 import '../features/media/presentation/calendar_screen.dart';
 import 'widgets/desktop_dialogs.dart';
 
@@ -301,7 +302,14 @@ class _DesktopShellState extends State<DesktopShell> {
       );
     }
     if (active == null) {
-      return const _ErrorPane(message: 'Nessun plugin configurato sul server.');
+      final text = NoPluginsText.current();
+      return _ErrorPane(
+        icon: Icons.extension_off_rounded,
+        message: '${text.title}.\n${text.message}',
+        onRetry: text.allHidden
+            ? null
+            : () => context.read<PluginBloc>().add(const LoadPluginsEvent()),
+      );
     }
     return DesktopHomeScreen(
         key: ValueKey(active.pluginId), plugin: active, visible: visible);
@@ -309,11 +317,13 @@ class _DesktopShellState extends State<DesktopShell> {
 }
 
 class _ErrorPane extends StatelessWidget {
+  final IconData icon;
   final String message;
   final VoidCallback? onRetry;
   final VoidCallback? onSecondary;
   final String? secondaryLabel;
   const _ErrorPane({
+    this.icon = Icons.cloud_off_rounded,
     required this.message,
     this.onRetry,
     this.onSecondary,
@@ -326,10 +336,11 @@ class _ErrorPane extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.cloud_off_rounded,
-              color: AppTheme.textLow, size: 48),
+          Icon(icon, color: AppTheme.textLow, size: 48),
           const SizedBox(height: 14),
-          Text(message, style: const TextStyle(color: AppTheme.textMid)),
+          Text(message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppTheme.textMid)),
           if (onRetry != null || onSecondary != null) ...[
             const SizedBox(height: 16),
             Wrap(

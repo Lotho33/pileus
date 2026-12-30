@@ -820,6 +820,11 @@ class MediaRepository {
   // gRPC error (e.g. right after another screen's request timed out).
   List<PluginInfo>? _lastOrdered;
 
+  /// Whether the last list the server gave had any plugin at all, hidden ones
+  /// included: an empty [listPlugins] with this true means the profile hides
+  /// them all.
+  bool get serverHasPlugins => _lastOrdered?.isNotEmpty ?? false;
+
   /// Every installed plugin in the profile's chosen order, with full catalog
   /// lists and WITHOUT the hide filter — for the settings screens, which have
   /// to keep a hidden plugin reachable so it can be re-enabled.

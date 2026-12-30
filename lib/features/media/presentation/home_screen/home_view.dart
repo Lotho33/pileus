@@ -17,6 +17,39 @@ class _HomeViewState extends State<_HomeView> {
   // at all — see the plugin-pages Stack in build().
   int _paintedPluginIdx = 0;
   int? _fadingOutPluginIdx;
+  // Another page is over the home (_RouteWatch). Settings is the way out of
+  // the error and no-plugin pages, and the plugin list keeps being re-read
+  // meanwhile: swapping one of those pages for the home under Settings would
+  // take the focus away from it. The swap waits for the home to be back.
+  bool _covered = false;
+  PluginState? _shown;
+
+  static bool _isNotice(PluginState s) =>
+      s is PluginError || (s is PluginsLoaded && s.plugins.isEmpty);
+
+  PluginState _stateToShow(PluginState s) {
+    final shown = _shown;
+    if (_covered &&
+        shown != null &&
+        shown.runtimeType == s.runtimeType &&
+        _isNotice(shown) == _isNotice(s)) {
+      return _shown = s;
+    }
+    if (_covered && shown != null && (_isNotice(shown) || _isNotice(s))) {
+      return shown;
+    }
+    return _shown = s;
+  }
+
+  void _onCovered(bool covered) {
+    if (!mounted || covered == _covered) return;
+    _covered = covered;
+    // Only a swap that was held back needs a rebuild.
+    if (!covered && !identical(_shown, context.read<PluginBloc>().state)) {
+      setState(() {});
+    }
+  }
+
   Timer? _fadeOutTimer;
   // Identity behind _selectedPlugin — PluginBloc polls every 30s (even while
   // /player is on top of this still-mounted screen) and can hand back a
@@ -218,6 +251,8 @@ class _HomeViewState extends State<_HomeView> {
     _pageKeys = next;
   }
 
+  void _switchProfile() => getIt<AuthBloc>().add(const SwitchProfileEvent());
+
   void _openNav() {
     _navVisibleVN.value = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -281,7 +316,10 @@ class _HomeViewState extends State<_HomeView> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _RouteWatch(onCovered: _onCovered, child: _buildHome(context));
+
+  Widget _buildHome(BuildContext context) {
     return PopScope(
       canPop: context.canPop(),
       onPopInvokedWithResult: (didPop, result) {
@@ -291,7 +329,8 @@ class _HomeViewState extends State<_HomeView> {
       child: Scaffold(
         backgroundColor: AppTheme.bg,
         body: BlocBuilder<PluginBloc, PluginState>(
-          builder: (context, state) {
+          builder: (context, liveState) {
+            final state = _stateToShow(liveState);
             if (state is PluginLoading || state is PluginInitial) {
               return Center(
                   child: PileusSpinner(
@@ -324,6 +363,8 @@ class _HomeViewState extends State<_HomeView> {
                     : () => context.push('/settings'),
                 secondaryLabel:
                     state.certMismatch ? 'Ripeti ricerca' : 'Impostazioni',
+                onTertiary: _switchProfile,
+                tertiaryLabel: 'Cambia profilo',
               );
             }
             if (state is PluginsLoaded && state.plugins.isNotEmpty) {
@@ -616,15 +657,54 @@ class _HomeViewState extends State<_HomeView> {
                 ],
               );
             }
-            return const Center(
-              child: Text('Nessun plugin disponibile',
-                  style: TextStyle(color: AppTheme.textLow)),
+            // No plugin at all: the side menu hangs off a plugin's page, so
+            // this one carries its own ways out. PluginBloc keeps re-reading
+            // the list, and the home takes its place as soon as one arrives.
+            final text = NoPluginsText.current();
+            return ErrorRetryView(
+              icon: Icons.extension_off_rounded,
+              title: text.title,
+              message: text.message,
+              onRetry: text.allHidden
+                  ? null
+                  : () =>
+                      context.read<PluginBloc>().add(const LoadPluginsEvent()),
+              onSecondary: () => context.push('/settings'),
+              secondaryLabel: 'Impostazioni',
+              onTertiary: _switchProfile,
+              tertiaryLabel: 'Cambia profilo',
             );
           },
         ),
       ),
     );
   }
+}
+
+/// Tells when another route covers this one. A widget of its own, so a page
+/// opened over the home doesn't rebuild the whole home.
+class _RouteWatch extends StatefulWidget {
+  final ValueChanged<bool> onCovered;
+  final Widget child;
+  const _RouteWatch({required this.onCovered, required this.child});
+
+  @override
+  State<_RouteWatch> createState() => _RouteWatchState();
+}
+
+class _RouteWatchState extends State<_RouteWatch> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final covered = !(ModalRoute.isCurrentOf(context) ?? true);
+    // Not during the build: the home may have to rebuild.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onCovered(covered);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 // Mirrors _PluginPage.build()'s own not-ready gates below — used by
