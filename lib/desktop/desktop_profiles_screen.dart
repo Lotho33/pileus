@@ -15,6 +15,7 @@ import '../shared/widgets/default_avatars.dart';
 import '../shared/widgets/native_pin_dialogs.dart';
 import '../shared/widgets/text_prompt_dialog.dart';
 import '../shared/widgets/profile_avatar_cache.dart';
+import '../shared/widgets/profile_initial.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
 
@@ -219,11 +220,13 @@ class _ProfileTileState extends State<_ProfileTile> {
                                         profileAvatarCacheKey(p.avatarUrl),
                                     memCacheWidth: 320,
                                     fit: BoxFit.cover,
-                                    errorWidget: (_, __, ___) =>
-                                        const ColoredBox(
-                                            color: AppTheme.surface2),
+                                    placeholder: (_, __) => const ColoredBox(
+                                        color: AppTheme.surface2),
+                                    errorWidget: (_, __, ___) => ProfileInitial(
+                                        name: p.profileName, size: _kTile),
                                   )
-                                : const ColoredBox(color: AppTheme.surface2),
+                                : ProfileInitial(
+                                    name: p.profileName, size: _kTile),
                       ),
                       // Border drawn on top so it never eats into the avatar.
                       IgnorePointer(

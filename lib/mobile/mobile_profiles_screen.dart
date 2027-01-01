@@ -11,8 +11,6 @@ import '../core/theme/app_theme.dart';
 import '../features/auth/bloc/auth_bloc.dart';
 import '../features/auth/bloc/auth_event.dart';
 import '../features/auth/bloc/auth_state.dart';
-import '../features/auth/presentation/profile_selection_screen.dart'
-    show profileAccentIndex;
 import '../shared/widgets/avatar_picker_dialog.dart';
 import '../shared/widgets/default_avatars.dart';
 import '../shared/widgets/native_pin_dialogs.dart';
@@ -21,6 +19,7 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
     show ImageRenderMethodForWeb;
 import '../shared/utils/tap_guard.dart';
 import '../shared/widgets/profile_avatar_cache.dart';
+import '../shared/widgets/profile_initial.dart';
 import 'widgets/press_scale.dart';
 import '../shared/widgets/soft_glow.dart';
 
@@ -352,42 +351,7 @@ class _ProfileTile extends StatelessWidget {
     );
   }
 
-  /// The TV picker's fallback: the name's initial on the profile's accent
-  /// (same colour as on the TV and Vega), never an empty square.
-  Widget _initial() {
-    const colors = [
-      Color(0xFF7C6AF7),
-      Color(0xFF4FC3F7),
-      Color(0xFFE040FB),
-      Color(0xFF26A69A),
-      Color(0xFFEF5350),
-    ];
-    final accent =
-        colors[profileAccentIndex(profile.profileName, colors.length)];
-    final name = profile.profileName.trim();
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            accent.withValues(alpha: 0.8),
-            accent.withValues(alpha: 0.3),
-          ],
-        ),
-      ),
-      child: Center(
-        child: Text(
-          name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: size * 0.42,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _initial() => ProfileInitial(name: profile.profileName, size: size);
 }
 
 class _AddTile extends StatelessWidget {
