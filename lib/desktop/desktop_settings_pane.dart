@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../core/db/models/local_profile.dart';
 import '../core/di/injection.dart';
@@ -552,15 +553,26 @@ class _PluginSectionState extends State<_PluginSection> {
                     color: hidden ? AppTheme.textLow : AppTheme.textHigh,
                   ),
                 ),
-                trailing: IconButton(
-                  icon: Icon(
-                    hidden
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    color: hidden ? AppTheme.textLow : AppTheme.textMid,
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  // Its rows and its own fields.
+                  if (!kIsWeb)
+                    IconButton(
+                      icon: const Icon(Icons.tune_rounded,
+                          color: AppTheme.textMid),
+                      tooltip: 'Impostazioni del plugin',
+                      onPressed: () => context.push('/plugin-settings/$id',
+                          extra: {'pluginName': pluginLabel(p)}),
+                    ),
+                  IconButton(
+                    icon: Icon(
+                      hidden
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      color: hidden ? AppTheme.textLow : AppTheme.textMid,
+                    ),
+                    onPressed: () => _toggleHidden(id),
                   ),
-                  onPressed: () => _toggleHidden(id),
-                ),
+                ]),
               ),
             );
           },
