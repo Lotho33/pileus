@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../audio_controller.dart';
 import '../audio_track.dart';
 import 'audio_actions.dart';
+import 'audio_host.dart';
 import 'audio_motion.dart';
 import 'cover_art.dart';
 import 'now_playing_screen.dart' show FavouriteButton;
@@ -310,7 +311,9 @@ class _MiniPlayerState extends State<MiniPlayer> with TickerProviderStateMixin {
 class PlayPauseButton extends StatelessWidget {
   final double size;
   final bool filled;
-  const PlayPauseButton({super.key, required this.size, this.filled = false});
+  final double padding;
+  const PlayPauseButton(
+      {super.key, required this.size, this.filled = false, this.padding = 14});
 
   @override
   Widget build(BuildContext context) {
@@ -326,7 +329,7 @@ class PlayPauseButton extends StatelessWidget {
           style: filled
               ? IconButton.styleFrom(
                   backgroundColor: AppTheme.textHigh,
-                  padding: const EdgeInsets.all(14))
+                  padding: EdgeInsets.all(padding))
               : null,
           icon: c.loading && c.playing
               ? SizedBox.square(
@@ -353,22 +356,25 @@ class WithMiniPlayer extends StatelessWidget {
   final Widget child;
   const WithMiniPlayer({super.key, required this.child});
 
+  // On a computer the bar is the window's, not the page's.
   @override
-  Widget build(BuildContext context) => ColoredBox(
-        color: AppTheme.bg,
-        child: Column(children: [
-          Expanded(
-            child: ListenableBuilder(
-              listenable: AudioController.instance.nowPlaying,
-              builder: (context, child) => MediaQuery.removePadding(
-                context: context,
-                removeBottom: AudioController.instance.active,
-                child: child!,
+  Widget build(BuildContext context) => AudioPageHost.of(context) != null
+      ? child
+      : ColoredBox(
+          color: AppTheme.bg,
+          child: Column(children: [
+            Expanded(
+              child: ListenableBuilder(
+                listenable: AudioController.instance.nowPlaying,
+                builder: (context, child) => MediaQuery.removePadding(
+                  context: context,
+                  removeBottom: AudioController.instance.active,
+                  child: child!,
+                ),
+                child: child,
               ),
-              child: child,
             ),
-          ),
-          const MiniPlayer(bottomInset: true),
-        ]),
-      );
+            const MiniPlayer(bottomInset: true),
+          ]),
+        );
 }

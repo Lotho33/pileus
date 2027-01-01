@@ -11,6 +11,7 @@ import '../audio_controller.dart';
 import '../audio_downloads.dart';
 import '../audio_history.dart';
 import '../audio_track.dart';
+import 'audio_host.dart';
 import 'audio_motion.dart';
 import 'episode.dart' show episodeFacts;
 
@@ -105,6 +106,7 @@ class TrackTile extends StatelessWidget {
         return InkWell(
           onTap: onTap,
           onLongPress: onMenu,
+          onSecondaryTap: AudioPageHost.of(context) == null ? null : onMenu,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 7, 4, 7),
             child: Row(children: [

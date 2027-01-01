@@ -10,6 +10,7 @@ import '../audio_downloads.dart';
 import '../audio_playlists.dart';
 import '../audio_track.dart';
 import 'audio_actions.dart';
+import 'audio_host.dart';
 import 'audio_motion.dart';
 import 'audio_widgets.dart';
 import 'mini_player.dart';
@@ -203,6 +204,8 @@ class AudioListRow extends StatelessWidget {
   Widget _row(BuildContext context, bool on) => InkWell(
         onTap: () => openAudioItem(context, pluginId, item),
         onLongPress: () => _menu(context),
+        onSecondaryTap:
+            AudioPageHost.of(context) == null ? null : () => _menu(context),
         child: Padding(
           padding: EdgeInsets.fromLTRB(16, 7, item.isDir ? 16 : 4, 7),
           child: Row(children: [

@@ -154,10 +154,13 @@ class AudioController extends ChangeNotifier {
 
   /// 0 to 1, kept on this device: for the computers, where the app has its own
   /// (phones and TVs have keys for it).
-  double get volume => _prefs?.getDouble(_kVolume) ?? 1;
-  Future<void> setVolume(double v) async {
-    v = v.clamp(0.0, 1.0);
-    await _prefs?.setDouble(_kVolume, v);
+  double get volume => _volume ?? _prefs?.getDouble(_kVolume) ?? 1;
+  double? _volume;
+
+  /// [save]: false while the slider is being dragged.
+  Future<void> setVolume(double v, {bool save = true}) async {
+    v = _volume = v.clamp(0.0, 1.0);
+    if (save) await _prefs?.setDouble(_kVolume, v);
     await _player?.setVolume(v);
     notifyListeners();
   }

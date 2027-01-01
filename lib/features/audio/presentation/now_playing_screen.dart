@@ -20,6 +20,7 @@ import '../audio_queue.dart';
 import '../audio_track.dart';
 import '../lyrics.dart';
 import 'audio_actions.dart';
+import 'audio_host.dart';
 import 'audio_motion.dart';
 import 'audio_widgets.dart';
 import 'cover_art.dart';
@@ -153,7 +154,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         Expanded(child: _CoverPager(track: t)),
         _title(t),
         if (_c.error != null) _errorRow(),
-        const _SeekRow(),
+        const SeekRow(),
         t.isPodcast ? _podcastControls() : _musicControls(),
         _bottomRow(t),
         const SizedBox(height: 10),
@@ -362,7 +363,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         ),
         if (t.isPodcast)
           TextButton(
-            onPressed: _speedSheet,
+            onPressed: () => showSpeedSheet(context),
             child: Text(speedLabel(_c.speed),
                 style: TextStyle(
                     color: _c.speed == 1 ? AppTheme.textHigh : AppTheme.primary,
@@ -372,89 +373,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         else
           _icon(Icons.lyrics_outlined, 'Testo', () => _openLyrics(context, t),
               size: 23),
-        _icon(Icons.bedtime_outlined, 'Timer di spegnimento', _sleepSheet,
+        _icon(Icons.bedtime_outlined, 'Timer di spegnimento',
+            () => showSleepSheet(context),
             on: sleeping, size: 23),
         _icon(Icons.queue_music_rounded, 'Coda', _queueSheet, size: 25),
       ]),
     );
   }
-
-  void _choices(String title, List<(String, bool, VoidCallback)> options) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppTheme.surface,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheet) => SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(title,
-                style: const TextStyle(
-                    color: AppTheme.textHigh,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            for (final (label, on, run) in options)
-              ListTile(
-                title: Text(label,
-                    style: const TextStyle(color: AppTheme.textHigh)),
-                trailing: on
-                    ? const Icon(Icons.check_rounded, color: AppTheme.primary)
-                    : null,
-                onTap: () {
-                  Navigator.of(sheet).pop();
-                  run();
-                },
-              ),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  void _speedSheet() => _choices('Velocità', [
-        for (final v in const [
-          .5,
-          .8,
-          1.0,
-          1.1,
-          1.2,
-          1.3,
-          1.5,
-          1.8,
-          2.0,
-          2.5,
-          3.0
-        ])
-          (speedLabel(v), _c.speed == v, () => _c.setSpeed(v)),
-        if (AudioController.canSkipSilence)
-          (
-            'Accorcia i silenzi',
-            _c.skipSilence,
-            () => _c.setSkipSilence(!_c.skipSilence)
-          ),
-      ]);
-
-  void _sleepSheet() => _choices('Timer di spegnimento', [
-        for (final m in const [5, 10, 15, 30, 45, 60])
-          ('$m minuti', false, () => _c.sleep(Duration(minutes: m))),
-        (
-          _c.track?.isPodcast ?? false
-              ? 'Alla fine dell\'episodio'
-              : 'Alla fine del brano',
-          _c.sleepAtEnd,
-          () => _c.sleep(null)
-        ),
-        if (_c.sleepAt != null || _c.sleepAtEnd)
-          (
-            _c.sleepAt == null
-                ? 'Disattiva'
-                : 'Disattiva (mancano ${math.max(1, (_c.sleepAt!.difference(DateTime.now()).inSeconds / 60).ceil())} min)',
-            false,
-            _c.cancelSleep
-          ),
-      ]);
 
   void _queueSheet() => showModalBottomSheet<void>(
         context: context,
@@ -463,10 +388,96 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         isScrollControlled: true,
         builder: (sheet) => SizedBox(
           height: MediaQuery.sizeOf(sheet).height * .7,
-          child: const _QueueList(),
+          child: const QueueList(),
         ),
       );
 }
+
+void _choices(BuildContext context, String title,
+    List<(String, bool, VoidCallback)> options) {
+  showAudioSheet(
+    context,
+    builder: (sheet) => SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(title,
+              style: const TextStyle(
+                  color: AppTheme.textHigh,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          for (final (label, on, run) in options)
+            ListTile(
+              title:
+                  Text(label, style: const TextStyle(color: AppTheme.textHigh)),
+              trailing: on
+                  ? const Icon(Icons.check_rounded, color: AppTheme.primary)
+                  : null,
+              onTap: () {
+                Navigator.of(sheet).pop();
+                run();
+              },
+            ),
+        ]),
+      ),
+    ),
+  );
+}
+
+void showSpeedSheet(BuildContext context) => _choices(context, 'Velocità', [
+      for (final v in const [
+        .5,
+        .8,
+        1.0,
+        1.1,
+        1.2,
+        1.3,
+        1.5,
+        1.8,
+        2.0,
+        2.5,
+        3.0
+      ])
+        (
+          speedLabel(v),
+          AudioController.instance.speed == v,
+          () => AudioController.instance.setSpeed(v)
+        ),
+      if (AudioController.canSkipSilence)
+        (
+          'Accorcia i silenzi',
+          AudioController.instance.skipSilence,
+          () => AudioController.instance
+              .setSkipSilence(!AudioController.instance.skipSilence)
+        ),
+    ]);
+
+void showSleepSheet(BuildContext context) =>
+    _choices(context, 'Timer di spegnimento', [
+      for (final m in const [5, 10, 15, 30, 45, 60])
+        (
+          '$m minuti',
+          false,
+          () => AudioController.instance.sleep(Duration(minutes: m))
+        ),
+      (
+        AudioController.instance.track?.isPodcast ?? false
+            ? 'Alla fine dell\'episodio'
+            : 'Alla fine del brano',
+        AudioController.instance.sleepAtEnd,
+        () => AudioController.instance.sleep(null)
+      ),
+      if (AudioController.instance.sleepAt != null ||
+          AudioController.instance.sleepAtEnd)
+        (
+          AudioController.instance.sleepAt == null
+              ? 'Disattiva'
+              : 'Disattiva (mancano ${math.max(1, (AudioController.instance.sleepAt!.difference(DateTime.now()).inSeconds / 60).ceil())} min)',
+          false,
+          AudioController.instance.cancelSleep
+        ),
+    ]);
 
 /// "1×", "1,5×".
 String speedLabel(double v) =>
@@ -843,7 +854,7 @@ class _LyricsPage extends StatelessWidget {
                   const SizedBox(width: 48),
                 ]),
                 Expanded(child: LyricsView(key: ValueKey(t.id), track: t)),
-                const _SeekRow(),
+                const SeekRow(),
                 const PlayPauseButton(size: 36, filled: true),
                 const SizedBox(height: 14),
               ]),
@@ -855,14 +866,17 @@ class _LyricsPage extends StatelessWidget {
   }
 }
 
-class _SeekRow extends StatefulWidget {
-  const _SeekRow();
+/// Where the song is, to drag. [inline]: the times at its sides, for the
+/// computer's player bar, instead of below.
+class SeekRow extends StatefulWidget {
+  final bool inline;
+  const SeekRow({super.key, this.inline = false});
 
   @override
-  State<_SeekRow> createState() => _SeekRowState();
+  State<SeekRow> createState() => _SeekRowState();
 }
 
-class _SeekRowState extends State<_SeekRow> {
+class _SeekRowState extends State<SeekRow> {
   // Where the finger is; the player is told only on release.
   double? _drag;
 
@@ -878,36 +892,46 @@ class _SeekRowState extends State<_SeekRow> {
         final at =
             (_drag ?? c.position.inMilliseconds.toDouble()).clamp(0.0, max);
         const time = TextStyle(color: AppTheme.textMid, fontSize: 12);
+        final slider = SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 4,
+            overlayShape: widget.inline
+                ? const RoundSliderOverlayShape(overlayRadius: 12)
+                : null,
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+            activeTrackColor: AppTheme.textHigh,
+            inactiveTrackColor: AppTheme.textLow.withValues(alpha: .35),
+            thumbColor: AppTheme.textHigh,
+          ),
+          child: Slider(
+            max: max > 0 ? max : 1,
+            value: max > 0 ? at : 0,
+            semanticFormatterCallback: (v) =>
+                formatTrackTime(Duration(milliseconds: v.round())),
+            onChanged: max > 0 ? (v) => setState(() => _drag = v) : null,
+            onChangeEnd: (v) {
+              c.seek(Duration(milliseconds: v.round()));
+              setState(() => _drag = null);
+            },
+          ),
+        );
+        final done = Text(formatTrackTime(Duration(milliseconds: at.round())),
+            style: time);
+        final whole =
+            Text(max > 0 ? formatTrackTime(total) : '--:--', style: time);
+        if (widget.inline) {
+          return Row(children: [done, Expanded(child: slider), whole]);
+        }
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Column(children: [
-            SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 4,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-                activeTrackColor: AppTheme.textHigh,
-                inactiveTrackColor: AppTheme.textLow.withValues(alpha: .35),
-                thumbColor: AppTheme.textHigh,
-              ),
-              child: Slider(
-                max: max > 0 ? max : 1,
-                value: max > 0 ? at : 0,
-                semanticFormatterCallback: (v) =>
-                    formatTrackTime(Duration(milliseconds: v.round())),
-                onChanged: max > 0 ? (v) => setState(() => _drag = v) : null,
-                onChangeEnd: (v) {
-                  c.seek(Duration(milliseconds: v.round()));
-                  setState(() => _drag = null);
-                },
-              ),
-            ),
+            slider,
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Row(children: [
-                Text(formatTrackTime(Duration(milliseconds: at.round())),
-                    style: time),
+                done,
                 const Spacer(),
-                Text(max > 0 ? formatTrackTime(total) : '--:--', style: time),
+                whole,
               ]),
             ),
           ]),
@@ -919,8 +943,8 @@ class _SeekRowState extends State<_SeekRow> {
 
 /// What comes next: first what was queued by hand, then the rest of the
 /// album or playlist.
-class _QueueList extends StatelessWidget {
-  const _QueueList();
+class QueueList extends StatelessWidget {
+  const QueueList({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -986,7 +1010,7 @@ class _QueueList extends StatelessWidget {
         itemCount: to - from,
         onReorderStart: (_) => HapticFeedback.mediumImpact(),
         onReorderItem: (a, b) => c.moveUpcoming(from + a, from + b),
-        itemBuilder: (_, i) {
+        itemBuilder: (context, i) {
           final e = next[from + i];
           return Dismissible(
             key: ObjectKey(e),
@@ -1008,6 +1032,15 @@ class _QueueList extends StatelessWidget {
                 Expanded(
                   child: TrackTile(track: e.track, onTap: () => c.jumpTo(e)),
                 ),
+                // No sideways flick with a mouse: a cross.
+                if (AudioPageHost.of(context) != null)
+                  IconButton(
+                      onPressed: () => c.removeFromQueue(e),
+                      tooltip: 'Togli dalla coda',
+                      iconSize: 18,
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close_rounded,
+                          color: AppTheme.textLow)),
                 ReorderableDragStartListener(
                   index: i,
                   child: const Padding(
@@ -1027,7 +1060,8 @@ class _QueueList extends StatelessWidget {
 /// sung is lit and kept in view, tapping one jumps there.
 class LyricsView extends StatefulWidget {
   final AudioTrack track;
-  const LyricsView({super.key, required this.track});
+  final double size;
+  const LyricsView({super.key, required this.track, this.size = 24});
 
   @override
   State<LyricsView> createState() => _LyricsViewState();
@@ -1140,7 +1174,7 @@ class _LyricsViewState extends State<LyricsView> {
                     // It replaces the page's style: without a font, Roboto.
                     fontFamily: AppTheme.bodyFont,
                     fontFamilyFallback: AppTheme.fontFallback,
-                    fontSize: l.synced ? 24 : 17,
+                    fontSize: l.synced ? widget.size : widget.size * 17 / 24,
                     height: 1.3,
                     fontWeight: l.synced ? FontWeight.w800 : FontWeight.w500,
                     // Sung already, now, or still to come.

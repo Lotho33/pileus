@@ -19,6 +19,7 @@ import '../audio_track.dart';
 import '../list_pages.dart';
 import 'artist_screen.dart';
 import 'audio_collection_screen.dart';
+import 'audio_host.dart';
 import 'audio_motion.dart';
 import 'audio_widgets.dart' show ListCover;
 import 'episode.dart';
@@ -288,11 +289,8 @@ Future<void> showListSheet(
         source: item);
   }
 
-  await showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: AppTheme.surface,
-    showDragHandle: true,
-    isScrollControlled: true,
+  await showAudioSheet(
+    context,
     builder: (sheet) {
       Widget action(IconData icon, String label, VoidCallback run) => ListTile(
             leading: Icon(icon, color: AppTheme.textMid),
@@ -380,6 +378,11 @@ Future<void> showListSheet(
 void pushAudioPage(BuildContext context, Widget page) {
   if (!TapGuard.acquire()) return;
   final route = MaterialPageRoute<void>(builder: (_) => page);
+  final host = AudioPageHost.of(context);
+  if (host != null) {
+    host.open(route);
+    return;
+  }
   final here = ModalRoute.of(context);
   here is NowPlayingRoute && here.isCurrent
       ? Navigator.of(context).pushReplacement(route)
@@ -413,11 +416,8 @@ Future<void> showTrackSheet(BuildContext context, AudioTrack t,
     if (context.mounted) pushAudioPage(context, page);
   }
 
-  await showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: AppTheme.surface,
-    showDragHandle: true,
-    isScrollControlled: true,
+  await showAudioSheet(
+    context,
     builder: (sheet) {
       Widget action(IconData icon, String label, VoidCallback run,
               {String? about}) =>
@@ -578,11 +578,8 @@ Future<void> addToPlaylistSheet(BuildContext context, AudioTrack t) async {
   const failed = 'Non è stato possibile salvare la playlist';
   final playlists = AudioPlaylists.instance;
   playlists.refresh();
-  await showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: AppTheme.surface,
-    showDragHandle: true,
-    isScrollControlled: true,
+  await showAudioSheet(
+    context,
     builder: (sheet) => SafeArea(
       top: false,
       child: ConstrainedBox(

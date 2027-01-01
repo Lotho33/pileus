@@ -7,16 +7,22 @@ import '../../../mobile/widgets/press_scale.dart';
 import '../../media/my_list.dart';
 import '../audio_controller.dart';
 import '../audio_track.dart';
+import '../../../shared/widgets/hover_pager.dart';
 import 'audio_actions.dart';
+import 'audio_host.dart';
 import 'audio_motion.dart';
 import 'mini_player.dart';
 import 'track_tile.dart';
 
 const audioCardSize = 148.0;
+double audioCardSizeOf(BuildContext context) =>
+    AudioPageHost.of(context) == null ? audioCardSize : 180.0;
 
 // Two lines of text under the cover, at whatever size the user reads.
 double audioCardHeight(BuildContext context) =>
-    audioCardSize + 14 + MediaQuery.textScalerOf(context).scale(1) * 52;
+    audioCardSizeOf(context) +
+    14 +
+    MediaQuery.textScalerOf(context).scale(1) * 52;
 
 class AudioSection extends StatelessWidget {
   final String title;
@@ -142,6 +148,7 @@ class AudioCard extends StatelessWidget {
         child: PressScale(
           onTap: onTap,
           onLongPress: onLongPress,
+          mouse: AudioPageHost.of(context) != null,
           child: Column(
               crossAxisAlignment: centered
                   ? CrossAxisAlignment.center
@@ -184,17 +191,20 @@ class AudioCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final kind = mixedAudioKinds(items);
-    return SizedBox(
-      height: audioCardHeight(context),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 14),
-        itemBuilder: (context, i) =>
-            AudioCard.of(context, pluginId, items[i], among: items, kind: kind),
-      ),
-    );
+    final size = audioCardSizeOf(context);
+    final height = audioCardHeight(context);
+    Widget list([ScrollController? c]) => ListView.separated(
+          controller: c,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 14),
+          itemBuilder: (context, i) => AudioCard.of(context, pluginId, items[i],
+              size: size, among: items, kind: kind),
+        );
+    return AudioPageHost.of(context) == null
+        ? SizedBox(height: height, child: list())
+        : HoverPager(height: height, pageStep: size + 14, builder: list);
   }
 }
 
@@ -219,8 +229,9 @@ class AudioGrid extends StatelessWidget {
                   crossAxisCount: columns,
                   crossAxisSpacing: gap,
                   mainAxisSpacing: 14,
-                  mainAxisExtent:
-                      size + audioCardHeight(context) - audioCardSize),
+                  mainAxisExtent: size +
+                      audioCardHeight(context) -
+                      audioCardSizeOf(context)),
               itemCount: items.length,
               itemBuilder: (context, i) => AudioCard.of(
                   context, pluginId, items[i],

@@ -12,12 +12,16 @@ class PressScale extends StatefulWidget {
   final VoidCallback? onLongPress;
   final double pressedScale;
 
+  /// On a computer: the hand pointer, and the right button as [onLongPress].
+  final bool mouse;
+
   const PressScale({
     super.key,
     required this.child,
     this.onTap,
     this.onLongPress,
     this.pressedScale = 0.94,
+    this.mouse = false,
   });
 
   @override
@@ -33,7 +37,8 @@ class _PressScaleState extends State<PressScale> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final card = GestureDetector(
+      onSecondaryTap: widget.mouse ? widget.onLongPress : null,
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => _set(true),
       onTapUp: (_) {
@@ -57,5 +62,8 @@ class _PressScaleState extends State<PressScale> {
         child: widget.child,
       ),
     );
+    return widget.mouse
+        ? MouseRegion(cursor: SystemMouseCursors.click, child: card)
+        : card;
   }
 }

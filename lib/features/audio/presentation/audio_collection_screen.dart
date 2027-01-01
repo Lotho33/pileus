@@ -17,6 +17,7 @@ import '../audio_playlists.dart';
 import '../audio_track.dart';
 import '../list_pages.dart';
 import 'audio_actions.dart';
+import 'audio_host.dart';
 import 'audio_library.dart' show AudioChip;
 import 'audio_widgets.dart';
 import 'cover_art.dart';
@@ -234,8 +235,8 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
                       valueListenable: _scrolled,
                       builder: (_, on, child) => AnimatedOpacity(
                           opacity: on ? 1 : 0,
-                          duration:
-                              AppScale.motion(const Duration(milliseconds: 160)),
+                          duration: AppScale.motion(
+                              const Duration(milliseconds: 160)),
                           child: child),
                       child: Text(title,
                           maxLines: 1,
@@ -292,88 +293,96 @@ class _AudioCollectionScreenState extends State<AudioCollectionScreen> {
                     list.every((x) => x.artistId == t.artistId)))
             .firstOrNull
         : null;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final cover = DecoratedBox(
+      decoration: const BoxDecoration(boxShadow: [
+        BoxShadow(color: Colors.black38, blurRadius: 28, offset: Offset(0, 10))
+      ]),
+      child: item.id == kLikedId || item.id == kDownloadedId
+          ? ListCover(item, size: 200)
+          : FullCover(item.posterUrl, size: 220, podcast: _podcast),
+    );
+    // On a computer the cover stands beside the words, not above them.
+    final wide = AudioPageHost.of(context) != null;
+    final words =
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (!wide) ...[
         Center(
-          child: Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: DecoratedBox(
-              decoration: const BoxDecoration(boxShadow: [
-                BoxShadow(
-                    color: Colors.black38,
-                    blurRadius: 28,
-                    offset: Offset(0, 10))
-              ]),
-              child: item.id == kLikedId || item.id == kDownloadedId
-                  ? ListCover(item, size: 200)
-                  : FullCover(item.posterUrl, size: 220, podcast: _podcast),
-            ),
-          ),
+          child:
+              Padding(padding: const EdgeInsets.only(right: 8), child: cover),
         ),
         const SizedBox(height: 20),
-        Text(item.title,
-            style: const TextStyle(
-                color: AppTheme.textHigh,
-                fontSize: 25,
-                height: 1.15,
-                fontWeight: FontWeight.w800)),
-        if (by != null)
-          InkWell(
-            onTap: () =>
-                openAudioItem(context, widget.pluginId, artistItem(by)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(by.subtitle,
-                  style: const TextStyle(
-                      color: AppTheme.textHigh,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700)),
-            ),
+      ],
+      Text(item.title,
+          style: TextStyle(
+              color: AppTheme.textHigh,
+              fontSize: wide ? 34 : 25,
+              height: 1.15,
+              fontWeight: FontWeight.w800)),
+      if (by != null)
+        InkWell(
+          onTap: () => openAudioItem(context, widget.pluginId, artistItem(by)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(by.subtitle,
+                style: const TextStyle(
+                    color: AppTheme.textHigh,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700)),
           ),
-        if (subtitle.isNotEmpty && own == null && subtitle != by?.subtitle) ...[
-          SizedBox(height: by == null ? 6 : 0),
-          Text(subtitle,
-              style: TextStyle(
-                  color: by == null ? AppTheme.textHigh : AppTheme.textMid,
-                  fontSize: by == null ? 14 : 12.5,
-                  fontWeight: FontWeight.w600)),
-        ],
-        if (facts.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(facts,
-              style: const TextStyle(color: AppTheme.textMid, fontSize: 12.5)),
-        ],
-        const SizedBox(height: 6),
-        if (_podcast)
-          SaveButton(pluginId: widget.pluginId, item: item, follow: true)
-        else
-          Row(children: [
-            if (_remote) SaveButton(pluginId: widget.pluginId, item: item),
-            IconButton(
-              onPressed: () => showListSheet(context, widget.pluginId, item),
-              tooltip: 'Altro',
-              icon:
-                  const Icon(Icons.more_vert_rounded, color: AppTheme.textMid),
-            ),
-            const Spacer(),
-            ShuffleButton(tracks: list, source: item),
-            const SizedBox(width: 6),
-            BigPlayButton(tracks: list, source: item),
-          ]),
-        if (_about.isNotEmpty)
-          InkWell(
-            onTap: () => setState(() => _aboutOpen = !_aboutOpen),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Text(_about,
-                  maxLines: _aboutOpen ? null : 3,
-                  overflow: _aboutOpen ? null : TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: AppTheme.textMid, fontSize: 13, height: 1.4)),
-            ),
+        ),
+      if (subtitle.isNotEmpty && own == null && subtitle != by?.subtitle) ...[
+        SizedBox(height: by == null ? 6 : 0),
+        Text(subtitle,
+            style: TextStyle(
+                color: by == null ? AppTheme.textHigh : AppTheme.textMid,
+                fontSize: by == null ? 14 : 12.5,
+                fontWeight: FontWeight.w600)),
+      ],
+      if (facts.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        Text(facts,
+            style: const TextStyle(color: AppTheme.textMid, fontSize: 12.5)),
+      ],
+      const SizedBox(height: 6),
+      if (_podcast)
+        SaveButton(pluginId: widget.pluginId, item: item, follow: true)
+      else
+        Row(children: [
+          if (_remote) SaveButton(pluginId: widget.pluginId, item: item),
+          IconButton(
+            onPressed: () => showListSheet(context, widget.pluginId, item),
+            tooltip: 'Altro',
+            icon: const Icon(Icons.more_vert_rounded, color: AppTheme.textMid),
           ),
-      ]),
+          if (wide) const SizedBox(width: 12) else const Spacer(),
+          ShuffleButton(tracks: list, source: item),
+          const SizedBox(width: 6),
+          BigPlayButton(tracks: list, source: item),
+        ]),
+      if (_about.isNotEmpty)
+        InkWell(
+          onTap: () => setState(() => _aboutOpen = !_aboutOpen),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(_about,
+                maxLines: _aboutOpen ? null : 3,
+                overflow: _aboutOpen ? null : TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: AppTheme.textMid, fontSize: 13, height: 1.4)),
+          ),
+        ),
+    ]);
+    return Padding(
+      padding: wide
+          ? const EdgeInsets.fromLTRB(32, 12, 32, 18)
+          : const EdgeInsets.fromLTRB(16, 8, 8, 10),
+      child: wide
+          ? Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              cover,
+              const SizedBox(width: 28),
+              Expanded(child: words),
+            ])
+          : words,
     );
   }
 

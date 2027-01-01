@@ -20,6 +20,7 @@ import '../audio_controller.dart';
 import '../audio_history.dart';
 import '../audio_track.dart';
 import 'audio_actions.dart';
+import 'audio_host.dart';
 import 'audio_library.dart';
 import 'audio_widgets.dart';
 import 'episode.dart';
@@ -50,30 +51,51 @@ class AudioHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final id = plugin.pluginId;
     final podcast = PluginKinds.of(plugin) == MediaKind.podcast;
+    final wide = AudioPageHost.of(context) != null;
+    void library() =>
+        pushAudioPage(context, _LibraryPage(pluginId: id, podcast: podcast));
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 28),
+        padding: wide
+            ? const EdgeInsets.fromLTRB(16, 12, 16, 28)
+            : const EdgeInsets.only(bottom: 28),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 8, 0),
             child: Row(children: [
-              PluginIcon(pluginId: id, size: 28, color: AppTheme.primary),
-              const SizedBox(width: 12),
+              if (!wide) ...[
+                PluginIcon(pluginId: id, size: 28, color: AppTheme.primary),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: Text(greetingAt(DateTime.now()),
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: AppTheme.textHigh,
-                        fontSize: 24,
+                        fontSize: wide ? 32 : 24,
                         fontWeight: FontWeight.w800)),
               ),
-              IconButton(
-                onPressed: () => pushAudioPage(
-                    context, _LibraryPage(pluginId: id, podcast: podcast)),
-                tooltip: 'La tua libreria',
-                icon: const Icon(Icons.library_music_outlined,
-                    color: AppTheme.textHigh),
-              ),
+              if (wide)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: OutlinedButton.icon(
+                    onPressed: library,
+                    icon: const Icon(Icons.library_music_outlined, size: 20),
+                    label: const Text('La tua libreria'),
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.textHigh,
+                        side: const BorderSide(color: Colors.white24),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 16)),
+                  ),
+                )
+              else
+                IconButton(
+                  onPressed: library,
+                  tooltip: 'La tua libreria',
+                  icon: const Icon(Icons.library_music_outlined,
+                      color: AppTheme.textHigh),
+                ),
             ]),
           ),
           if (podcast) ...[
@@ -190,13 +212,13 @@ class _CardsSkeleton extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           physics: const NeverScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: 3,
+          itemCount: AudioPageHost.of(context) == null ? 3 : 8,
           separatorBuilder: (_, __) => const SizedBox(width: 14),
           itemBuilder: (_, __) => Align(
             alignment: Alignment.topCenter,
             child: Container(
-              width: audioCardSize,
-              height: audioCardSize,
+              width: audioCardSizeOf(context),
+              height: audioCardSizeOf(context),
               decoration: BoxDecoration(
                   color: AppTheme.surface,
                   borderRadius: BorderRadius.circular(8)),
@@ -232,6 +254,7 @@ class _SongPagesState extends State<_SongPages> {
     final tracks = tracksOf(widget.pluginId, widget.items);
     final rows = tracks.length < _perPage ? tracks.length : _perPage;
     final row = 30 + MediaQuery.textScalerOf(context).scale(1) * 36;
+    if (AudioPageHost.of(context) != null) return _columns(context, tracks);
     return SizedBox(
       height: rows * (row < 64 ? 64 : row),
       child: PageView.builder(
@@ -251,6 +274,25 @@ class _SongPagesState extends State<_SongPages> {
       ),
     );
   }
+
+  // On a computer: the first ones side by side, the rest in "Mostra tutto".
+  Widget _columns(BuildContext context, List<AudioTrack> tracks) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: LayoutBuilder(builder: (context, box) {
+          final columns = (box.maxWidth / 360).floor().clamp(1, 3);
+          return Wrap(children: [
+            for (var i = 0; i < tracks.length && i < columns * _perPage; i++)
+              SizedBox(
+                width: box.maxWidth / columns,
+                child: TrackTile(
+                  track: tracks[i],
+                  onTap: () => playAudio(context, tracks, index: i),
+                  onMenu: () => showTrackSheet(context, tracks[i]),
+                ),
+              ),
+          ]);
+        }),
+      );
 }
 
 /// Genres and moods: coloured tiles in two rows, sideways.
@@ -332,30 +374,36 @@ class _RecentGrid extends StatelessWidget {
             tiles.add(t.toItem());
           }
           if (tiles.isEmpty) return const SizedBox.shrink();
+          final wide = AudioPageHost.of(context) != null;
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: GridView(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 260,
-                  mainAxisExtent: 56,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8),
-              children: [for (final t in tiles) _tile(context, t)],
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: wide ? 430 : 260,
+                  mainAxisExtent: wide ? 64 : 56,
+                  mainAxisSpacing: wide ? 12 : 8,
+                  crossAxisSpacing: wide ? 12 : 8),
+              children: [for (final t in tiles) _tile(context, t, wide)],
             ),
           );
         },
       );
 
-  Widget _tile(BuildContext context, CatalogItem i) {
+  Widget _tile(BuildContext context, CatalogItem i, bool wide) {
     final now = AudioController.instance;
     final on = now.active &&
         (i.isDir ? now.context == i.title : now.track!.id == i.id);
     final what = audioCaption(i, kind: true);
     // Three lines in 56.
     final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2);
+    void menu() => i.isDir
+        ? showListSheet(context, pluginId, i,
+            forget: i.id == kLikedId ? null : () => forgetPlayed(pluginId, i))
+        : showTrackSheet(context, AudioTrack.fromItem(pluginId, i),
+            forget: () => forgetPlayed(pluginId, i));
     return Material(
       // A song played moves to the front: its cover moves with it, instead of
       // every tile loading another one.
@@ -367,15 +415,11 @@ class _RecentGrid extends StatelessWidget {
         // A song alone, not as a list: it goes on with its radio or, without
         // one, with the other songs played last.
         onTap: () => openAudioItem(context, pluginId, i),
-        onLongPress: () => i.isDir
-            ? showListSheet(context, pluginId, i,
-                forget:
-                    i.id == kLikedId ? null : () => forgetPlayed(pluginId, i))
-            : showTrackSheet(context, AudioTrack.fromItem(pluginId, i),
-                forget: () => forgetPlayed(pluginId, i)),
+        onLongPress: menu,
+        onSecondaryTap: wide ? menu : null,
         child: Row(children: [
-          ListCover(i, size: 56, radius: 0),
-          const SizedBox(width: 9),
+          ListCover(i, size: wide ? 64 : 56, radius: 0),
+          SizedBox(width: wide ? 14 : 9),
           Expanded(
             child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -387,7 +431,7 @@ class _RecentGrid extends StatelessWidget {
                       textScaler: scaler,
                       style: TextStyle(
                           color: on ? AppTheme.primary : AppTheme.textHigh,
-                          fontSize: 12.5,
+                          fontSize: wide ? 14.5 : 12.5,
                           height: 1.2,
                           fontWeight: FontWeight.w700)),
                   // The same title can be there twice: the song, its album.
@@ -589,9 +633,11 @@ class _ContinueRow extends StatelessWidget {
                 separatorBuilder: (_, __) => const SizedBox(width: 14),
                 itemBuilder: (_, i) {
                   final t = AudioTrack.fromContinue(items[i]);
+                  final size = audioCardSizeOf(context);
                   return AudioCard(
+                    size: size,
                     cover: AudioCover(t.cover,
-                        size: audioCardSize, radius: 8, podcast: true),
+                        size: size, radius: 8, podcast: true),
                     title: t.title,
                     subtitle: t.subtitle,
                     progress: items[i].progressFraction,
@@ -608,10 +654,9 @@ class _ContinueRow extends StatelessWidget {
 
   void _menu(BuildContext context, ContinueWatchingItem i, AudioTrack t) {
     final bloc = context.read<ContinueWatchingBloc>();
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppTheme.surface,
-      showDragHandle: true,
+    showAudioSheet(
+      context,
+      scrolls: false,
       builder: (sheet) => SafeArea(
         top: false,
         child: Column(mainAxisSize: MainAxisSize.min, children: [

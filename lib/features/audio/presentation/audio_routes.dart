@@ -22,13 +22,20 @@ class AudioRoutes {
 
   static Widget? player(
       String pluginId, String mediaId, Map<String, dynamic>? x) {
+    final asked = launch(pluginId, mediaId, x);
+    return asked == null ? null : _AudioLaunch(asked.$1, from: asked.$2);
+  }
+
+  /// What a `/player` link asks to hear, and from where. null: not audio.
+  static (AudioTrack, Duration?)? launch(
+      String pluginId, String mediaId, Map<String, dynamic>? x) {
     String s(String k) => x?[k] is String ? x![k] as String : '';
     var type = s('mediaType');
     if (!PluginKinds.isAudio(pluginId, type)) return null;
     if (type.isEmpty) type = _typeOf(pluginId);
     final podcast = type == 'podcast';
     final from = x?['seekTo'];
-    return _AudioLaunch(
+    return (
       AudioTrack(
         pluginId: pluginId,
         id: mediaId,
@@ -38,7 +45,7 @@ class AudioRoutes {
         mediaType: type,
         showId: podcast ? s('parentId') : '',
       ),
-      from: from is num && from > 0 ? Duration(seconds: from.toInt()) : null,
+      from is num && from > 0 ? Duration(seconds: from.toInt()) : null,
     );
   }
 
