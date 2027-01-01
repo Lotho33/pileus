@@ -7,6 +7,14 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [2.0.1] — 2027-01-01
+
+### Fixed
+- Phone: "Play" in the media notification works again on Android 16 (only
+  "Pause" did).
+- A song started on its own, with no radio to go on with, is followed by the
+  other songs played recently: "Next" works and the music doesn't stop.
+
 ## [2.0.0] — 2027-01-01
 
 ### Added
