@@ -7,9 +7,18 @@ import '../../core/theme/app_theme.dart';
 import '../../features/media/presentation/widgets/plugin_nav.dart'
     show PluginIcon, pluginLabel;
 
-enum DesktopSection { home, search, myList, downloads, calendar, settings }
+enum DesktopSection {
+  home,
+  search,
+  myList,
+  downloads,
+  calendar,
+  settings,
+  remote
+}
 
-/// Left navigation rail for the desktop shell. Collapsible: icon-only at
+/// Left navigation rail of the web page on a computer (the app has
+/// DesktopSidebar). Collapsible: icon-only at
 /// 68px, labelled at 236px. Fixed destinations (Home / Cerca) + the dynamic
 /// plugin list + Impostazioni + a profile button.
 class DesktopNavRail extends StatelessWidget {

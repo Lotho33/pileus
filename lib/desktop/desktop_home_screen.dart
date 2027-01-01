@@ -30,6 +30,7 @@ import '../shared/widgets/rank_number.dart';
 import '../features/media/data/continue_watching_item.dart';
 import '../features/media/data/media_repository.dart';
 import '../features/media/new_episodes.dart';
+import '../features/audio/presentation/audio_home.dart';
 import '../features/media/plugin_kinds.dart';
 import '../features/player/continue_watching_launch.dart';
 import '../features/player/episode_poster.dart' show episodeBadge;
@@ -52,8 +53,12 @@ class DesktopHomeScreen extends StatefulWidget {
   // whether it is the one on screen — the shell says so (as MobileHomeScreen
   // does), and the live refresher stops polling while it isn't.
   final bool visible;
+
+  /// The computer app, as in DesktopShell.app: the music and podcast homes,
+  /// a lower hero, the cards right under their titles.
+  final bool app;
   const DesktopHomeScreen(
-      {super.key, required this.plugin, this.visible = true});
+      {super.key, required this.plugin, this.visible = true, this.app = false});
 
   @override
   State<DesktopHomeScreen> createState() => _DesktopHomeScreenState();
@@ -158,7 +163,16 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
           icon: notReady.$1, title: notReady.$2, sub: notReady.$3);
     }
 
+    if (widget.app && PluginKinds.of(p) != MediaKind.standard) {
+      return AudioHome(plugin: p, blocs: _blocs, onRefresh: _refresh);
+    }
+
     final hero = _heroCatalog;
+    final app = widget.app;
+    // The window's height, not the pane's: the player bar coming in under it
+    // would pull the whole page up.
+    final appHeroHeight =
+        (MediaQuery.sizeOf(context).height * .48).clamp(340.0, 640.0);
 
     return ResponsiveBuilder(
       builder: (context, bp, c) {
@@ -183,11 +197,16 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                         pluginId: p.pluginId,
                         item: s.items.first,
                         bp: bp,
-                        height: (c.maxHeight * 0.62).clamp(440.0, 760.0),
+                        height: app
+                            ? appHeroHeight
+                            : (c.maxHeight * 0.62).clamp(440.0, 760.0),
+                        app: app,
                       );
                     }
                     return SizedBox(
-                      height: (c.maxHeight * 0.62).clamp(420.0, 720.0),
+                      height: app
+                          ? appHeroHeight
+                          : (c.maxHeight * 0.62).clamp(420.0, 720.0),
                       child: const ColoredBox(color: AppTheme.surface),
                     );
                   },
@@ -197,7 +216,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                 return _MaxWidth(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: _CwRow(pluginId: p.pluginId, bp: bp),
+                    child: _CwRow(pluginId: p.pluginId, bp: bp, tight: app),
                   ),
                 );
               }
@@ -210,6 +229,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                   bloc: _blocs[cat.id]!,
                   skipFirst: cat.id == hero?.id,
                   bp: bp,
+                  tight: app,
                 ),
               );
             },
@@ -281,6 +301,7 @@ class _CatalogRowView extends StatelessWidget {
   final DiscoveryBloc bloc;
   final bool skipFirst;
   final Breakpoint bp;
+  final bool tight;
 
   const _CatalogRowView({
     super.key,
@@ -289,6 +310,7 @@ class _CatalogRowView extends StatelessWidget {
     required this.bloc,
     required this.skipFirst,
     required this.bp,
+    required this.tight,
   });
 
   @override
@@ -298,7 +320,7 @@ class _CatalogRowView extends StatelessWidget {
     final imgH = landscape ? cardW * 9 / 16 : cardW * 3 / 2;
     final capH = captionBoxHeight(context, bp.cardTitleSize);
     // + 8 gap + 24 headroom so the hover scale / shadow isn't clipped.
-    final rowH = imgH + 8 + capH + 24;
+    final rowH = imgH + 8 + capH + (tight ? 8 : 24);
     // A Top 10: the first kRankedMaxItems, each beside its number, no more
     // pages — and its #1 stays even when the hero shows it too.
     final ranked = isRankedCatalog(def);
@@ -367,6 +389,7 @@ class _CatalogRowView extends StatelessWidget {
           padding: const EdgeInsets.only(top: 22),
           child: MediaRow(
             title: def.name,
+            tight: tight,
             rowHeight: rowH,
             pageStep: slotW + 14,
             gutter: bp.gutter,
@@ -412,7 +435,8 @@ class _CatalogRowView extends StatelessWidget {
 class _CwRow extends StatelessWidget {
   final String pluginId;
   final Breakpoint bp;
-  const _CwRow({required this.pluginId, required this.bp});
+  final bool tight;
+  const _CwRow({required this.pluginId, required this.bp, required this.tight});
 
   @override
   Widget build(BuildContext context) {
@@ -426,11 +450,12 @@ class _CwRow extends StatelessWidget {
         final rowH = cardW * 9 / 16 +
             8 +
             MediaQuery.textScalerOf(context).scale(13) * 1.3 +
-            24;
+            (tight ? 8 : 24);
         return Padding(
           padding: const EdgeInsets.only(top: 22),
           child: MediaRow(
             title: 'Continua a guardare',
+            tight: tight,
             rowHeight: rowH,
             pageStep: cardW + 14,
             gutter: bp.gutter,

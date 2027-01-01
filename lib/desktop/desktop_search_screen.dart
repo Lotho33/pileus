@@ -14,7 +14,13 @@ import '../features/auth/bloc/auth_event.dart';
 import '../features/media/bloc/discovery_bloc.dart';
 import '../features/media/bloc/discovery_event.dart';
 import '../features/media/bloc/discovery_state.dart';
+import '../core/utils/media_type.dart';
+import '../features/audio/presentation/audio_library.dart'
+    show AudioSearchResults;
+import '../features/audio/presentation/audio_widgets.dart'
+    show AudioRowsSkeleton;
 import '../features/media/paging.dart';
+import '../features/media/plugin_kinds.dart';
 import '../features/media/bloc/plugin_bloc.dart';
 import '../features/media/bloc/plugin_state.dart';
 import '../features/media/data/media_repository.dart';
@@ -58,8 +64,11 @@ class DesktopSearchScreen extends StatefulWidget {
   /// picks another one for this pane alone.
   final String? homePluginId;
 
+  /// The computer app: songs and episodes as rows, as on the phone.
+  final bool app;
+
   const DesktopSearchScreen(
-      {super.key, this.visible = true, this.homePluginId});
+      {super.key, this.visible = true, this.homePluginId, this.app = false});
 
   @override
   State<DesktopSearchScreen> createState() => _DesktopSearchScreenState();
@@ -383,6 +392,11 @@ class _DesktopSearchScreenState extends State<DesktopSearchScreen> {
                         );
                       }
                       if (s is DiscoveryLoading) {
+                        if (widget.app &&
+                            active != null &&
+                            PluginKinds.of(active) != MediaKind.standard) {
+                          return const AudioRowsSkeleton();
+                        }
                         // Same grid as the results it stands in for.
                         final capH =
                             captionBoxHeight(context, bp.cardTitleSize);
@@ -416,35 +430,45 @@ class _DesktopSearchScreenState extends State<DesktopSearchScreen> {
                             8 +
                             capH +
                             20;
+                        final audio = widget.app &&
+                            s.items.every((i) => isAudioMediaType(i.mediaType));
                         return CustomScrollView(
                           controller: _scrollCtrl,
                           slivers: [
-                            SliverPadding(
-                              padding: EdgeInsets.fromLTRB(
-                                  bp.gutter, 10, bp.gutter, 10),
-                              sliver: SliverGrid(
-                                gridDelegate:
-                                    SliverGridDelegateWithMaxCrossAxisExtent(
-                                  maxCrossAxisExtent: cardW + 24,
-                                  mainAxisExtent: cellH,
-                                  mainAxisSpacing: 20,
-                                  crossAxisSpacing: 18,
-                                ),
-                                delegate: SliverChildBuilderDelegate(
-                                  (_, i) => Center(
-                                    child: DesktopCard(
-                                      pluginId: active?.pluginId ?? '',
-                                      item: s.items[i],
-                                      width: cardW,
-                                      landscape: live,
-                                      titleSize: bp.cardTitleSize,
-                                      captionHeight: capH,
-                                    ),
+                            if (audio)
+                              SliverPadding(
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: bp.gutter - 16, vertical: 8),
+                                sliver: AudioSearchResults(
+                                    pluginId: s.pluginId, items: s.items),
+                              )
+                            else
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                    bp.gutter, 10, bp.gutter, 10),
+                                sliver: SliverGrid(
+                                  gridDelegate:
+                                      SliverGridDelegateWithMaxCrossAxisExtent(
+                                    maxCrossAxisExtent: cardW + 24,
+                                    mainAxisExtent: cellH,
+                                    mainAxisSpacing: 20,
+                                    crossAxisSpacing: 18,
                                   ),
-                                  childCount: s.items.length,
+                                  delegate: SliverChildBuilderDelegate(
+                                    (_, i) => Center(
+                                      child: DesktopCard(
+                                        pluginId: active?.pluginId ?? '',
+                                        item: s.items[i],
+                                        width: cardW,
+                                        landscape: live,
+                                        titleSize: bp.cardTitleSize,
+                                        captionHeight: capH,
+                                      ),
+                                    ),
+                                    childCount: s.items.length,
+                                  ),
                                 ),
                               ),
-                            ),
                             if (s.hasMore)
                               SliverToBoxAdapter(
                                 child: _LoadMoreFooter(

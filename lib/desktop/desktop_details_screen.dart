@@ -102,7 +102,8 @@ class DesktopDetailsScreen extends StatelessWidget {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (mediaKindOf(item.mediaType) == MediaKind.music) {
-                  return MusicDetailsView(pluginId: pluginId, item: item, details: res);
+                  return MusicDetailsView(
+                      pluginId: pluginId, item: item, details: res);
                 }
                 return _Body(
                   pluginId: pluginId,
@@ -400,6 +401,7 @@ class _Header extends StatelessWidget {
   final CatalogItem item;
   final List<SeasonInfo> seasons;
   final bool isSeries;
+
   /// A plain folder: no action of its own, its grid below is the only one.
   final bool isDirectory;
   final String plot;
@@ -803,7 +805,9 @@ class _PlayButtonState extends State<_PlayButton> {
         padding: EdgeInsets.symmetric(
             horizontal: widget.big ? 28 : 22, vertical: widget.big ? 18 : 14),
         textStyle: TextStyle(
-            fontSize: widget.big ? 15 : 14, fontWeight: FontWeight.w700),
+            fontFamily: AppTheme.buttonFont,
+            fontSize: widget.big ? 15 : 14,
+            fontWeight: FontWeight.w700),
       ),
     );
     // Movies: the language versions under the button. A resume keeps the
@@ -1394,8 +1398,8 @@ class _DesktopDirectoryGridState extends State<_DesktopDirectoryGrid> {
           LayoutBuilder(builder: (context, c) {
             final cols =
                 ((c.maxWidth + gap) / (cardW + gap)).floor().clamp(1, 12);
-            final cellW = ((c.maxWidth - gap * (cols - 1)) / cols)
-                .clamp(90.0, cardW);
+            final cellW =
+                ((c.maxWidth - gap * (cols - 1)) / cols).clamp(90.0, cardW);
             // + 8 gap + 24 headroom so the card's hover scale / shadow isn't
             // clipped, as in the home rows.
             final rowH = cellW * 3 / 2 + 8 + capH + 24;

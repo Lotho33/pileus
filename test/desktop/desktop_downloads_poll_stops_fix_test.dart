@@ -146,7 +146,8 @@ void main() {
     }
   }
 
-  testWidgets('tornando su Home il poll dei download si ferma', (tester) async {
+  testWidgets('tornando ai Video il poll dei download si ferma',
+      (tester) async {
     await mountShell(tester);
     await openDownloads(tester);
 
@@ -154,7 +155,7 @@ void main() {
         reason: 'il pane non ha mai chiesto i download');
     final before = repo.listDownloadsCalls;
 
-    await tester.tap(find.text('Home'));
+    await tester.tap(find.text('Video'));
     await tester.pump();
     await twoPeriods(tester);
 

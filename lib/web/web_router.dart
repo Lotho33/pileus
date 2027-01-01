@@ -62,7 +62,7 @@ final GoRouter webRouter = GoRouter(
       builder: (context, __) => webResponsive(
         context,
         mobile: (_) => const MobileShell(),
-        desktop: (_) => const DesktopShell(),
+        desktop: (_) => const DesktopShell(app: false),
       ),
     ),
     GoRoute(

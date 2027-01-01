@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 
@@ -20,6 +21,11 @@ abstract final class AppTheme {
   static const Color textHigh = Color(0xFFF2F2F0);
   static const Color textMid = Colors.white70;
   static const Color textLow = Colors.white38;
+
+  /// For a button's own textStyle, which replaces the theme's whole instead of
+  /// adding to it: without a family it falls to the system's font. Not on the
+  /// web page, left as it is.
+  static const String? buttonFont = kIsWeb ? null : bodyFont;
 
   // App-wide font, set once here (ThemeData.fontFamily) — every Text style
   // in this app leaves fontFamily unset, so it falls through

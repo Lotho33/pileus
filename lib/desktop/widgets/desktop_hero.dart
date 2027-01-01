@@ -9,6 +9,7 @@ import '../../core/utils/image_sizing.dart';
 import '../../core/utils/media_type.dart' show isAudioMediaType;
 import '../../core/widgets/smart_logo.dart';
 import '../../features/media/data/media_repository.dart';
+import '../../features/media/my_list.dart';
 import '../../features/player/episode_poster.dart';
 import '../../features/player/resolve_and_play.dart';
 import '../../shared/responsive.dart';
@@ -27,12 +28,16 @@ class DesktopHero extends StatefulWidget {
   final double height;
   final Breakpoint bp;
 
+  /// The computer app: "La mia lista" too, the words closer to the rows.
+  final bool app;
+
   const DesktopHero({
     super.key,
     required this.pluginId,
     required this.item,
     required this.height,
     required this.bp,
+    this.app = false,
   });
 
   @override
@@ -63,6 +68,7 @@ class _DesktopHeroState extends State<DesktopHero>
   String _backdrop = '';
   String _plot = '';
   bool _enriched = false;
+  DetailsResponse? _details;
   int _enrichSeq = 0; // guards against a stale getDetails writing back
 
   @override
@@ -88,6 +94,7 @@ class _DesktopHeroState extends State<DesktopHero>
     _genres = const [];
     _plot = '';
     _enriched = false;
+    _details = null;
     _logoUrl = widget.item.logoUrl;
     _logoMeta = widget.item.logoMeta;
     final ex = widget.item.extra;
@@ -140,6 +147,7 @@ class _DesktopHeroState extends State<DesktopHero>
         plot = d.movie.plot;
       }
       setState(() {
+        _details = d;
         _genres = genres;
         _logoUrl = logo;
         _logoMeta = logoMeta;
@@ -183,6 +191,41 @@ class _DesktopHeroState extends State<DesktopHero>
       _info();
     }
   }
+
+  Widget _secondary(VoidCallback onTap, IconData icon, String label) {
+    final big = widget.bp.atLeastLarge;
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppTheme.textHigh,
+        side: const BorderSide(color: Colors.white24),
+        padding: EdgeInsets.symmetric(
+            horizontal: big ? 28 : 22, vertical: big ? 20 : 16),
+        textStyle: TextStyle(
+            fontFamily: AppTheme.buttonFont,
+            fontSize: big ? 16 : 15,
+            fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  Widget _myList() => ListenableBuilder(
+        listenable: MyList.instance,
+        builder: (context, _) {
+          final list = MyList.instance;
+          if (!list.supported) return const SizedBox.shrink();
+          final saved = list.contains(widget.pluginId, widget.item.id);
+          return _secondary(
+              () => toggleMyListWithFeedback(
+                  ScaffoldMessenger.of(context),
+                  MyList.itemFromDetails(widget.pluginId, widget.item, _details,
+                      mediaType: widget.item.mediaType)),
+              saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              'La mia lista');
+        },
+      );
 
   @override
   bool get wantKeepAlive => true;
@@ -278,7 +321,15 @@ class _DesktopHeroState extends State<DesktopHero>
           Align(
             alignment: Alignment.bottomLeft,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(pad, 0, pad, big ? 56 : 44),
+              padding: EdgeInsets.fromLTRB(
+                  pad,
+                  0,
+                  pad,
+                  widget.app
+                      ? 20
+                      : big
+                          ? 56
+                          : 44),
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: maxW),
                 child: Column(
@@ -321,7 +372,9 @@ class _DesktopHeroState extends State<DesktopHero>
                       ),
                     ],
                     SizedBox(height: big ? 28 : 22),
-                    Row(
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 10,
                       children: [
                         FilledButton.icon(
                           onPressed: _play,
@@ -334,26 +387,14 @@ class _DesktopHeroState extends State<DesktopHero>
                                 horizontal: big ? 32 : 26,
                                 vertical: big ? 20 : 16),
                             textStyle: TextStyle(
+                                fontFamily: AppTheme.buttonFont,
                                 fontSize: big ? 16 : 15,
                                 fontWeight: FontWeight.w700),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        OutlinedButton.icon(
-                          onPressed: _info,
-                          icon: const Icon(Icons.info_outline_rounded),
-                          label: const Text('Altre info'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppTheme.textHigh,
-                            side: const BorderSide(color: Colors.white24),
-                            padding: EdgeInsets.symmetric(
-                                horizontal: big ? 28 : 22,
-                                vertical: big ? 20 : 16),
-                            textStyle: TextStyle(
-                                fontSize: big ? 16 : 15,
-                                fontWeight: FontWeight.w600),
-                          ),
-                        ),
+                        _secondary(
+                            _info, Icons.info_outline_rounded, 'Altre info'),
+                        if (widget.app) _myList(),
                       ],
                     ),
                   ],
