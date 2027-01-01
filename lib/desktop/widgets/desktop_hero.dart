@@ -6,6 +6,7 @@ import '../../core/di/injection.dart';
 import '../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/image_sizing.dart';
+import '../../core/utils/media_type.dart' show isAudioMediaType;
 import '../../core/widgets/smart_logo.dart';
 import '../../features/media/data/media_repository.dart';
 import '../../features/player/episode_poster.dart';
@@ -95,6 +96,20 @@ class _DesktopHeroState extends State<DesktopHero>
         : (ex['catalog_bg_url']?.isNotEmpty ?? false)
             ? ex['catalog_bg_url']!
             : widget.item.bannerUrl;
+  }
+
+  /// Some plugins have no wide art at all: the poster then, as on the TV
+  /// (homeHeroImageUrl). Only once the details have said so too, not to show
+  /// it for a moment before the real one. Never a team logo or a square cover.
+  String get _posterArt {
+    final it = widget.item;
+    return _enriched &&
+            _backdrop.isEmpty &&
+            it.mediaType != 'live' &&
+            (it.extra['sport_cat'] ?? '').isEmpty &&
+            !isAudioMediaType(it.mediaType)
+        ? it.posterUrl
+        : '';
   }
 
   Future<void> _enrich() async {
@@ -190,8 +205,17 @@ class _DesktopHeroState extends State<DesktopHero>
       ..._genres.take(3),
     ].join('   ·   ');
 
+    final poster = _posterArt;
+    final art = poster.isNotEmpty
+        ? posterSrc(poster, imgW, proxy: true)
+        : backdropSrc(_backdrop, imgW, proxy: true);
+    // Whole pixels: on a fraction the edge row lets some of the picture
+    // through its scrim, a thin light line under a bright one.
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     final artH =
-        bleedArtHeight(widget.height, MediaQuery.sizeOf(context).width);
+        (bleedArtHeight(widget.height, MediaQuery.sizeOf(context).width) * dpr)
+                .floorToDouble() /
+            dpr;
 
     return SizedBox(
       height: widget.height,
@@ -206,13 +230,13 @@ class _DesktopHeroState extends State<DesktopHero>
             right: 0,
             height: artH,
             child: Stack(fit: StackFit.expand, children: [
-              if (_backdrop.isNotEmpty)
+              if (art.isNotEmpty)
                 CachedNetworkImage(
                   // Web-only, no-op on every other platform — see image_sizing.dart's
                   // "ImageRenderMethodForWeb.HttpGet" section for why every
                   // CachedNetworkImage call site in the app sets this.
                   imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
-                  imageUrl: backdropSrc(_backdrop, imgW, proxy: true),
+                  imageUrl: art,
                   memCacheWidth: imgW,
                   fit: BoxFit.cover,
                   alignment: const Alignment(0.2, -0.2),
