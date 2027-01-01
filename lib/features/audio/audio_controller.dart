@@ -96,6 +96,7 @@ class AudioController extends ChangeNotifier {
 
   static const _kSpeed = 'podcast_speed';
   static const _kAutoplay = 'audio_autoplay';
+  static const _kVolume = 'audio_volume';
   static const _kSilence = 'podcast_skip_silence';
   static SharedPreferences? get _prefs =>
       getIt.isRegistered<SharedPreferences>()
@@ -151,6 +152,16 @@ class AudioController extends ChangeNotifier {
         .catchError((Object _) {}));
   }
 
+  /// 0 to 1, kept on this device: for the computers, where the app has its own
+  /// (phones and TVs have keys for it).
+  double get volume => _prefs?.getDouble(_kVolume) ?? 1;
+  Future<void> setVolume(double v) async {
+    v = v.clamp(0.0, 1.0);
+    await _prefs?.setDouble(_kVolume, v);
+    await _player?.setVolume(v);
+    notifyListeners();
+  }
+
   /// Similar songs go on when the queue ends.
   bool get autoplay => _prefs?.getBool(_kAutoplay) ?? true;
   void setAutoplay(bool on) {
@@ -192,6 +203,7 @@ class AudioController extends ChangeNotifier {
         ),
       ),
     );
+    if (volume != 1) unawaited(p.setVolume(volume));
     // The first two act on the player, which refuses that inside one of its
     // own events: they run right after it.
     _subs

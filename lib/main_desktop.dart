@@ -11,6 +11,7 @@ import 'core/utils/error_hooks.dart';
 import 'core/utils/metrics.dart';
 import 'core/utils/perf_log.dart';
 import 'desktop/desktop_app.dart';
+import 'features/audio/desktop_audio_engine.dart';
 import 'features/player/android_video_settings.dart';
 import 'features/settings/data/settings_repository.dart';
 
@@ -67,6 +68,8 @@ Future<void> runDesktopApp() async {
   isAndroidTv = false;
   lowPowerUi = false;
   uiAnimations = settings.getUiAnimations();
+
+  DesktopAudioEngine.register();
 
   runApp(const PileusDesktopApp());
 }

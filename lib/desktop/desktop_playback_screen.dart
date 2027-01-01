@@ -17,6 +17,7 @@ import '../core/grpc/grpc_errors.dart' show grpcMessage;
 import '../core/perf_profile.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/metrics.dart';
+import '../features/audio/audio_controller.dart';
 import '../features/media/bloc/plugin_bloc.dart';
 import '../features/media/data/media_repository.dart';
 import '../features/player/autoplay.dart';
@@ -258,6 +259,7 @@ class _ViewState extends State<_View> with WindowListener {
   void initState() {
     super.initState();
     _stillWatching.attach();
+    AudioController.instance.pauseForVideo();
     // Silence the home's 30s plugin-status poll for the whole playback
     // session — DesktopShell stays mounted under `/player` (pushed with
     // context.push), so PluginBloc would keep sending GetPlugins + decoding

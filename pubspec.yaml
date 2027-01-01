@@ -97,6 +97,8 @@ dependencies:
   # PNG.
   flutter_svg: ^2.0.17
   just_audio: ^0.10.6
+  # Linux and Windows: our own player under it (desktop_audio_engine.dart).
+  just_audio_platform_interface: ^4.5.0
   audio_service: ^0.18.19
   audio_session: ^0.2.4
 
