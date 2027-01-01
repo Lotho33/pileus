@@ -221,7 +221,7 @@ class AudioController extends ChangeNotifier {
   // ── what the UI calls ─────────────────────────────────────────────────────
 
   /// Plays [tracks] from [index]. A single song goes on with its radio
-  /// ([AudioTrack.radioId]).
+  /// ([AudioTrack.radioId]) or, without one, with the songs played last.
   Future<void> play(List<AudioTrack> tracks,
       {int index = 0,
       bool shuffle = false,
@@ -237,9 +237,24 @@ class AudioController extends ChangeNotifier {
     _source = source;
     _extended.clear();
     queue.set(tracks, index: index, shuffle: shuffle);
+    if (tracks.length == 1 && source == null) _addRecent(tracks.single);
     PluginKinds.note(tracks[index].pluginId, tracks[index].mediaType);
     unawaited(_extend());
     await _load(from: from);
+  }
+
+  /// After [t], started alone and with no radio: the other songs played last,
+  /// from the same plugin. An album of one song ends where it ends, and
+  /// "repeat all" on a song alone repeats that song.
+  void _addRecent(AudioTrack t) {
+    if (t.isPodcast ||
+        t.radioId.isNotEmpty ||
+        queue.repeat == AudioRepeat.all) {
+      return;
+    }
+    final had = {for (final e in queue.entries) e.track.id};
+    queue.addAll(
+        AudioHistory.recent(t.pluginId).where((x) => !had.contains(x.id)));
   }
 
   /// With the last song of the queue playing, adds the songs its radio

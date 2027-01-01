@@ -1,6 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
+// ignore: depend_on_referenced_packages
+import 'package:audio_service_platform_interface/audio_service_platform_interface.dart'
+    hide
+        PlayRequest,
+        PauseRequest,
+        SeekRequest,
+        SetSpeedRequest,
+        SetShuffleModeRequest;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grpc/grpc.dart' show GrpcError;
@@ -162,6 +170,25 @@ class _Platform extends JustAudioPlatform {
       DisposeAllPlayersResponse();
 }
 
+/// The system's side: what the notification is told, and its buttons.
+class _System extends AudioServicePlatform {
+  late AudioHandlerCallbacks buttons;
+  late PlaybackStateMessage state;
+  @override
+  Future<void> configure(ConfigureRequest r) async {}
+  @override
+  Future<void> setState(SetStateRequest r) async => state = r.state;
+  @override
+  Future<void> setQueue(SetQueueRequest r) async {}
+  @override
+  Future<void> setMediaItem(SetMediaItemRequest r) async {}
+  @override
+  Future<void> stopService(StopServiceRequest r) async {}
+  @override
+  void setHandlerCallbacks(AudioHandlerCallbacks callbacks) =>
+      buttons = callbacks;
+}
+
 class _Auth extends Fake implements AuthBloc {
   final states = StreamController<AuthState>.broadcast();
   @override
@@ -245,12 +272,14 @@ Future<void> settle() => Future.delayed(const Duration(milliseconds: 60));
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final platform = _Platform();
+  final system = _System();
   final auth = _Auth();
   final c = AudioController.instance;
   late _Repo repo;
 
   setUpAll(() {
     JustAudioPlatform.instance = platform;
+    AudioServicePlatform.instance = system;
     // The media session's cover cache asks for a folder.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -329,6 +358,95 @@ void main() {
     await c.play([song('a', radio: 'RD')]);
     await settle();
     expect([for (final e in c.queue.entries) e.track.id], ['a', 'r1', 'r2']);
+  });
+
+  group('a song alone, without a radio', () {
+    List<String> queued() => [for (final e in c.queue.entries) e.track.id];
+    setUp(() {
+      for (final id in ['old', 'b', 'a', 'new']) {
+        AudioHistory.addRecent(song(id));
+      }
+      AudioHistory.addRecent(
+          const AudioTrack(pluginId: 'other', id: 'z', title: 'z'));
+    });
+
+    test('goes on with the other songs played last', () async {
+      await c.play([song('a')]);
+      await settle();
+      expect(queued(), ['a', 'new', 'b', 'old']);
+      expect(c.canSkipNext, isTrue);
+      await system.buttons.skipToNext(const SkipToNextRequest());
+      await settle();
+      expect(c.track!.id, 'new');
+      platform.last.finish();
+      await settle();
+      expect(c.track!.id, 'b');
+      expect(c.playing, isTrue);
+    });
+
+    test('what was queued by hand comes first, and once', () async {
+      await c.play([song('x'), song('y')]);
+      c.playNext(song('b'));
+      await c.play([song('a')]);
+      await settle();
+      expect(queued().take(2), ['a', 'b']);
+      expect(queued().where((id) => id == 'b').length, 1);
+      expect(queued(), containsAll(['new', 'old']));
+    });
+
+    test('with a radio, in a list, or an episode: as before', () async {
+      await c.play([song('a', radio: 'RD')]);
+      await settle();
+      expect(queued(), ['a', 'r1', 'r2']);
+      await c.play([song('a')],
+          source: CatalogItem(id: 'single', title: 'Single', isDir: true));
+      await settle();
+      expect(queued(), ['a']);
+      await c.play([song('a'), song('x')]);
+      await settle();
+      expect(queued(), ['a', 'x']);
+      await c.play([episode('e1')]);
+      await settle();
+      expect(queued(), ['e1']);
+    });
+
+    test('"repeat all" goes on repeating it', () async {
+      c.queue.repeat = AudioRepeat.all;
+      await c.play([song('a')]);
+      await settle();
+      expect(queued(), ['a']);
+    });
+  });
+
+  test('the middle button of the notification pauses and plays again',
+      () async {
+    for (final t in [song('a'), episode('e1')]) {
+      await c.play([t]);
+      await settle();
+      MediaControlMessage middle() => system.state.controls[1];
+      // "play" alone is a key Android 16 doesn't deliver.
+      expect(middle().action, MediaActionMessage.playPause);
+      expect(middle().androidIcon, 'drawable/audio_service_pause');
+      expect(
+          system.state.systemActions,
+          containsAll([
+            MediaActionMessage.seek,
+            MediaActionMessage.play,
+            MediaActionMessage.pause,
+          ]));
+
+      await system.buttons
+          .click(const ClickRequest(button: MediaButtonMessage.media));
+      await settle();
+      expect(c.playing, isFalse);
+      expect(middle().action, MediaActionMessage.playPause);
+      expect(middle().androidIcon, 'drawable/audio_service_play_arrow');
+
+      await system.buttons
+          .click(const ClickRequest(button: MediaButtonMessage.media));
+      await settle();
+      expect(c.playing, isTrue);
+    }
   });
 
   test('a song without its album gets it from its radio', () async {

@@ -92,13 +92,23 @@ class AudioSessionHandler extends BaseAudioHandler with SeekHandler {
         artUri: artOf(t),
       ));
     }
-    final toggle = _c.playing ? MediaControl.pause : MediaControl.play;
+    // Not the plugin's own play: on Android the notification sends it as the
+    // "mute" key, which Android 16 no longer passes to a media session. The
+    // play/pause key gets through, and comes back as [click].
+    final toggle = (_c.playing ? MediaControl.pause : MediaControl.play)
+        .copyWith(action: MediaAction.playPause);
     playbackState.add(PlaybackState(
       controls: t.isPodcast
           ? [MediaControl.rewind, toggle, MediaControl.fastForward]
           : [MediaControl.skipToPrevious, toggle, MediaControl.skipToNext],
       androidCompactActionIndices: const [0, 1, 2],
-      systemActions: const {MediaAction.seek},
+      // Play and pause too: no button says them any more, and headsets and the
+      // system's own player ask for those.
+      systemActions: const {
+        MediaAction.seek,
+        MediaAction.play,
+        MediaAction.pause,
+      },
       processingState: switch (_c.processingState) {
         ProcessingState.idle => _c.error == null
             ? AudioProcessingState.ready

@@ -364,7 +364,8 @@ class _RecentGrid extends StatelessWidget {
       borderRadius: BorderRadius.circular(6),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        // A song alone, not as a list: it goes on with its radio.
+        // A song alone, not as a list: it goes on with its radio or, without
+        // one, with the other songs played last.
         onTap: () => openAudioItem(context, pluginId, i),
         onLongPress: () => i.isDir
             ? showListSheet(context, pluginId, i,
