@@ -24,6 +24,12 @@ jobs:
           flutter-version: 3.50.1
           cache: true
 
+      # The desktop player tests start the real engine: without libmpv they fail
+      # with "Cannot find libmpv at the usual places".
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libmpv-dev
+
       - run: flutter --version
       - run: flutter pub get
       - run: flutter analyze
