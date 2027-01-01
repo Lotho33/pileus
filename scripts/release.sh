@@ -54,7 +54,8 @@
 #                              webos (e.g. PILEUS_ONLY=mobile for a phone-only
 #                              fix in shared code): the others are left out
 #                              whatever changed, and so are the Linux/Windows
-#                              builds and Vega. Written in the tag message
+#                              builds and Vega (kept with PILEUS_SKIP_VEGA=0).
+#                              Written in the tag message
 #                              ("only: mobile"), which release.yml follows.
 set -euo pipefail
 
@@ -70,7 +71,9 @@ ONLY=${PILEUS_ONLY:-}
 if [[ -n "$ONLY" ]]; then
   SKIP_LINUX=1
   SKIP_WINDOWS=1
-  SKIP_VEGA=1
+  # Left out unless asked for: PILEUS_ONLY=tv PILEUS_SKIP_VEGA=0 is a TV-only
+  # release, Android TV/Fire TV and Vega OS together.
+  SKIP_VEGA=${PILEUS_SKIP_VEGA:-1}
 fi
 
 ver=${1:-}

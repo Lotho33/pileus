@@ -7,6 +7,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [2.0.0] — 2027-01-01
+
 ### Added
 - Music and podcasts: home, search, library, playlists, queue, lyrics and
   sleep timer.
