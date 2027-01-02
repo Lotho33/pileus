@@ -64,11 +64,20 @@ class DesktopSearchScreen extends StatefulWidget {
   /// picks another one for this pane alone.
   final String? homePluginId;
 
-  /// The computer app: songs and episodes as rows, as on the phone.
+  /// The computer app: songs and episodes as rows, as on the phone; the
+  /// cursor in the field whenever the section is chosen.
   final bool app;
 
+  /// Goes up each time the section is chosen from the menu, also when it is
+  /// the one already on screen.
+  final int visit;
+
   const DesktopSearchScreen(
-      {super.key, this.visible = true, this.homePluginId, this.app = false});
+      {super.key,
+      this.visible = true,
+      this.homePluginId,
+      this.app = false,
+      this.visit = 0});
 
   @override
   State<DesktopSearchScreen> createState() => _DesktopSearchScreenState();
@@ -138,6 +147,19 @@ class _DesktopSearchScreenState extends State<DesktopSearchScreen> {
   void didUpdateWidget(DesktopSearchScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     _filtersLoader.setVisible(widget.visible);
+    if (widget.app) {
+      if (widget.visible && widget.visit != oldWidget.visit) {
+        // After the frame: an audio page closing over this one gives the focus
+        // back too.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && widget.visible) _focus.requestFocus();
+        });
+      } else if (oldWidget.visible && !widget.visible) {
+        // The pane stays alive: hidden, the field would still be typed into,
+        // and keep the space bar from the player.
+        _focus.unfocus();
+      }
+    }
     final home = widget.homePluginId;
     if (home != null && home != oldWidget.homePluginId) {
       // Already rebuilding: no setState needed.

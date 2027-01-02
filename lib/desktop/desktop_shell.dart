@@ -61,7 +61,9 @@ class _DesktopShellState extends State<DesktopShell> {
   void _select(DesktopSection s) {
     _closeAudioPages();
     setState(() {
-      if (s == DesktopSection.downloads || s == DesktopSection.calendar) {
+      if (s == DesktopSection.downloads ||
+          s == DesktopSection.calendar ||
+          s == DesktopSection.search) {
         _visits[s] = (_visits[s] ?? 0) + 1;
       }
       _section = s;
@@ -347,6 +349,8 @@ class _DesktopShellState extends State<DesktopShell> {
                                       app: widget.app,
                                       visible:
                                           _section == DesktopSection.search,
+                                      visit:
+                                          _visits[DesktopSection.search] ?? 0,
                                       homePluginId: active?.pluginId),
                                   const DesktopMyListPane(),
                                   // IndexedStack keeps every child's State
