@@ -33,6 +33,10 @@ class MyList extends ChangeNotifier {
   // a retry instead of a definitive empty list.
   bool _failed = false;
   Future<void>? _loading;
+
+  /// Goes up when the server has taken a series in or out: what it works out
+  /// from the list (the calendar's followed series) can be asked again.
+  final seriesSaved = ValueNotifier<int>(0);
   // Local changes a GetMyList answer may not have seen yet: replayed on top of
   // it, so neither the change nor the rest of the list is lost. One stays here
   // until the server has answered it and no load is in flight.
@@ -169,6 +173,7 @@ class MyList extends ChangeNotifier {
       await getIt<MediaRepository>().setInMyList(item, inList: add);
       change.settled = true;
       _dropSettled();
+      if (item.mediaType == 'series') seriesSaved.value++;
       return add;
     } catch (e) {
       _changes.remove(change);

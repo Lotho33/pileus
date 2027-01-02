@@ -110,7 +110,8 @@ String calendarSubtitle(CalendarEntry e) {
   // A live event: its competition ("Serie A", "ATP Finals").
   if (i.mediaType == 'live') return (i.extra['competition'] ?? '').trim();
   final badge = episodeBadge(i.seasonNumber, i.episodeNumber,
-      numbering: EpisodeNumberings.or(i.episodeNumbering, e.pluginId, e.seriesId));
+      numbering:
+          EpisodeNumberings.or(i.episodeNumbering, e.pluginId, e.seriesId));
   final ownTitle = calendarSeriesTitle(e).isNotEmpty ? i.title.trim() : '';
   return [badge, ownTitle].where((s) => s.isNotEmpty).join(' · ');
 }
@@ -133,6 +134,14 @@ String calendarThumbUrl(CalendarEntry e) {
 /// A live event on air right now (`extra.is_live`, as on the home).
 bool calendarLiveNow(CalendarEntry e) =>
     e.item.mediaType == 'live' && e.item.extra['is_live'] == '1';
+
+/// Of a series this profile follows: what the server said (list or history),
+/// or one added to La mia lista since ([added], "plugin|series"). One removed
+/// stays until the server answers again: the history may still follow it.
+bool calendarFollowed(CalendarEntry e, Set<String> added) =>
+    e.followed ||
+    added.contains(
+        '${e.pluginId}|${e.seriesId.isNotEmpty ? e.seriesId : e.item.id}');
 
 /// What a tap opens: the series of an episode, or the title itself — a
 /// "Previsto" one too (its page, to follow or add it ahead of the date).

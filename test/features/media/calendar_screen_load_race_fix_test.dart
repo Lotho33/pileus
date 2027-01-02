@@ -18,16 +18,13 @@ import 'package:pileus/features/media/presentation/calendar_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Every calendar answer stays open until the test completes it, so two
-/// `getCalendar` calls can be in flight at once (the TV remote's OK key
-/// pressed again while the first answer is still on the way).
+/// `getCalendar` calls can be in flight at once.
 class _FakeClient implements MediaGrpcClient {
   /// One per request, in the order they were started.
   final List<Completer<CalendarResponse>> pending = [];
-  final List<bool> followedOnly = [];
 
   @override
   Future<CalendarResponse> getCalendar(CalendarRequest request) {
-    followedOnly.add(request.followedOnly);
     final c = Completer<CalendarResponse>();
     pending.add(c);
     return c.future;
@@ -70,23 +67,19 @@ void main() {
       (tester) async {
     await tester.pumpWidget(const MaterialApp(home: CalendarScreen()));
     await tester.pump(); // the first getCalendar is in flight
-    expect(client.followedOnly, [false]);
 
-    // "Solo le mie" while that answer is still open: a second request.
-    await tester.tap(find.text('Solo le mie'));
+    // The phone's tab chosen again while that answer is still open.
+    await tester.pumpWidget(const MaterialApp(home: CalendarScreen(reload: 1)));
     await tester.pump();
-    expect(client.followedOnly, [false, true]);
+    expect(client.pending, hasLength(2));
 
-    // The filtered answer comes back first, then the superseded one.
-    client.pending[1].complete(_answer('MIE'));
+    client.pending[1].complete(_answer('NUOVA'));
     await tester.pump();
-    client.pending[0].complete(_answer('TUTTI'));
+    client.pending[0].complete(_answer('VECCHIA'));
     await tester.pumpAndSettle();
 
-    // The chip is on, so the list on screen must be the filtered one.
-    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
-    expect(find.text('MIE'), findsOneWidget);
-    expect(find.text('TUTTI'), findsNothing);
+    expect(find.text('NUOVA'), findsOneWidget);
+    expect(find.text('VECCHIA'), findsNothing);
   });
 
   testWidgets('a failed reload is not silent while the list is on screen',
@@ -97,17 +90,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('TUTTI'), findsOneWidget);
 
-    await tester.tap(find.text('Solo le mie'));
+    await tester.pumpWidget(const MaterialApp(home: CalendarScreen(reload: 1)));
     await tester.pump();
     client.pending[1].completeError(const GrpcError.unavailable());
     await tester.pumpAndSettle();
 
-    // The chip is on and the reload failed: the screen must say so and
-    // offer "Riprova", not keep the old list with no message.
-    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
-    expect(find.text('Riprova'), findsOneWidget);
+    // The list is the right one, only older: kept, and said.
+    expect(find.text('TUTTI'), findsOneWidget);
+    expect(find.textContaining('Elenco non aggiornato'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('TUTTI'), findsNothing);
-    expect(prefs.getBool('calendar.followedOnly:anna'), isTrue);
+
+    // Nothing to show under the filter: the failure, not "Nessuna uscita".
+    await tester.tap(find.text('Solo le mie'));
+    await tester.pumpAndSettle();
+    expect(find.text('Riprova'), findsOneWidget);
+    expect(find.textContaining('Nessuna uscita'), findsNothing);
   });
 }

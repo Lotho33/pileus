@@ -22,12 +22,13 @@ import '../../../shared/widgets/tv_back_button.dart';
 import '../../../shared/widgets/tv_focusable.dart';
 import '../calendar.dart';
 import '../data/media_repository.dart';
+import '../my_list.dart';
 import '../plugin_filter.dart';
 
 /// "Calendario": what comes out in the next [kCalendarDays] days, every
 /// plugin together (like La mia lista), grouped by day. Filters: "Solo le
-/// mie" (the series this profile follows — asked to the server) and one
-/// plugin (on what came back). One layout for every platform: rows are
+/// mie" (the series this profile follows, marked by the server) and one
+/// plugin, both on what came back: a filter never asks again. One layout for every platform: rows are
 /// D-pad stops on a TV and plain taps elsewhere.
 ///
 /// [embedded]: a tab of the phone's bottom bar — no back button.
@@ -61,10 +62,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
   bool _followedOnly = false;
   String _plugin = ''; // '' = every plugin
   PluginDirectory _dir = PluginDirectory.empty;
-  // Every plugin the calendar has had something from on this screen, both
-  // filters: "Solo le mie" keeps the plugin choice of "Tutti" (a long
-  // watchlist needs it as much).
-  final Set<String> _seen = {};
+  // The last one, for the list shown at once: a hidden plugin's releases would
+  // be there until ListPlugins answers.
+  static (MediaRepository, String, PluginDirectory)? _lastDir;
 
   // The filters are remembered per profile (CalendarFilters).
   String get _profileId => getIt<AuthInterceptor>().profileId ?? '';
@@ -84,13 +84,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
   void initState() {
     super.initState();
     _firstRowFn.addListener(_showFirstDay);
+    MyList.instance.addListener(_listChanged);
+    MyList.instance.seriesSaved.addListener(_load);
     try {
       final f = CalendarFilters.read(getIt<SharedPreferences>(), _profileId);
       _followedOnly = f.followedOnly;
       _plugin = f.plugin;
     } catch (_) {}
+    final profile = _profileId;
+    if (_lastDir case (final repo, final id, final dir)
+        when identical(repo, _repo) && id == profile) {
+      _dir = dir;
+    }
     _load();
     PluginDirectory.load(_repo).then((d) {
+      if (!identical(d, PluginDirectory.empty)) _lastDir = (_repo, profile, d);
       if (!mounted) return;
       setState(() {
         _dir = d;
@@ -119,42 +127,36 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   void dispose() {
+    MyList.instance.removeListener(_listChanged);
+    MyList.instance.seriesSaved.removeListener(_load);
     _list.dispose();
     _firstRowFn.dispose();
     _mineFn.dispose();
     super.dispose();
   }
 
+  void _listChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Shows the last answer at once, if it is this profile's and today's, and
+  /// asks for a new one under it.
   Future<void> _load() async {
-    // The chip can be pressed again while an answer is still open (the TV's
-    // key repeat): only the last request started may write its answer, or a
-    // slow superseded one would leave the old list under the new filter.
+    // Only the last request started may write its answer: a superseded one
+    // was marked before the change that started the other.
     final token = ++_loadToken;
     setState(() {
+      _data = _repo.lastCalendar(days: kCalendarDays);
       _loading = true;
       _error = null;
     });
     try {
-      final r = await _repo.getCalendar(
-          days: kCalendarDays, followedOnly: _followedOnly);
+      final r = await _repo.getCalendar(days: kCalendarDays);
       if (!mounted || token != _loadToken) return;
       setState(() {
         _data = r;
         _loading = false;
-        _seen.addAll(r.entries.map((e) => e.pluginId));
       });
-      // Opened on "Solo le mie": which plugins the whole calendar has, for
-      // the choice (the server keeps it cached; quiet on failure).
-      if (_followedOnly && !_everyPluginAsked) {
-        _everyPluginAsked = true;
-        _repo.getCalendar(days: kCalendarDays).then((all) {
-          // Not tied to the token: the plugins that answer don't depend on
-          // the filter, and this is asked only once.
-          if (mounted) {
-            setState(() => _seen.addAll(all.entries.map((e) => e.pluginId)));
-          }
-        }).catchError((_) {});
-      }
     } catch (e) {
       if (!mounted || token != _loadToken) return;
       setState(() {
@@ -164,13 +166,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
-  bool _everyPluginAsked = false;
   int _loadToken = 0;
 
   void _toggleMine() {
-    _followedOnly = !_followedOnly;
+    setState(() => _followedOnly = !_followedOnly);
     _saveFilters();
-    _load();
   }
 
   String _name(String pluginId) => _dir.name(pluginId);
@@ -208,19 +208,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final u = (size.height / 1080).clamp(0.45, 0.75);
     final hPad = (size.width * 0.04).clamp(16.0, 72.0);
 
+    final all = _data?.entries ?? const <CalendarEntry>[];
+    final added = {
+      for (final i in MyList.instance.items)
+        if (i.mediaType == 'series') '${i.pluginId}|${i.mediaId}'
+    };
     // A plugin hidden from the side menu is hidden here too.
     final entries = [
-      for (final e in _data?.entries ?? const <CalendarEntry>[])
+      for (final e in all)
         if (_dir.shows(e.pluginId) &&
-            (_plugin.isEmpty || e.pluginId == _plugin))
+            (_plugin.isEmpty || e.pluginId == _plugin) &&
+            (!_followedOnly || calendarFollowed(e, added)))
           e
     ];
     // A phone: a "Solo seguite" switch and a plugin menu instead of the
     // row of chips (made for the D-pad, and too wide for a phone).
     final compact = size.width < 600;
-    // In the side menu's order; the remembered plugin stays a choice even
-    // when nothing of it came back.
-    final choices = _dir.choices(_seen, remembered: _plugin);
+    // Of the whole calendar, "Solo le mie" or not (a long watchlist needs the
+    // choice as much), in the side menu's order; the remembered plugin stays a
+    // choice even when nothing of it came back.
+    final choices =
+        _dir.choices({for (final e in all) e.pluginId}, remembered: _plugin);
     final days = groupCalendar(entries);
     final failed = _data?.failedPlugins ?? const <String>[];
 
@@ -287,27 +295,28 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
 
     Widget body;
-    if (_loading && _data == null) {
-      body = const Center(child: CircularProgressIndicator());
-    } else if (_error != null) {
-      // Also after a failed reload with a list already on screen: keeping
-      // only the old list would show it under the new filter with no
-      // message and no "Riprova".
-      final code = _error is GrpcError ? (_error as GrpcError).code : null;
-      final old = code == StatusCode.unimplemented;
+    var problem = '';
+    final code = _error is GrpcError ? (_error as GrpcError).code : null;
+    final old = code == StatusCode.unimplemented;
+    if (_error != null) {
       // DEADLINE_EXCEEDED is the client's own timeout and UNAVAILABLE a
       // connection that went away: neither message was written by the server
       // for display (see grpcMessage), so grpc-dart's English "Deadline
       // exceeded" would land here verbatim, saying nothing about the server.
       final slow =
           code == StatusCode.deadlineExceeded || code == StatusCode.unavailable;
+      problem = old
+          ? 'Questo server non ha ancora il calendario delle uscite.'
+          : slow
+              ? 'Il server non ha risposto in tempo.'
+              : grpcMessage(_error!);
+    }
+    if (_loading && _data == null) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (_error != null && days.isEmpty) {
       body = _Message(
         u: u,
-        text: old
-            ? 'Questo server non ha ancora il calendario delle uscite.'
-            : slow
-                ? 'Il server non ha risposto in tempo.'
-                : grpcMessage(_error!),
+        text: problem,
         action: old ? null : 'Riprova',
         onAction: old ? null : _load,
       );
@@ -319,49 +328,62 @@ class _CalendarScreenState extends State<CalendarScreen> {
             : 'Nessuna uscita nei prossimi giorni.',
       );
     } else {
-      var first = true;
       final now = DateTime.now();
-      body = ListView(
+      // A day, then its releases: widgets only for the ones on screen.
+      final rows = <Object>[
+        for (final d in days) ...[d.day, ...d.entries],
+      ];
+      Widget note(String text, EdgeInsets padding) => Padding(
+            padding: padding,
+            child: Text(text,
+                style: TextStyle(color: AppTheme.textLow, fontSize: 20 * u)),
+          );
+      body = ListView.builder(
         controller: _list,
         padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 40 * u),
-        children: [
-          for (final d in days) ...[
-            Padding(
+        itemCount: rows.length + (failed.isEmpty ? 0 : 1),
+        itemBuilder: (_, i) {
+          if (i == rows.length) {
+            return note('Non hanno risposto: ${failed.map(_name).join(', ')}.',
+                EdgeInsets.only(top: 24 * u));
+          }
+          final row = rows[i];
+          if (row is DateTime) {
+            return Padding(
               padding: EdgeInsets.only(top: 20 * u, bottom: 10 * u),
-              child: Text(calendarDayLabel(d.day, now),
+              child: Text(calendarDayLabel(row, now),
                   style: TextStyle(
                       color: AppTheme.textHigh,
                       fontSize: 28 * u,
                       fontWeight: FontWeight.w700)),
-            ),
-            for (final e in d.entries)
-              _Row(
-                u: u,
-                entry: e,
-                pluginName: _plugin.isEmpty && choices.length > 1
-                    ? _name(e.pluginId)
-                    : '',
-                focusNode: () {
-                  if (!first) return null;
-                  first = false;
-                  return _firstRowFn;
-                }(),
-                autofocus: e == days.first.entries.first,
-                onUp: e == days.first.entries.first
-                    ? () => _mineFn.requestFocus()
-                    : null,
-                onTap: () => _open(e),
-              ),
-          ],
-          if (failed.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.only(top: 24 * u),
-              child: Text(
-                  'Non hanno risposto: ${failed.map(_name).join(', ')}.',
-                  style: TextStyle(color: AppTheme.textLow, fontSize: 20 * u)),
-            ),
-        ],
+            );
+          }
+          final e = row as CalendarEntry;
+          final first = i == 1; // under the first day
+          return _Row(
+            u: u,
+            entry: e,
+            followed: calendarFollowed(e, added),
+            pluginName:
+                _plugin.isEmpty && choices.length > 1 ? _name(e.pluginId) : '',
+            focusNode: first ? _firstRowFn : null,
+            autofocus: first,
+            onUp: first ? () => _mineFn.requestFocus() : null,
+            onTap: () => _open(e),
+          );
+        },
       );
+      if (_error != null) {
+        // The list is still the last one that came: said, not thrown away.
+        body = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            note('Elenco non aggiornato. $problem',
+                EdgeInsets.fromLTRB(hPad, 0, hPad, 4 * u)),
+            Expanded(child: body),
+          ],
+        );
+      }
     }
 
     return TvFocusable(
@@ -435,6 +457,7 @@ class _PhoneFilters extends StatelessWidget {
 class _Row extends StatelessWidget {
   final double u;
   final CalendarEntry entry;
+  final bool followed;
   final String pluginName;
   final FocusNode? focusNode;
   final bool autofocus;
@@ -443,6 +466,7 @@ class _Row extends StatelessWidget {
   const _Row({
     required this.u,
     required this.entry,
+    required this.followed,
     required this.pluginName,
     required this.onTap,
     this.focusNode,
@@ -577,7 +601,7 @@ class _Row extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Row(children: [
-                    if (e.followed) ...[
+                    if (followed) ...[
                       Icon(Icons.bookmark_rounded,
                           size: 24 * u, color: AppTheme.primary),
                       SizedBox(width: 6 * u),

@@ -1394,20 +1394,36 @@ class MediaRepository {
   /// [_cwPendingPrefix]); false only when the session or the profile lock
   /// refused it, which nothing queued could fix.
   /// The release calendar from today for [days] days, every plugin
-  /// (calendar.dart). Errors are the caller's to show.
-  Future<CalendarResponse> getCalendar(
-      {int days = 14, bool followedOnly = false}) {
+  /// (calendar.dart), the followed series marked. Errors are the caller's to
+  /// show.
+  Future<CalendarResponse> getCalendar({int days = 14}) async {
+    final (key, from, to) = _calendarRange(days);
+    final r = await _client.getCalendar(CalendarRequest(from: from, to: to));
+    _calendar = (key, r);
+    return r;
+  }
+
+  /// The last answer of [getCalendar] for this profile and today, null when
+  /// there is none: another profile's marks and yesterday's list are no use.
+  CalendarResponse? lastCalendar({int days = 14}) {
+    final c = _calendar;
+    return c != null && c.$1 == _calendarRange(days).$1 ? c.$2 : null;
+  }
+
+  (String, CalendarResponse)? _calendar;
+
+  (String key, String from, String to) _calendarRange(int days) {
     String ymd(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
         '${d.month.toString().padLeft(2, '0')}-'
         '${d.day.toString().padLeft(2, '0')}';
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    return _client.getCalendar(CalendarRequest(
-      from: ymd(today),
-      to: ymd(DateTime(today.year, today.month, today.day + days - 1)),
-      followedOnly: followedOnly,
-    ));
+    final now = calendarNow();
+    final from = ymd(now);
+    final to = ymd(DateTime(now.year, now.month, now.day + days - 1));
+    return ('${_interceptor.profileId}|$from|$to', from, to);
   }
+
+  @visibleForTesting
+  DateTime Function() calendarNow = DateTime.now;
 
   /// The profile's "La mia lista", most recently added first.
   Future<List<MyListItem>> getMyList() async =>
