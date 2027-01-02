@@ -7,6 +7,7 @@ import 'core/app_lifecycle.dart';
 import 'core/di/injection.dart';
 import 'core/motion.dart';
 import 'core/perf_profile.dart';
+import 'core/smooth_wheel.dart';
 import 'core/utils/error_hooks.dart';
 import 'core/utils/metrics.dart';
 import 'core/utils/perf_log.dart';
@@ -30,7 +31,7 @@ void main() => runDesktopApp();
 
 Future<void> runDesktopApp() async {
   Metrics.markAppStart();
-  WidgetsFlutterBinding.ensureInitialized();
+  SmoothWheelBinding();
   installErrorHooks();
 
   await windowManager.ensureInitialized();
