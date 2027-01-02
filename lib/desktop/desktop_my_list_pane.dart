@@ -7,12 +7,15 @@ import '../features/media/plugin_filter.dart';
 import '../shared/responsive.dart';
 import '../shared/widgets/plugin_filter.dart';
 import 'widgets/desktop_card.dart';
+import 'widgets/desktop_top_bar.dart';
 
 /// "La mia lista" pane: every saved title of the profile, whatever the
 /// plugin — the home row only shows the active plugin's. The calendar's
 /// plugin chips narrow it to one.
 class DesktopMyListPane extends StatefulWidget {
-  const DesktopMyListPane({super.key});
+  /// The computer app, as in DesktopShell.app: its own margins.
+  final bool app;
+  const DesktopMyListPane({super.key, this.app = false});
 
   @override
   State<DesktopMyListPane> createState() => _DesktopMyListPaneState();
@@ -27,6 +30,7 @@ class _DesktopMyListPaneState extends State<DesktopMyListPane>
         listenable: MyList.instance,
         builder: (context, _) {
           final list = MyList.instance;
+          final gutter = widget.app ? DesktopTopBar.edge : bp.gutter;
           final items = filterItems(list.items);
           final choices = filterChoices(list.items);
           // The calendar's unit, so the chips match it.
@@ -79,7 +83,7 @@ class _DesktopMyListPaneState extends State<DesktopMyListPane>
           }
           if (items.isEmpty && filterPlugin.isNotEmpty) {
             return Padding(
-              padding: EdgeInsets.fromLTRB(bp.gutter, 28, bp.gutter, 16),
+              padding: EdgeInsets.fromLTRB(gutter, 28, gutter, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -109,11 +113,11 @@ class _DesktopMyListPaneState extends State<DesktopMyListPane>
           return CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(bp.gutter, 28, bp.gutter, 16),
+                padding: EdgeInsets.fromLTRB(gutter, 28, gutter, 16),
                 sliver: SliverToBoxAdapter(child: header),
               ),
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(bp.gutter, 0, bp.gutter, 24),
+                padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 24),
                 sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: bp.cardWidth + 24,

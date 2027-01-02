@@ -12,6 +12,7 @@ import 'package:pileus/desktop/audio/desktop_player_bar.dart';
 import 'package:pileus/features/audio/audio_controller.dart';
 import 'package:pileus/features/audio/audio_track.dart';
 import 'package:pileus/features/audio/presentation/now_playing_screen.dart';
+import 'package:pileus/features/media/data/media_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 AudioTrack _song(int i) => AudioTrack(
@@ -29,6 +30,11 @@ const _episode = AudioTrack(
     showId: 'f1',
     duration: Duration(seconds: 6448));
 
+class _Repo extends Fake implements MediaRepository {
+  @override
+  void releasePlayback() {}
+}
+
 void main() {
   final c = AudioController.instance;
   final ui = DesktopAudioUi.instance;
@@ -41,6 +47,7 @@ void main() {
         await SharedPreferences.getInstance());
     getIt.registerSingleton<AuthInterceptor>(
         AuthInterceptor()..setCredentials('jwt', 'anna'));
+    getIt.registerSingleton<MediaRepository>(_Repo());
     ui.setInAudio(true);
     presses = 0;
   });
@@ -135,7 +142,7 @@ void main() {
       await tester.pump();
       expect(find.byType(QueueList), findsOneWidget);
       expect(tester.getSize(find.byType(TextField)), page);
-      await tester.tap(find.byTooltip('Chiudi'));
+      await tester.tap(find.byTooltip('Chiudi il pannello'));
       await tester.pump();
       expect(find.byType(QueueList), findsNothing);
 
@@ -146,7 +153,59 @@ void main() {
     });
   }
 
-  testWidgets('la barra spaziatrice è del brano, non del pulsante né di chi '
+  for (final (width, track) in [
+    (880.0, _song(1)),
+    (880.0, _episode),
+    (1160.0, _song(1)),
+    (1440.0, _episode),
+  ]) {
+    testWidgets('$width, ${track.mediaType}: la X in fondo chiude tutto',
+        (tester) async {
+      await show(tester, width: width);
+      final button = Focus.of(tester.element(find.text('pulsante')));
+      button.requestFocus();
+      await play(tester, [track, _song(2)]);
+      if (find.byType(QueueList).evaluate().isEmpty) {
+        await tester.tap(find.byTooltip('Coda'));
+        await tester.pump();
+      }
+      expect(tester.takeException(), isNull);
+      final x = tester.getRect(find.byTooltip('Chiudi'));
+      expect(x.right, inInclusiveRange(width - 20, width));
+      // The queue's own is over the page, not over this one.
+      await tester.tap(find.byTooltip('Chiudi'));
+      await tester.pumpAndSettle();
+      expect(c.active, isFalse);
+      expect(c.queue.entries, isEmpty);
+      expect(find.byType(DesktopPlayerBar), findsNothing);
+      expect(find.byType(QueueList), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyEvent(LogicalKeyboardKey.mediaPlayPause);
+      await tester.pump();
+      expect(c.active || c.playing || c.loading, isFalse);
+      expect(presses, 0);
+
+      // The next song brings it back.
+      await play(tester, [_song(3)]);
+      expect(find.byType(DesktopPlayerBar), findsOneWidget);
+    });
+  }
+
+  testWidgets('il cuore è il primo delle icone a destra, non accanto al titolo',
+      (tester) async {
+    await show(tester, width: 880);
+    await play(tester, [_song(1)]);
+    final heart = tester.getRect(find.byTooltip('Aggiungi ai preferiti'));
+    expect(heart.left,
+        greaterThan(tester.getRect(find.byTooltip('Ripeti: no')).right));
+    expect(heart.right,
+        lessThanOrEqualTo(tester.getRect(find.byTooltip('Testo')).left));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'la barra spaziatrice è del brano, non del pulsante né di chi '
       'scrive', (tester) async {
     await show(tester);
     Future<void> space() async {

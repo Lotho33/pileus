@@ -5,6 +5,7 @@ import '../../core/grpc/clients/media_client.dart' hide ContinueWatchingItem;
 import '../../core/theme/app_theme.dart';
 import '../../features/media/presentation/widgets/plugin_nav.dart'
     show PluginIcon, pluginLabel;
+import 'desktop_top_bar.dart';
 
 /// Beside the home in the computer app: the plugins of the kind open
 /// (DesktopTopBar), when there is a choice. Too many, they scroll.
@@ -24,48 +25,31 @@ class DesktopPluginColumn extends StatelessWidget {
     required this.labels,
   });
 
-  static double width({required bool labels}) => labels ? 220 : 64;
+  /// Around an icon: what the chosen one's background takes at its left.
+  static const _pad = 12.0;
+
+  /// In the window: the icons are under the logo, with or without names.
+  static const left = DesktopTopBar.edge - _pad;
+
+  static double width({required bool labels}) => labels ? 220 : 20 + 2 * _pad;
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
         child: FocusTraversalGroup(
           child: SizedBox(
             width: width(labels: labels),
+            // The ink of the items, straight on the page.
             child: Material(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(18),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (labels)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(26, 18, 12, 10),
-                      child: Semantics(
-                        header: true,
-                        child: const Text('Plugin',
-                            style: TextStyle(
-                                color: AppTheme.textMid,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600)),
-                      ),
-                    )
-                  else
-                    const SizedBox(height: 10),
-                  Expanded(
-                    // No scrollbar on the icons: it would lie over them.
-                    child: ScrollConfiguration(
-                      behavior: ScrollConfiguration.of(context)
-                          .copyWith(scrollbars: labels),
-                      child: ListView.builder(
-                        padding: EdgeInsets.fromLTRB(
-                            labels ? 12 : 10, 0, labels ? 12 : 10, 8),
-                        itemCount: plugins.length,
-                        itemBuilder: (_, i) => _item(plugins[i]),
-                      ),
-                    ),
-                  ),
-                ],
+              type: MaterialType.transparency,
+              // No scrollbar on the icons: it would lie over them.
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context)
+                    .copyWith(scrollbars: labels),
+                child: ListView.builder(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  itemCount: plugins.length,
+                  itemBuilder: (_, i) => _item(plugins[i]),
+                ),
               ),
             ),
           ),
@@ -97,7 +81,7 @@ class DesktopPluginColumn extends StatelessWidget {
               child: !labels
                   ? Center(child: icon)
                   : Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+                      padding: const EdgeInsets.fromLTRB(_pad, 6, 8, 6),
                       child: Row(spacing: 14, children: [
                         icon,
                         Expanded(

@@ -35,6 +35,9 @@ import '../plugin_filter.dart';
 class CalendarScreen extends StatefulWidget {
   final bool embedded;
 
+  /// At the sides, where the page has others beside it to line up with.
+  final double? margin;
+
   /// Opens a live event: each shell has its own (the phone's sheet, the
   /// desktop's dialog); without one, the TV's D-pad popup.
   final void Function(BuildContext context, String pluginId, CatalogItem item)?
@@ -44,7 +47,11 @@ class CalendarScreen extends StatefulWidget {
   /// reloads the data without rebuilding the screen (see didUpdateWidget).
   final int reload;
   const CalendarScreen(
-      {super.key, this.embedded = false, this.reload = 0, this.openLive});
+      {super.key,
+      this.embedded = false,
+      this.margin,
+      this.reload = 0,
+      this.openLive});
 
   @override
   State<CalendarScreen> createState() => _CalendarScreenState();
@@ -206,7 +213,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     // One unit for every platform: 1080p px scaled to the screen, kept
     // readable on a phone and not oversized on a big monitor.
     final u = (size.height / 1080).clamp(0.45, 0.75);
-    final hPad = (size.width * 0.04).clamp(16.0, 72.0);
+    final hPad = widget.margin ?? (size.width * 0.04).clamp(16.0, 72.0);
 
     final all = _data?.entries ?? const <CalendarEntry>[];
     final added = {

@@ -487,7 +487,11 @@ String speedLabel(double v) =>
 class FavouriteButton extends StatelessWidget {
   final AudioTrack track;
   final double size;
-  const FavouriteButton({super.key, required this.track, this.size = 28});
+
+  /// As close to its neighbours as the computer's other buttons.
+  final bool compact;
+  const FavouriteButton(
+      {super.key, required this.track, this.size = 28, this.compact = false});
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -502,6 +506,7 @@ class FavouriteButton extends StatelessWidget {
                   track.toItem());
             },
             tooltip: on ? 'Togli dai preferiti' : 'Aggiungi ai preferiti',
+            visualDensity: compact ? VisualDensity.compact : null,
             iconSize: size,
             icon: PopIcon(
                 on ? Icons.favorite_rounded : Icons.favorite_border_rounded,

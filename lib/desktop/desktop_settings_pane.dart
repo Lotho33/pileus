@@ -31,11 +31,14 @@ import '../shared/widgets/native_pin_dialogs.dart';
 import '../shared/widgets/text_prompt_dialog.dart';
 import '../shared/widgets/profile_avatar.dart';
 import '../shared/widgets/settings/autoplay_choice_tiles.dart';
+import 'widgets/desktop_top_bar.dart';
 
 /// Native desktop settings: a left section list + the section content on the
 /// right. Migrated from the mobile Preferenze / Plugin / Profilo screens.
 class DesktopSettingsPane extends StatefulWidget {
-  const DesktopSettingsPane({super.key});
+  /// The computer app, as in DesktopShell.app: no box around the sections.
+  final bool app;
+  const DesktopSettingsPane({super.key, this.app = false});
 
   @override
   State<DesktopSettingsPane> createState() => _DesktopSettingsPaneState();
@@ -61,19 +64,21 @@ class _DesktopSettingsPaneState extends State<DesktopSettingsPane> {
       _ => '',
     };
 
+    final app = widget.app;
     return BlocProvider(
       create: (_) => getIt<ProfileManagementCubit>()..load(activeId),
       child: Row(
         children: [
           Container(
-            width: 220,
-            color: AppTheme.surface.withValues(alpha: .4),
+            width: app ? 220 + DesktopTopBar.edge - 22 : 220,
+            color: app ? null : AppTheme.surface.withValues(alpha: .4),
             child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              padding: EdgeInsets.fromLTRB(
+                  app ? DesktopTopBar.edge - 22 : 0, 16, 0, 16),
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 0, 20, 12),
-                  child: Text('Impostazioni',
+                Padding(
+                  padding: EdgeInsets.fromLTRB(app ? 22 : 20, 0, 20, 12),
+                  child: const Text('Impostazioni',
                       style: TextStyle(
                           color: AppTheme.textHigh,
                           fontSize: 20,
@@ -89,7 +94,7 @@ class _DesktopSettingsPaneState extends State<DesktopSettingsPane> {
               ],
             ),
           ),
-          const VerticalDivider(width: 1, color: AppTheme.border),
+          if (!app) const VerticalDivider(width: 1, color: AppTheme.border),
           Expanded(
             child: Align(
               alignment: Alignment.topLeft,

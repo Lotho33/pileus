@@ -304,6 +304,17 @@ void main() {
     await c.setSpeed(1);
   });
 
+  test('podcast: closing the player keeps where it was', () async {
+    await c.play([episode]);
+    c.seek(s(6));
+    await until(() => going(6.2), 'plays');
+    final at = c.position;
+    await c.stop();
+    expect(c.active, isFalse);
+    expect(AudioHistory.positions('pod')['e1']!.position,
+        greaterThanOrEqualTo(at - s(1)));
+  });
+
   test('the last of several taps wins, and after a stop it plays again',
       () async {
     unawaited(c.play([song('a')]));

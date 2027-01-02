@@ -39,6 +39,7 @@ import '../shared/responsive.dart';
 import 'widgets/desktop_card.dart';
 import 'widgets/desktop_dialogs.dart';
 import 'widgets/desktop_hero.dart';
+import 'widgets/desktop_top_bar.dart';
 import 'widgets/media_row.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
@@ -176,7 +177,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
 
     return ResponsiveBuilder(
       builder: (context, bp, c) {
-        final gutter = app ? DesktopHero.appMargin : bp.gutter;
+        final gutter = app ? DesktopTopBar.edge : bp.gutter;
         return RefreshIndicator(
           onRefresh: _refresh,
           edgeOffset: 0,

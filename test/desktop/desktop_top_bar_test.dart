@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:grpc/grpc.dart' show ClientChannel, GrpcError;
 import 'package:pileus/core/db/models/local_profile.dart';
@@ -33,6 +34,8 @@ import 'package:pileus/features/media/data/continue_watching_item.dart'
     show ContinueWatchingItem;
 import 'package:pileus/features/media/data/media_repository.dart';
 import 'package:pileus/features/media/plugin_kinds.dart';
+import 'package:pileus/features/media/presentation/widgets/plugin_nav.dart'
+    show PluginIcon;
 import 'package:pileus/features/settings/bloc/profile_management_cubit.dart';
 import 'package:pileus/features/settings/data/settings_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,6 +59,9 @@ final _all = [
 class _Repo extends MediaRepository {
   _Repo(super.prefs, super.interceptor);
   List<PluginInfo> plugins = _all;
+
+  /// null: a server without the list.
+  List<MyListItem>? mine;
 
   @override
   Future<List<PluginInfo>> listPlugins() async => plugins;
@@ -97,8 +103,8 @@ class _Repo extends MediaRepository {
   Future<CalendarResponse> getCalendar({int days = 14}) async =>
       CalendarResponse();
   @override
-  Future<Never> getMyList() =>
-      throw const GrpcError.unimplemented('no my list');
+  Future<List<MyListItem>> getMyList() async =>
+      mine ?? (throw const GrpcError.unimplemented('no my list'));
 }
 
 class _Client extends Fake implements MediaGrpcClient {
@@ -270,6 +276,52 @@ void main() {
     await leave(t);
   });
 
+  for (final width in [880.0, 1440.0]) {
+    testWidgets('$width: logo, icone dei plugin e pagine su una verticale',
+        (t) async {
+      repo.mine = [
+        MyListItem(
+            pluginId: 'a', mediaId: 'x', title: 'Mio', mediaType: 'movie')
+      ];
+      await show(t, size: Size(width, 900));
+      final edge = t
+          .getRect(find
+              .descendant(
+                  of: find.byType(DesktopTopBar),
+                  matching: find.byType(SvgPicture))
+              .first)
+          .left;
+      expect(edge, DesktopTopBar.edge);
+      final icons =
+          find.descendant(of: column, matching: find.byType(PluginIcon));
+      expect(icons, findsWidgets);
+      for (final i in icons.evaluate()) {
+        expect(t.getRect(find.byWidget(i.widget)).left, edge);
+      }
+      final items = find.descendant(of: column, matching: find.byType(InkWell));
+      expect(t.getRect(items.first).left, greaterThanOrEqualTo(12));
+      // The first one starts where the home's box does.
+      expect(t.getRect(items.first).top, DesktopTopBar.height);
+      expect(
+          t.getRect(find.byType(DesktopHomeScreen)).top, DesktopTopBar.height);
+      for (final (page, text) in [
+        ('La mia lista', 'La mia lista'),
+        ('Calendario', 'Calendario'),
+        ('Download', 'Download'),
+        ('Impostazioni', 'Impostazioni'),
+      ]) {
+        await tap(t, find.byTooltip(page));
+        await settle(t);
+        expect(t.getRect(find.text(text).first).left, moreOrLessEquals(edge),
+            reason: page);
+      }
+      await tap(t, find.byTooltip('Cerca'));
+      await settle(t);
+      expect(t.getRect(find.byType(TextField).hitTestable()).left, edge);
+      await leave(t);
+    });
+  }
+
   testWidgets('un tipo che il server non ha non c\'è', (t) async {
     repo.plugins = [_plugin('a')];
     await show(t);
@@ -385,8 +437,8 @@ void main() {
         if (i > 0) expect(bar[i].left, greaterThanOrEqualTo(bar[i - 1].right));
       }
       final side = t.getRect(column);
-      expect(side.bottom, lessThan(size.height));
-      expect(side.width, size.width < 1000 ? 64 : 220);
+      expect(side.bottom, lessThanOrEqualTo(size.height));
+      expect(side.width, size.width < 1000 ? 44 : 220);
       // The last of many is a scroll away.
       final last = find.descendant(
           of: column,

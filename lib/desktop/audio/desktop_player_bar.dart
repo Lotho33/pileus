@@ -16,8 +16,8 @@ import '../../features/remote/remote_cast.dart';
 import 'desktop_audio_frame.dart';
 
 /// What is playing, along the bottom of the window: the song at the left, its
-/// controls in the middle, lyrics, queue, timer, devices and volume at the
-/// right.
+/// controls in the middle, favourite, lyrics, queue, timer, devices, volume and
+/// the way out at the right.
 class DesktopPlayerBar extends StatelessWidget {
   const DesktopPlayerBar({super.key});
 
@@ -36,7 +36,10 @@ class DesktopPlayerBar extends StatelessWidget {
             return SizedBox(
               height: 84,
               child: LayoutBuilder(builder: (context, box) {
-                final side = (box.maxWidth * .29).clamp(220.0, 400.0);
+                final roomy = box.maxWidth >= 1160;
+                // At least what the tools take.
+                final side =
+                    (box.maxWidth * .29).clamp(roomy ? 404.0 : 268.0, 440.0);
                 return Row(children: [
                   SizedBox(width: side, child: _Song(t)),
                   Expanded(
@@ -47,9 +50,7 @@ class DesktopPlayerBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                  SizedBox(
-                      width: side,
-                      child: _Tools(t, roomy: box.maxWidth >= 1160)),
+                  SizedBox(width: side, child: _Tools(t, roomy: roomy)),
                 ]);
               }),
             );
@@ -121,7 +122,6 @@ class _Song extends StatelessWidget {
               ],
             ),
           ),
-          FavouriteButton(track: t, size: 21),
         ]),
       ),
     );
@@ -223,8 +223,9 @@ class _Tools extends StatelessWidget {
     final narrow = DesktopAudioFrame.narrow(context);
     final open = ui.panel(narrow: narrow);
     return Padding(
-      padding: const EdgeInsets.only(right: 12),
+      padding: const EdgeInsets.only(right: 4),
       child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        FavouriteButton(track: t, size: 21, compact: true),
         if (t.isPodcast)
           TextButton(
             onPressed: () => showSpeedSheet(context),
@@ -256,6 +257,7 @@ class _Tools extends StatelessWidget {
               on: tv != null),
         ),
         _Volume(slider: roomy),
+        _button(Icons.close_rounded, 'Chiudi', ui.close),
       ]),
     );
   }

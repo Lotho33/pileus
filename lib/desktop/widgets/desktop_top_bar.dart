@@ -20,6 +20,9 @@ import 'desktop_nav_rail.dart' show DesktopSection;
 class DesktopTopBar extends StatelessWidget {
   static const height = 76.0;
 
+  /// Where the logo starts, and under it the plugins' icons, or the page.
+  static const edge = 32.0;
+
   final DesktopSection section;
   final ValueChanged<DesktopSection> onSection;
   final List<PluginInfo> plugins;
@@ -61,21 +64,19 @@ class DesktopTopBar extends StatelessWidget {
         child: Container(
           height: height,
           color: AppTheme.bg,
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+          // The picture of the profile ends where the page does.
+          padding: const EdgeInsets.only(left: edge, right: edge - 5),
           // The middle stays in the middle while there is room, then makes
           // way for the icons.
           child: NavigationToolbar(
             leading: Center(
               widthFactor: 1,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: SvgPicture.asset(
-                  'assets/branding/pileus_wordmark.svg',
-                  height: 34,
-                  semanticsLabel: 'Pileus',
-                  colorFilter: const ColorFilter.mode(
-                      AppTheme.textHigh, BlendMode.srcIn),
-                ),
+              child: SvgPicture.asset(
+                'assets/branding/pileus_wordmark.svg',
+                height: 34,
+                semanticsLabel: 'Pileus',
+                colorFilter:
+                    const ColorFilter.mode(AppTheme.textHigh, BlendMode.srcIn),
               ),
             ),
             middle: FittedBox(

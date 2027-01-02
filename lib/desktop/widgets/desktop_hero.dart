@@ -16,6 +16,7 @@ import '../../shared/responsive.dart';
 import '../../shared/widgets/open_catalog_item.dart';
 import '../../shared/widgets/meta_line.dart';
 import 'bleed_backdrop.dart';
+import 'desktop_top_bar.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
 
@@ -41,16 +42,13 @@ class DesktopHero extends StatefulWidget {
     this.app = false,
   });
 
-  /// Around the box, and the left edge of the rows under it.
-  static const appMargin = 24.0;
-
   /// The box while its title is on the way.
   static Widget placeholder(double height) =>
       _box(height, const ColoredBox(color: AppTheme.surface));
 
   static Widget _box(double height, Widget child) => Container(
         height: height,
-        margin: const EdgeInsets.symmetric(horizontal: appMargin),
+        margin: const EdgeInsets.symmetric(horizontal: DesktopTopBar.edge),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
             color: AppTheme.surface, borderRadius: BorderRadius.circular(18)),

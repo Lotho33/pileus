@@ -36,7 +36,6 @@ import '../features/media/presentation/calendar_screen.dart';
 import '../features/remote/remote_control_screen.dart';
 import 'audio/desktop_audio_frame.dart';
 import 'widgets/desktop_dialogs.dart';
-import 'widgets/desktop_hero.dart';
 import 'widgets/desktop_narrow_page.dart';
 import 'widgets/desktop_plugin_column.dart';
 import 'widgets/desktop_top_bar.dart';
@@ -91,7 +90,10 @@ class _DesktopShellState extends State<DesktopShell> {
   /// on screen or not, or each change of page would lay the home out again.
   double _columnInset(List<PluginInfo> of, bool labels) => of.length < 2
       ? 0
-      : DesktopHero.appMargin + DesktopPluginColumn.width(labels: labels);
+      : DesktopPluginColumn.left +
+          DesktopPluginColumn.width(labels: labels) +
+          24 -
+          DesktopTopBar.edge; // the page's own
 
   Widget _appFrame(
       List<PluginInfo> plugins, PluginInfo? active, Widget content) {
@@ -115,9 +117,9 @@ class _DesktopShellState extends State<DesktopShell> {
                     container: true, explicitChildNodes: true, child: content)),
             if (_section == DesktopSection.home && of.length > 1)
               Positioned(
-                left: DesktopHero.appMargin,
+                left: DesktopPluginColumn.left,
                 top: 0,
-                bottom: 20,
+                bottom: 0,
                 child: DesktopPluginColumn(
                   labels: _labels(context),
                   plugins: of,
@@ -396,7 +398,7 @@ class _DesktopShellState extends State<DesktopShell> {
                                     visible: _section == DesktopSection.search,
                                     visit: _visits[DesktopSection.search] ?? 0,
                                     homePluginId: active?.pluginId),
-                                const DesktopMyListPane(),
+                                DesktopMyListPane(app: widget.app),
                                 // IndexedStack keeps every child's State
                                 // alive, so leaving this pane mounted would
                                 // leave its DownloadsListCubit polling
@@ -404,16 +406,27 @@ class _DesktopShellState extends State<DesktopShell> {
                                 // the session (it is rebuilt on every visit
                                 // anyway — see _visits).
                                 if (_section == DesktopSection.downloads)
-                                  _lazyPane(DesktopSection.downloads,
-                                      () => const DownloadsPage(embedded: true))
+                                  _lazyPane(
+                                      DesktopSection.downloads,
+                                      () => Padding(
+                                          // With the page's own, the edge.
+                                          padding: EdgeInsets.symmetric(
+                                              horizontal: widget.app
+                                                  ? DesktopTopBar.edge - 16
+                                                  : 0),
+                                          child: const DownloadsPage(
+                                              embedded: true)))
                                 else
                                   const SizedBox.shrink(),
                                 _lazyPane(
                                     DesktopSection.calendar,
-                                    () => const CalendarScreen(
+                                    () => CalendarScreen(
                                         embedded: true,
+                                        margin: widget.app
+                                            ? DesktopTopBar.edge
+                                            : null,
                                         openLive: showDesktopLiveDialog)),
-                                const DesktopSettingsPane(),
+                                DesktopSettingsPane(app: widget.app),
                                 // It asks the TV how it is all the time:
                                 // only while it's the one on screen.
                                 if (_section == DesktopSection.remote)
@@ -427,7 +440,11 @@ class _DesktopShellState extends State<DesktopShell> {
                     ),
                     if (widget.app)
                       _audioLayer(
-                          covered, _section == DesktopSection.home ? inset : 0),
+                          covered,
+                          // Beside the plugins, not on the chosen one.
+                          _section == DesktopSection.home && inset > 0
+                              ? inset + DesktopTopBar.edge - 24
+                              : 0),
                     const Positioned(
                         left: 0,
                         right: 0,

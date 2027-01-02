@@ -25,7 +25,8 @@ class DesktopAudioUi extends ChangeNotifier {
 
   // The panel as left in each place: by itself the queue is only beside the
   // music, and never over a small window.
-  final _panel = <String, AudioPanel?>{'audio': AudioPanel.queue};
+  static const _start = {'audio': AudioPanel.queue};
+  final _panel = <String, AudioPanel?>{..._start};
   bool _inAudio = false;
   String _place(bool narrow) => narrow
       ? 'narrow'
@@ -39,6 +40,19 @@ class DesktopAudioUi extends ChangeNotifier {
     final place = _place(narrow);
     _panel[place] = _panel[place] == p ? null : p;
     notifyListeners();
+  }
+
+  /// Nothing more to hear: the bar and the panel go, and come back as at the
+  /// start with the next song.
+  Future<void> close() async {
+    _panel
+      ..clear()
+      ..addAll(_start);
+    notifyListeners();
+    // Or what had the focus before the button takes it back, and the space bar
+    // presses that.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await AudioController.instance.stop();
   }
 
   /// The music or podcast part is the one on screen.
@@ -208,7 +222,7 @@ class _Panel extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: onClose,
-                  tooltip: 'Chiudi',
+                  tooltip: 'Chiudi il pannello',
                   iconSize: 20,
                   color: AppTheme.textMid,
                   icon: const Icon(Icons.close_rounded),

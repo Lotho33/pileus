@@ -33,6 +33,7 @@ import '../shared/widgets/recent_searches_list.dart';
 import '../shared/widgets/skeleton.dart';
 import '../shared/responsive.dart';
 import 'widgets/desktop_card.dart';
+import 'widgets/desktop_top_bar.dart';
 import '../shared/sdui/sdui_parser.dart' show resultsAreLive;
 
 const _kMinLen = 2;
@@ -306,10 +307,11 @@ class _DesktopSearchScreenState extends State<DesktopSearchScreen> {
 
         return ResponsiveBuilder(
           builder: (context, bp, _) {
+            final gutter = widget.app ? DesktopTopBar.edge : bp.gutter;
             return Column(
               children: [
                 Padding(
-                  padding: EdgeInsets.fromLTRB(bp.gutter, 20, bp.gutter, 10),
+                  padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 10),
                   child: Row(
                     children: [
                       Expanded(
@@ -368,7 +370,7 @@ class _DesktopSearchScreenState extends State<DesktopSearchScreen> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(bp.gutter, 0, bp.gutter, 4),
+                      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, 4),
                       child: Wrap(
                         spacing: 8,
                         children: [
@@ -426,8 +428,7 @@ class _DesktopSearchScreenState extends State<DesktopSearchScreen> {
                         return PosterGridSkeleton(
                           maxCrossAxisExtent: bp.cardWidth + 24,
                           childAspectRatio: (bp.cardWidth + 24) / cellH,
-                          padding:
-                              EdgeInsets.fromLTRB(bp.gutter, 10, bp.gutter, 10),
+                          padding: EdgeInsets.fromLTRB(gutter, 10, gutter, 10),
                           spacing: 18,
                         );
                       }
@@ -460,14 +461,14 @@ class _DesktopSearchScreenState extends State<DesktopSearchScreen> {
                             if (audio)
                               SliverPadding(
                                 padding: EdgeInsets.symmetric(
-                                    horizontal: bp.gutter - 16, vertical: 8),
+                                    horizontal: gutter - 16, vertical: 8),
                                 sliver: AudioSearchResults(
                                     pluginId: s.pluginId, items: s.items),
                               )
                             else
                               SliverPadding(
-                                padding: EdgeInsets.fromLTRB(
-                                    bp.gutter, 10, bp.gutter, 10),
+                                padding:
+                                    EdgeInsets.fromLTRB(gutter, 10, gutter, 10),
                                 sliver: SliverGrid(
                                   gridDelegate:
                                       SliverGridDelegateWithMaxCrossAxisExtent(
