@@ -14,8 +14,11 @@ class DesktopPluginColumn extends StatelessWidget {
   final String? activePluginId;
   final ValueChanged<String> onPlugin;
 
-  /// false: icons only, in a small window.
+  /// false: icons only, in a small window or by choice ([onLabels]).
   final bool labels;
+
+  /// The button that takes the names away, or back. null: no room for them.
+  final ValueChanged<bool>? onLabels;
 
   const DesktopPluginColumn({
     super.key,
@@ -23,6 +26,7 @@ class DesktopPluginColumn extends StatelessWidget {
     required this.activePluginId,
     required this.onPlugin,
     required this.labels,
+    this.onLabels,
   });
 
   /// Around an icon: what the chosen one's background takes at its left.
@@ -42,14 +46,42 @@ class DesktopPluginColumn extends StatelessWidget {
             child: Material(
               type: MaterialType.transparency,
               // No scrollbar on the icons: it would lie over them.
-              child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context)
-                    .copyWith(scrollbars: labels),
-                child: ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  itemCount: plugins.length,
-                  itemBuilder: (_, i) => _item(plugins[i]),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context)
+                          .copyWith(scrollbars: labels),
+                      child: ListView.builder(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        itemCount: plugins.length,
+                        itemBuilder: (_, i) => _item(plugins[i]),
+                      ),
+                    ),
+                  ),
+                  if (onLabels case final onLabels?)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: IconButton(
+                        onPressed: () => onLabels(!labels),
+                        tooltip: labels ? 'Comprimi' : 'Espandi',
+                        iconSize: 20,
+                        // Its icon under the plugins' own.
+                        constraints: const BoxConstraints.tightFor(
+                            width: 20 + 2 * _pad, height: 44),
+                        visualDensity: VisualDensity.standard,
+                        style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10))),
+                        color: AppTheme.textMid,
+                        icon: Icon(labels
+                            ? Icons.keyboard_double_arrow_left_rounded
+                            : Icons.keyboard_double_arrow_right_rounded),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

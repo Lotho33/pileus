@@ -322,6 +322,60 @@ void main() {
     });
   }
 
+  testWidgets('la colonna si comprime e si riapre, e resta come la si lascia',
+      (t) async {
+    double home() => t
+        .getRect(find
+            .descendant(
+                of: find.byType(DesktopHomeScreen),
+                matching: find.byType(DesktopHero))
+            .first)
+        .left;
+    await show(t);
+    final wide = home();
+    final icon = t
+        .getRect(find
+            .descendant(of: column, matching: find.byType(PluginIcon))
+            .first)
+        .topLeft;
+    expect(
+        t.getRect(find.byIcon(Icons.keyboard_double_arrow_left_rounded)).left,
+        DesktopTopBar.edge);
+    final button = t.getRect(find.byTooltip('Comprimi'));
+    await tap(t, find.byTooltip('Comprimi'));
+    await settle(t);
+    await shot(t, 'compressa');
+    expect(find.descendant(of: column, matching: find.text('Plugin a')),
+        findsNothing);
+    expect(find.byTooltip('Plugin a'), findsOneWidget);
+    expect(t.getRect(column).width, 44);
+    expect(wide - home(), 220 - 44);
+    // Nothing else moved: another click opens it again.
+    expect(
+        t
+            .getRect(find
+                .descendant(of: column, matching: find.byType(PluginIcon))
+                .first)
+            .topLeft,
+        icon);
+    expect(t.getRect(find.byTooltip('Espandi')), button);
+    await t.pumpWidget(const SizedBox.shrink());
+
+    await show(t); // the next start
+    expect(t.getRect(column).width, 44);
+    await tap(t, find.byTooltip('Espandi'));
+    await settle(t);
+    expect(home(), wide);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+
+    await show(t, size: const Size(880, 560));
+    expect(t.getRect(column).width, 44);
+    expect(find.byTooltip('Comprimi'), findsNothing);
+    expect(find.byTooltip('Espandi'), findsNothing);
+    await leave(t);
+  });
+
   testWidgets('un tipo che il server non ha non c\'è', (t) async {
     repo.plugins = [_plugin('a')];
     await show(t);

@@ -122,6 +122,7 @@ class _DesktopShellState extends State<DesktopShell> {
                 bottom: 0,
                 child: DesktopPluginColumn(
                   labels: _labels(context),
+                  onLabels: _roomy(context) ? _setLabels : null,
                   plugins: of,
                   activePluginId: active?.pluginId,
                   onPlugin: (id) => _selectPlugin(plugins, id),
@@ -153,8 +154,20 @@ class _DesktopShellState extends State<DesktopShell> {
         ),
       );
 
-  static bool _labels(BuildContext context) =>
+  /// The plugins' names have room, beside their icons.
+  static bool _roomy(BuildContext context) =>
       MediaQuery.sizeOf(context).width >= 1000;
+
+  // Of this computer, whoever uses it.
+  static const _iconsKey = 'desktop_plugin_icons_only';
+  late bool _iconsOnly = getIt<SharedPreferences>().getBool(_iconsKey) ?? false;
+
+  bool _labels(BuildContext context) => _roomy(context) && !_iconsOnly;
+
+  void _setLabels(bool on) {
+    setState(() => _iconsOnly = !on);
+    getIt<SharedPreferences>().setBool(_iconsKey, !on);
+  }
 
   List<PluginInfo> _ofKind(List<PluginInfo> plugins, PluginInfo? active) => [
         if (active != null)
