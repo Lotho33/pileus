@@ -7,6 +7,8 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [2.0.2] — 2027-01-02
+
 ### Added
 - Linux and Windows: music and podcasts, with pages made for a window, a
   listening bar at the bottom and the queue at the side.
