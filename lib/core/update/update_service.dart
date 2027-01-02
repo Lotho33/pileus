@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -88,7 +89,8 @@ class UpdateService {
     if (!force && _rateLimited()) return null;
 
     try {
-      final current = (await PackageInfo.fromPlatform()).version.trim();
+      final app = await PackageInfo.fromPlatform();
+      final current = app.version.trim();
 
       // The list endpoint (newest first) covers both stable and beta
       // (pre-release) — /releases/latest silently skips pre-releases.
@@ -117,6 +119,12 @@ class UpdateService {
         if (e['prerelease'] == true && !UpdateConfig.includePrereleases) {
           continue;
         }
+        // Not every release is for every device (scripts/release.sh,
+        // PILEUS_ONLY): one without this app's file is not an update.
+        if (!_assetsOf(e).keys.any((name) =>
+            isOwnAsset(name, defaultTargetPlatform, app.packageName))) {
+          continue;
+        }
         picked = e;
         break; // list is newest-first
       }
@@ -137,19 +145,33 @@ class UpdateService {
             : UpdateConfig.releasesPageUrl,
         isPrerelease: picked['prerelease'] == true,
         publishedAt: DateTime.tryParse(picked['published_at'] as String? ?? ''),
-        assets: {
-          for (final a in (picked['assets'] as List? ?? const []))
-            if (a is Map<String, dynamic> &&
-                a['name'] is String &&
-                a['browser_download_url'] is String)
-              a['name'] as String: a['browser_download_url'] as String,
-        },
+        assets: _assetsOf(picked),
       );
     } catch (_) {
       return null;
     }
   }
 }
+
+Map<String, String> _assetsOf(Map<String, dynamic> release) => {
+      for (final a in (release['assets'] as List? ?? const []))
+        if (a is Map<String, dynamic> &&
+            a['name'] is String &&
+            a['browser_download_url'] is String)
+          a['name'] as String: a['browser_download_url'] as String,
+    };
+
+/// Whether the release file [name] is what this app ([packageName] on
+/// [platform]) would be updated with. Names: .github/workflows/release.yml
+/// (Android TV has no "-tv-"), linux.yml, windows.yml.
+bool isOwnAsset(String name, TargetPlatform platform, String packageName) =>
+    switch (platform) {
+      TargetPlatform.android => name.endsWith('.apk') &&
+          name.contains('-mobile-') == packageName.contains('.mobile'),
+      TargetPlatform.windows => name.contains('-windows-'),
+      TargetPlatform.linux => name.contains('-linux-'),
+      _ => true,
+    };
 
 String _stripLeadingV(String s) =>
     (s.startsWith('v') || s.startsWith('V')) ? s.substring(1) : s;

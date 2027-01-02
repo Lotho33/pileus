@@ -5,6 +5,7 @@
     scripts/release-targets.py --base v1.6.7 --head v1.6.8
     scripts/release-targets.py --force webos       # always count webos as changed
     scripts/release-targets.py --only mobile       # every other target unchanged
+    scripts/release-targets.py --only desktop      # Linux/Windows only: no store target
     scripts/release-targets.py --github-output     # also append to $GITHUB_OUTPUT
 
 Targets (and the stores they feed):
@@ -25,7 +26,14 @@ changed (every release bumps that).
 --only keeps the other targets out whatever changed (a fix for one store
 that touches shared code, e.g. third_party/). When --head is an annotated
 tag whose message has a line "only: mobile" (scripts/release.sh writes it
-from PILEUS_ONLY), that is the default --only, so CI follows it.
+from PILEUS_ONLY), that is the default --only, so CI follows it. "desktop"
+there stands for the Linux and Windows builds, which feed no store: alone, it
+leaves every target out (and desktop_only=true tells release.yml to skip the
+sideload APKs and the web bundle too).
+
+Without --base each target is compared with the last tag that did not leave
+it out with "only:" — what a desktop-only or phone-only release changed in
+shared code still counts for the others next time.
 """
 
 import argparse
@@ -50,6 +58,8 @@ BOUNDARY = {
     "mobile": set(),
     "webos": {"lib/main_mobile.dart"},
 }
+# Accepted by --only next to the targets: linux.yml + windows.yml, no store.
+DESKTOP = "desktop"
 COMMON = ["pubspec.yaml", "pubspec.lock", "assets/*"]
 EXTRA = {
     "tv": ["android/*", "third_party/*", "!android/app/src/mobile/*"],
@@ -118,6 +128,29 @@ def latest_tag(ref):
         return None
 
 
+def target_base(target, head):
+    """The last tag before `head` that did not leave `target` out ("only:")."""
+    # When head is itself a tag, step back one so it isn't its own base.
+    tag = latest_tag(f"{head}^" if _is_tag(head) else head)
+    while tag:
+        only = _names(_tag_only(tag))
+        if not only or target in only:
+            return tag
+        tag = latest_tag(f"{tag}^")
+    return None
+
+
+def changed_since(base, head):
+    if base is None:
+        print("no previous release tag: counts as changed")
+        return None
+    files = [f for f in git("diff", "--name-only", base, head).splitlines() if f]
+    if "pubspec.yaml" in files and not pubspec_really_changed(base, head):
+        files.remove("pubspec.yaml")
+    print(f"changes {base}..{head}: {len(files)} file(s)")
+    return files
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--base", help="previous release (default: latest tag before --head)")
@@ -127,34 +160,25 @@ def main():
     ap.add_argument("--github-output", action="store_true")
     args = ap.parse_args()
     only_arg = args.only if args.only is not None else _tag_only(args.head)
-    only = {t.strip() for t in only_arg.split(",") if t.strip()}
-    if only - set(ENTRIES):
-        sys.exit(f"unknown target(s) in --only: {', '.join(sorted(only - set(ENTRIES)))}")
+    only = _names(only_arg)
+    unknown = only - set(ENTRIES) - {DESKTOP}
+    if unknown:
+        sys.exit(f"unknown target(s) in --only: {', '.join(sorted(unknown))}")
     if only:
         print(f"only: {', '.join(sorted(only))}")
 
-    base = args.base
-    if not base:
-        # When --head is itself a tag, step back one so it isn't its own base.
-        base = latest_tag(f"{args.head}^" if _is_tag(args.head) else args.head)
-    forced = set(ENTRIES) if args.force.strip() == "all" else {
-        t.strip() for t in args.force.split(",") if t.strip()
-    }
+    forced = set(ENTRIES) if args.force.strip() == "all" else _names(args.force)
     unknown = forced - set(ENTRIES)
     if unknown:
         sys.exit(f"unknown target(s): {', '.join(sorted(unknown))}")
 
-    if base is None:
-        print("no previous release tag: every target counts as changed")
-        changed_files = None
-    else:
-        changed_files = [f for f in git("diff", "--name-only", base, args.head).splitlines() if f]
-        if "pubspec.yaml" in changed_files and not pubspec_really_changed(base, args.head):
-            changed_files.remove("pubspec.yaml")
-        print(f"changes {base}..{args.head}: {len(changed_files)} file(s)")
-
+    changes = {}  # base -> files changed since
     result = {}
     for target, entry in ENTRIES.items():
+        base = args.base or target_base(target, args.head)
+        if base not in changes:
+            changes[base] = changed_since(base, args.head)
+        changed_files = changes[base]
         if changed_files is None:
             result[target], reasons = True, ["first release"]
         else:
@@ -169,7 +193,7 @@ def main():
         if only and target not in only:
             result[target], reasons = False, ["left out (only)"] if result[target] else []
         state = "CHANGED" if result[target] else "unchanged"
-        print(f"  {target:7s} {state}")
+        print(f"  {target:7s} {state}  (since {base or 'ever'})")
         for r in reasons[:8]:
             print(f"            {r}")
         if len(reasons) > 8:
@@ -181,6 +205,7 @@ def main():
             for target, changed in result.items():
                 out.write(f"{target}={'true' if changed else 'false'}\n")
             out.write(f"play_matrix={_json_list(play)}\n")
+            out.write(f"desktop_only={'true' if only == {DESKTOP} else 'false'}\n")
 
 
 def _is_tag(ref):
@@ -199,6 +224,10 @@ def _tag_only(ref):
         return ""
     m = re.search(r"^only:\s*(.+)$", msg, re.M)
     return m.group(1).strip() if m else ""
+
+
+def _names(text):
+    return {t.strip() for t in text.split(",") if t.strip()}
 
 
 def _json_list(items):

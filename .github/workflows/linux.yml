@@ -29,6 +29,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      make_latest: ${{ steps.l.outputs.make_latest }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -72,10 +74,21 @@ jobs:
             -C build/linux/x64/release/bundle .
           ( cd dist && sha256sum * > SHA256SUMS-linux.txt )
 
+      # A Linux/Windows-only release (tag message "only: desktop", see
+      # release.yml) must not become "latest": mycelium takes the web app
+      # from there. Said at every upload, which would otherwise reset it.
+      - name: Latest?
+        id: l
+        run: |
+          git fetch -q --force origin "refs/tags/${{ inputs.tag }}:refs/tags/${{ inputs.tag }}" || true
+          only="$(git for-each-ref "refs/tags/${{ inputs.tag }}" --format='%(contents)' | sed -n 's/^only: *//p')"
+          if [ "$only" = desktop ]; then echo "make_latest=false" >> "$GITHUB_OUTPUT"; fi
+
       - name: GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag }}
+          make_latest: ${{ steps.l.outputs.make_latest }}
           files: dist/*
 
   flatpak:
@@ -83,4 +96,5 @@ jobs:
     uses: ./.github/workflows/flatpak.yml
     with:
       tag: ${{ inputs.tag }}
+      make_latest: ${{ needs.build.outputs.make_latest }}
     secrets: inherit

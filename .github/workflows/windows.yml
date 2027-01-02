@@ -110,8 +110,20 @@ jobs:
             (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() + "  " + $_.Name
           } | Out-File -Encoding ascii "dist/SHA256SUMS-windows.txt"
 
+      # A Linux/Windows-only release (tag message "only: desktop", see
+      # release.yml) must not become "latest": mycelium takes the web app
+      # from there. Said at every upload, which would otherwise reset it.
+      - name: Latest?
+        id: l
+        shell: bash
+        run: |
+          git fetch -q --force origin "refs/tags/${{ inputs.tag }}:refs/tags/${{ inputs.tag }}" || true
+          only="$(git for-each-ref "refs/tags/${{ inputs.tag }}" --format='%(contents)' | sed -n 's/^only: *//p')"
+          if [ "$only" = desktop ]; then echo "make_latest=false" >> "$GITHUB_OUTPUT"; fi
+
       - name: GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag }}
+          make_latest: ${{ steps.l.outputs.make_latest }}
           files: dist/*

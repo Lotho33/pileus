@@ -57,6 +57,13 @@
 #                              builds and Vega (kept with PILEUS_SKIP_VEGA=0).
 #                              Written in the tag message
 #                              ("only: mobile"), which release.yml follows.
+#                              PILEUS_ONLY=desktop is the opposite: Linux and
+#                              Windows only — no store, no sideload APKs, no
+#                              web bundle, no Vega. Its GitHub Release is not
+#                              marked "latest", so mycelium (web app) and the
+#                              invite links keep the last complete one. What
+#                              it changed still counts for the stores at the
+#                              next release.
 set -euo pipefail
 
 REMOTE=${PILEUS_RELEASE_REMOTE:-origin}
@@ -68,9 +75,12 @@ SKIP_STORE=${PILEUS_SKIP_STORE_BUILD:-0}
 VEGA_DIR=${PILEUS_VEGA_DIR:-$HOME/Dev/ReactNative/pileus-vega}
 SKIP_VEGA=${PILEUS_SKIP_VEGA:-0}
 ONLY=${PILEUS_ONLY:-}
+ONLY=${ONLY//[[:space:]]/}
 if [[ -n "$ONLY" ]]; then
-  SKIP_LINUX=1
-  SKIP_WINDOWS=1
+  if [[ ",$ONLY," != *,desktop,* ]]; then
+    SKIP_LINUX=1
+    SKIP_WINDOWS=1
+  fi
   # Left out unless asked for: PILEUS_ONLY=tv PILEUS_SKIP_VEGA=0 is a TV-only
   # release, Android TV/Fire TV and Vega OS together.
   SKIP_VEGA=${PILEUS_SKIP_VEGA:-1}
@@ -122,7 +132,13 @@ echo
 target tv && echo "  -> Amazon Appstore + Play (Android TV): build, upload, submit for review"
 target mobile && echo "  -> Play (mobile): build, upload, submit for review"
 target webos && echo "  -> LG webOS: .ipk on the GitHub Release, upload by hand to the Seller Lounge"
-target tv || target mobile || target webos || echo "  -> no store target changed: GitHub Release only"
+if target desktop_only; then
+  echo "  -> Linux + Windows only: no store, no APKs, no web bundle; GitHub Release not marked latest"
+else
+  target tv || target mobile || target webos || echo "  -> no store target changed: GitHub Release only"
+fi
+[[ "$SKIP_LINUX" == 1 ]] || echo "  -> Linux: tarball + Flatpak"
+[[ "$SKIP_WINDOWS" == 1 ]] || echo "  -> Windows: installer + portable zip"
 
 # --- Vega OS (pileus-vega) ---------------------------------------------------
 vega_ver=""

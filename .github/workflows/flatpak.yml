@@ -30,11 +30,19 @@ on:
       tag:
         type: string
         required: true
+      make_latest: # "false" for a Linux/Windows-only release, see linux.yml
+        type: string
+        required: false
+        default: ""
   workflow_dispatch:
     inputs:
       tag:
         description: "existing tag whose linux tarball is released, e.g. v1.6.8"
         required: true
+      make_latest:
+        description: "false if that release is Linux/Windows only (tag message: only: desktop)"
+        required: false
+        default: ""
 
 permissions:
   contents: write # attach to the GitHub Release
@@ -121,6 +129,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag }}
+          make_latest: ${{ inputs.make_latest }}
           files: dist/*
 
   pages:

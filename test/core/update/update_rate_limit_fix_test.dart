@@ -28,7 +28,9 @@ void main() {
   const releases = '[{"tag_name":"v1.9.2","name":"v1.9.2","body":"notes",'
       '"html_url":"https://github.com/o/r/releases/tag/v1.9.2",'
       '"draft":false,"prerelease":false,'
-      '"published_at":"2026-12-01T00:00:00Z","assets":[]}]';
+      '"published_at":"2026-12-01T00:00:00Z","assets":['
+      '{"name":"pileus-1.9.2-android-arm64-v8a.apk",'
+      '"browser_download_url":"https://github.com/o/r/a.apk"}]}]';
 
   Future<SharedPreferences> emptyPrefs() async {
     SharedPreferences.setMockInitialValues({});

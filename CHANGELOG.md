@@ -7,6 +7,31 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+- Linux and Windows: music and podcasts, with pages made for a window, a
+  listening bar at the bottom, the queue at the side and the media keys.
+- Linux and Windows: the settings of a single plugin open from the plugin
+  list.
+
+### Changed
+- Linux and Windows: search, library, calendar and settings moved to a bar at
+  the top, next to Video, Musica and Podcast. The plugins sit at the side, in
+  a column that can shrink to icons only.
+- Linux and Windows: one notch of the mouse wheel scrolls the page smoothly
+  instead of jumping. Touchpads, and animations turned off, work as before.
+- A new version is announced only when it has a file for this device.
+
+### Fixed
+- Linux and Windows: the screen no longer goes black after choosing an entry
+  from the menu of a "Continua a guardare" card.
+- Linux and Windows: low volume levels can be heard, in music and video.
+- Linux and Windows: "Cerca" opens with the cursor in the field.
+- Linux and Windows: a profile without a picture shows its initial, and the
+  home banner uses the poster when a title has no background image.
+- Calendar: the filter applies at once, and there is a single message when
+  there is nothing to show.
+- No more error on opening a plugin's settings with an older server.
+
 ## [2.0.1] — 2027-01-01
 
 ### Fixed

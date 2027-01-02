@@ -171,6 +171,16 @@ for Dart, follows the import graph from each entry point (so a change under
 before tagging, also on `-n`. Force an unchanged target: Actions → release
 → Run workflow, tag + `force` (`tv,mobile,webos` or `all`).
 
+"The previous one" is, for each target, the last tag that did not leave it
+out with `PILEUS_ONLY` ("only:" in the tag message): a phone-only or
+desktop-only release never hides its shared changes from the other stores.
+
+**Linux and Windows only**: `PILEUS_ONLY=desktop scripts/release.sh X.Y.Z`.
+`release.yml` only creates the GitHub Release (notes: a line saying who it is
+for + the version's `CHANGELOG.md` section), `linux.yml` and `windows.yml`
+attach their files; no store, no APKs, no web bundle, no Vega. It is not
+marked *latest*: mycelium installs the web app from `/releases/latest`.
+
 **Play** (`play` job): builds the AAB of each changed flavor and sends it to
 the track named by repo variable `PLAY_TRACK` — default **`alpha`** (closed
 testing: neither app has production access yet) — with status completed,

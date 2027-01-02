@@ -43,6 +43,12 @@
 # play needs secret PLAY_SERVICE_ACCOUNT_JSON (RELEASE.md); without it the
 # job warns and skips instead of failing.
 #
+# A tag whose message says "only: desktop" (PILEUS_ONLY=desktop) is for Linux
+# and Windows alone: every job above is skipped and `desktop-release` just
+# creates the GitHub Release, with its notes, that linux.yml and windows.yml
+# attach their files to. It is NOT marked "latest": mycelium installs the web
+# app from /releases/latest, and this one has none.
+#
 # versionCode = scripts/version-code.sh <version> in every job (not the run
 # number, which differs per workflow and per store).
 
@@ -74,6 +80,7 @@ jobs:
       mobile: ${{ steps.t.outputs.mobile }}
       webos: ${{ steps.t.outputs.webos }}
       play_matrix: ${{ steps.t.outputs.play_matrix }}
+      desktop_only: ${{ steps.t.outputs.desktop_only }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -90,7 +97,34 @@ jobs:
             --head "${{ github.event.inputs.tag || github.ref_name }}" \
             --force "${{ github.event.inputs.force }}"
 
+  # "only: desktop" — see the header. Runs in seconds, long before either
+  # desktop build has anything to attach, so the two don't race to create it.
+  desktop-release:
+    needs: targets
+    if: needs.targets.outputs.desktop_only == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -eu
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --latest=false
+            exit 0
+          fi
+          scripts/desktop-release-notes.sh "${TAG#v}" > notes.md
+          gh release create "$TAG" --verify-tag --latest=false \
+            --title "$TAG" --notes-file notes.md --generate-notes
+
   android:
+    needs: targets
+    if: needs.targets.outputs.desktop_only != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
