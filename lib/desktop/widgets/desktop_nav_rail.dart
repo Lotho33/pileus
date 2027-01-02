@@ -18,7 +18,7 @@ enum DesktopSection {
 }
 
 /// Left navigation rail of the web page on a computer (the app has
-/// DesktopSidebar). Collapsible: icon-only at
+/// DesktopTopBar). Collapsible: icon-only at
 /// 68px, labelled at 236px. Fixed destinations (Home / Cerca) + the dynamic
 /// plugin list + Impostazioni + a profile button.
 class DesktopNavRail extends StatelessWidget {

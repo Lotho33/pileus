@@ -176,6 +176,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
 
     return ResponsiveBuilder(
       builder: (context, bp, c) {
+        final gutter = app ? DesktopHero.appMargin : bp.gutter;
         return RefreshIndicator(
           onRefresh: _refresh,
           edgeOffset: 0,
@@ -203,10 +204,9 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                         app: app,
                       );
                     }
+                    if (app) return DesktopHero.placeholder(appHeroHeight);
                     return SizedBox(
-                      height: app
-                          ? appHeroHeight
-                          : (c.maxHeight * 0.62).clamp(420.0, 720.0),
+                      height: (c.maxHeight * 0.62).clamp(420.0, 720.0),
                       child: const ColoredBox(color: AppTheme.surface),
                     );
                   },
@@ -216,7 +216,11 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                 return _MaxWidth(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: _CwRow(pluginId: p.pluginId, bp: bp, tight: app),
+                    child: _CwRow(
+                        pluginId: p.pluginId,
+                        bp: bp,
+                        gutter: gutter,
+                        tight: app),
                   ),
                 );
               }
@@ -229,6 +233,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                   bloc: _blocs[cat.id]!,
                   skipFirst: cat.id == hero?.id,
                   bp: bp,
+                  gutter: gutter,
                   tight: app,
                 ),
               );
@@ -301,6 +306,7 @@ class _CatalogRowView extends StatelessWidget {
   final DiscoveryBloc bloc;
   final bool skipFirst;
   final Breakpoint bp;
+  final double gutter;
   final bool tight;
 
   const _CatalogRowView({
@@ -310,6 +316,7 @@ class _CatalogRowView extends StatelessWidget {
     required this.bloc,
     required this.skipFirst,
     required this.bp,
+    required this.gutter,
     required this.tight,
   });
 
@@ -369,7 +376,7 @@ class _CatalogRowView extends StatelessWidget {
             padding: const EdgeInsets.only(top: 22),
             child: SizedBox(
               height: rowH,
-              child: _SkeletonRow(cardW: cardW, gutter: bp.gutter),
+              child: _SkeletonRow(cardW: cardW, gutter: gutter),
             ),
           );
         }
@@ -392,7 +399,7 @@ class _CatalogRowView extends StatelessWidget {
             tight: tight,
             rowHeight: rowH,
             pageStep: slotW + 14,
-            gutter: bp.gutter,
+            gutter: gutter,
             titleSize: bp.rowTitleSize,
             itemCount: items.length + (more ? 1 : 0),
             itemBuilder: (_, i) {
@@ -435,8 +442,13 @@ class _CatalogRowView extends StatelessWidget {
 class _CwRow extends StatelessWidget {
   final String pluginId;
   final Breakpoint bp;
+  final double gutter;
   final bool tight;
-  const _CwRow({required this.pluginId, required this.bp, required this.tight});
+  const _CwRow(
+      {required this.pluginId,
+      required this.bp,
+      required this.gutter,
+      required this.tight});
 
   @override
   Widget build(BuildContext context) {
@@ -458,7 +470,7 @@ class _CwRow extends StatelessWidget {
             tight: tight,
             rowHeight: rowH,
             pageStep: cardW + 14,
-            gutter: bp.gutter,
+            gutter: gutter,
             titleSize: bp.rowTitleSize,
             itemCount: items.length,
             itemBuilder: (ctx, i) {

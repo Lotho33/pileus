@@ -28,7 +28,8 @@ class DesktopHero extends StatefulWidget {
   final double height;
   final Breakpoint bp;
 
-  /// The computer app: "La mia lista" too, the words closer to the rows.
+  /// The computer app: a rounded box as wide as the rows, with "La mia lista"
+  /// too.
   final bool app;
 
   const DesktopHero({
@@ -39,6 +40,22 @@ class DesktopHero extends StatefulWidget {
     required this.bp,
     this.app = false,
   });
+
+  /// Around the box, and the left edge of the rows under it.
+  static const appMargin = 24.0;
+
+  /// The box while its title is on the way.
+  static Widget placeholder(double height) =>
+      _box(height, const ColoredBox(color: AppTheme.surface));
+
+  static Widget _box(double height, Widget child) => Container(
+        height: height,
+        margin: const EdgeInsets.symmetric(horizontal: appMargin),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+            color: AppTheme.surface, borderRadius: BorderRadius.circular(18)),
+        child: child,
+      );
 
   @override
   State<DesktopHero> createState() => _DesktopHeroState();
@@ -238,9 +255,16 @@ class _DesktopHeroState extends State<DesktopHero>
     final big = widget.bp.atLeastLarge;
     // Same left inset as the catalog rows below (bp.gutter) so the hero copy
     // and the carousels share one left edge.
-    final pad = widget.bp.gutter;
+    final app = widget.app;
+    final pad = app ? 36.0 : widget.bp.gutter;
+    // The box doesn't grow with its words: a low one has fewer.
+    final low = app && widget.height < 400;
     final maxW = big ? 760.0 : 620.0;
-    final logoH = big ? 168.0 : 132.0;
+    final logoH = low
+        ? 96.0
+        : big
+            ? 168.0
+            : 132.0;
     final logoW = big ? 560.0 : 460.0;
     final meta = <String>[
       if (it.rating > 0) '★ ${it.rating.toStringAsFixed(1)}',
@@ -255,57 +279,57 @@ class _DesktopHeroState extends State<DesktopHero>
     // Whole pixels: on a fraction the edge row lets some of the picture
     // through its scrim, a thin light line under a bright one.
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final artH =
-        (bleedArtHeight(widget.height, MediaQuery.sizeOf(context).width) * dpr)
+    final artH = app
+        ? widget.height
+        : (bleedArtHeight(widget.height, MediaQuery.sizeOf(context).width) *
+                    dpr)
                 .floorToDouble() /
             dpr;
 
-    return SizedBox(
-      height: widget.height,
-      width: double.infinity,
-      child: Stack(
-        fit: StackFit.expand,
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: artH,
-            child: Stack(fit: StackFit.expand, children: [
-              if (art.isNotEmpty)
-                CachedNetworkImage(
-                  // Web-only, no-op on every other platform — see image_sizing.dart's
-                  // "ImageRenderMethodForWeb.HttpGet" section for why every
-                  // CachedNetworkImage call site in the app sets this.
-                  imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
-                  imageUrl: art,
-                  memCacheWidth: imgW,
-                  fit: BoxFit.cover,
-                  alignment: const Alignment(0.2, -0.2),
-                  placeholder: (_, __) =>
-                      const ColoredBox(color: AppTheme.surface),
-                  errorWidget: (_, __, ___) =>
-                      const ColoredBox(color: AppTheme.surface),
-                )
-              else
-                const ColoredBox(color: AppTheme.surface),
-              // Left + bottom scrim so the copy sits on solid ground and the art
-              // melts into the page below.
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    stops: [0.0, 0.55, 1.0],
-                    colors: [
-                      Color(0xF20D0D1A),
-                      Color(0x660D0D1A),
-                      Color(0x000D0D1A),
-                    ],
-                  ),
+    final content = Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: artH,
+          child: Stack(fit: StackFit.expand, children: [
+            if (art.isNotEmpty)
+              CachedNetworkImage(
+                // Web-only, no-op on every other platform — see image_sizing.dart's
+                // "ImageRenderMethodForWeb.HttpGet" section for why every
+                // CachedNetworkImage call site in the app sets this.
+                imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
+                imageUrl: art,
+                memCacheWidth: imgW,
+                fit: BoxFit.cover,
+                alignment: const Alignment(0.2, -0.2),
+                placeholder: (_, __) =>
+                    const ColoredBox(color: AppTheme.surface),
+                errorWidget: (_, __, ___) =>
+                    const ColoredBox(color: AppTheme.surface),
+              )
+            else
+              const ColoredBox(color: AppTheme.surface),
+            // Left + bottom scrim so the copy sits on solid ground and the art
+            // melts into the page below.
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  stops: [0.0, 0.55, 1.0],
+                  colors: [
+                    Color(0xF20D0D1A),
+                    Color(0x660D0D1A),
+                    Color(0x000D0D1A),
+                  ],
                 ),
               ),
+            ),
+            if (!app)
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -316,95 +340,98 @@ class _DesktopHeroState extends State<DesktopHero>
                   ),
                 ),
               ),
-            ]),
-          ),
-          Align(
-            alignment: Alignment.bottomLeft,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                  pad,
-                  0,
-                  pad,
-                  widget.app
-                      ? 20
-                      : big
-                          ? 56
-                          : 44),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxW),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_logoUrl.isNotEmpty)
-                      SmartLogo(
-                        url: _logoUrl,
-                        meta: _logoMeta,
-                        maxWidth: logoW,
-                        maxHeight: logoH,
-                        fallback:
-                            _TitleText(it.title, size: widget.bp.heroTitleSize),
-                      )
-                    else if (_enriched)
-                      _TitleText(it.title, size: widget.bp.heroTitleSize),
-                    if (meta.isNotEmpty) ...[
-                      SizedBox(height: big ? 18 : 14),
-                      MetaLine(
-                        meta,
-                        style: TextStyle(
-                          color: AppTheme.textMid,
-                          fontSize: big ? 16 : 14,
-                          fontWeight: FontWeight.w600,
-                        ),
+          ]),
+        ),
+        Align(
+          alignment: Alignment.bottomLeft,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+                pad,
+                0,
+                pad,
+                app
+                    ? 30
+                    : big
+                        ? 56
+                        : 44),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxW),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_logoUrl.isNotEmpty)
+                    SmartLogo(
+                      url: _logoUrl,
+                      meta: _logoMeta,
+                      maxWidth: logoW,
+                      maxHeight: logoH,
+                      fallback:
+                          _TitleText(it.title, size: widget.bp.heroTitleSize),
+                    )
+                  else if (_enriched)
+                    _TitleText(it.title, size: widget.bp.heroTitleSize),
+                  if (meta.isNotEmpty) ...[
+                    SizedBox(height: big ? 18 : 14),
+                    MetaLine(
+                      meta,
+                      style: TextStyle(
+                        color: AppTheme.textMid,
+                        fontSize: big ? 16 : 14,
+                        fontWeight: FontWeight.w600,
                       ),
-                    ],
-                    if (_plot.isNotEmpty) ...[
-                      SizedBox(height: big ? 14 : 12),
-                      Text(
-                        _plot,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: AppTheme.textMid,
-                          fontSize: big ? 15 : 13.5,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                    SizedBox(height: big ? 28 : 22),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 10,
-                      children: [
-                        FilledButton.icon(
-                          onPressed: _play,
-                          icon: const Icon(Icons.play_arrow_rounded),
-                          label: const Text('Riproduci'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.textHigh,
-                            foregroundColor: AppTheme.bg,
-                            padding: EdgeInsets.symmetric(
-                                horizontal: big ? 32 : 26,
-                                vertical: big ? 20 : 16),
-                            textStyle: TextStyle(
-                                fontFamily: AppTheme.buttonFont,
-                                fontSize: big ? 16 : 15,
-                                fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        _secondary(
-                            _info, Icons.info_outline_rounded, 'Altre info'),
-                        if (widget.app) _myList(),
-                      ],
                     ),
                   ],
-                ),
+                  if (_plot.isNotEmpty) ...[
+                    SizedBox(height: big ? 14 : 12),
+                    Text(
+                      _plot,
+                      maxLines: low ? 2 : 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppTheme.textMid,
+                        fontSize: big ? 15 : 13.5,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                  SizedBox(height: big ? 28 : 22),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: _play,
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('Riproduci'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.textHigh,
+                          foregroundColor: AppTheme.bg,
+                          padding: EdgeInsets.symmetric(
+                              horizontal: big ? 32 : 26,
+                              vertical: big ? 20 : 16),
+                          textStyle: TextStyle(
+                              fontFamily: AppTheme.buttonFont,
+                              fontSize: big ? 16 : 15,
+                              fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      _secondary(
+                          _info, Icons.info_outline_rounded, 'Altre info'),
+                      if (app) _myList(),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
+    return app
+        ? DesktopHero._box(widget.height, content)
+        : SizedBox(
+            height: widget.height, width: double.infinity, child: content);
   }
 }
 

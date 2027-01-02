@@ -202,7 +202,7 @@ void main() {
       'il refresher tace', (tester) async {
     await mountShell(tester);
 
-    await tester.tap(find.text('Cerca').first);
+    await tester.tap(find.byTooltip('Cerca'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 

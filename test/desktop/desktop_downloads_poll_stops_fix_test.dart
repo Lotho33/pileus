@@ -132,7 +132,7 @@ void main() {
   Future<void> openDownloads(WidgetTester tester) async {
     // 'Download' è unico finché il pane non è montato (poi c'è anche il title
     // dell'AppBar del pane).
-    await tester.tap(find.text('Download'));
+    await tester.tap(find.byTooltip('Download'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 3));
     await tester.pump();

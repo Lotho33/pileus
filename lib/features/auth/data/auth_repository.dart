@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:grpc/grpc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -52,10 +53,16 @@ class AuthRepository {
     }
   }
 
-  Future<void> _writeProfiles(List<LocalProfile> profiles) => _prefs.setString(
-        _profilesKey,
-        jsonEncode(profiles.map((p) => p.toJson()).toList()),
-      );
+  /// The profiles kept here changed (a new name, a new picture).
+  static final profilesSaved = ValueNotifier(0);
+
+  Future<void> _writeProfiles(List<LocalProfile> profiles) async {
+    await _prefs.setString(
+      _profilesKey,
+      jsonEncode(profiles.map((p) => p.toJson()).toList()),
+    );
+    profilesSaved.value++;
+  }
 
   /// The stored session, read synchronously and without touching the
   /// interceptor — for the splash's "can the home come from disk?" check

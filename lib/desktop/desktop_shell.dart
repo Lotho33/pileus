@@ -36,12 +36,15 @@ import '../features/media/presentation/calendar_screen.dart';
 import '../features/remote/remote_control_screen.dart';
 import 'audio/desktop_audio_frame.dart';
 import 'widgets/desktop_dialogs.dart';
+import 'widgets/desktop_hero.dart';
 import 'widgets/desktop_narrow_page.dart';
-import 'widgets/desktop_sidebar.dart';
+import 'widgets/desktop_plugin_column.dart';
+import 'widgets/desktop_top_bar.dart';
 
-/// The desktop home destination: the menu at the left beside a content area
-/// that swaps between its panes. Details / player push as full-screen routes
-/// on top; the audio pages open over the panes, beside the menu.
+/// The desktop home destination: the top bar over a content area that swaps
+/// between its panes, the home with its plugins beside it. Details / player
+/// push as full-screen routes on top; the audio pages open over the panes,
+/// under the bar.
 class DesktopShell extends StatefulWidget {
   /// false: the web page on a computer, still with the plugin rail and the
   /// film rows for everything.
@@ -82,6 +85,80 @@ class _DesktopShellState extends State<DesktopShell> {
 
   void _closeAudioPages() => DesktopAudioUi.instance.pages.currentState
       ?.popUntil((route) => route.isFirst);
+
+  // ── the app's frame ────────────────────────────────────────────────────
+  /// The plugins lie at the left of the home only: its pane leaves them room,
+  /// on screen or not, or each change of page would lay the home out again.
+  double _columnInset(List<PluginInfo> of, bool labels) => of.length < 2
+      ? 0
+      : DesktopHero.appMargin + DesktopPluginColumn.width(labels: labels);
+
+  Widget _appFrame(
+      List<PluginInfo> plugins, PluginInfo? active, Widget content) {
+    final of = _ofKind(plugins, active);
+    return Column(children: [
+      DesktopTopBar(
+        section: _section,
+        onSection: _select,
+        plugins: plugins,
+        active: active,
+        onKind: (k) => _selectKind(plugins, k),
+        onProfile: _profileMenu,
+      ),
+      Expanded(
+        child: Padding(
+          padding: EdgeInsets.only(right: DesktopPanelInset.of(context)),
+          child: Stack(children: [
+            // On its own, or an audio page would hide the top bar too.
+            Positioned.fill(
+                child: Semantics(
+                    container: true, explicitChildNodes: true, child: content)),
+            if (_section == DesktopSection.home && of.length > 1)
+              Positioned(
+                left: DesktopHero.appMargin,
+                top: 0,
+                bottom: 20,
+                child: DesktopPluginColumn(
+                  labels: _labels(context),
+                  plugins: of,
+                  activePluginId: active?.pluginId,
+                  onPlugin: (id) => _selectPlugin(plugins, id),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+
+  /// The audio pages, over the panes.
+  Widget _audioLayer(bool covered, double left) => Positioned.fill(
+        left: left,
+        child: IgnorePointer(
+          ignoring: !covered,
+          // Any page hides what is under it from a screen reader: the empty
+          // one always there hid the whole app.
+          child: ExcludeSemantics(
+            excluding: !covered,
+            child: Navigator(
+              key: DesktopAudioUi.instance.pages,
+              observers: [_audioObserver],
+              onGenerateRoute: (_) => PageRouteBuilder<void>(
+                  opaque: false,
+                  pageBuilder: (_, __, ___) => const SizedBox.shrink()),
+            ),
+          ),
+        ),
+      );
+
+  static bool _labels(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= 1000;
+
+  List<PluginInfo> _ofKind(List<PluginInfo> plugins, PluginInfo? active) => [
+        if (active != null)
+          for (final p in plugins)
+            if (PluginKinds.of(p) == PluginKinds.of(active)) p
+      ];
 
   // ── Video / Musica / Podcast ───────────────────────────────────────────
   // The last one chosen by this profile is where the app opens next time (as
@@ -278,11 +355,7 @@ class _DesktopShellState extends State<DesktopShell> {
             return ResponsiveBuilder(
               builder: (context, bp, _) {
                 // Auto-collapse the rail on smaller windows.
-                final room = widget.app
-                    // The window's: the queue beside the page takes some.
-                    ? MediaQuery.sizeOf(context).width >= 1000
-                    : bp.atLeastExpanded;
-                final extended = _railExtended && room;
+                final extended = _railExtended && bp.atLeastExpanded;
                 final covered = _audioPages > 0;
                 if (widget.app) {
                   final audio = covered ||
@@ -293,121 +366,95 @@ class _DesktopShellState extends State<DesktopShell> {
                       (_) => DesktopAudioUi.instance.setInAudio(audio));
                 }
 
-                return Row(
+                // Only the home of a kind with a choice of plugins.
+                final inset = widget.app
+                    ? _columnInset(_ofKind(plugins, active), _labels(context))
+                    : 0.0;
+                final content = Stack(
                   children: [
-                    if (widget.app)
-                      DesktopSidebar(
-                        extended: extended,
-                        onToggleExtended: room
-                            ? () =>
-                                setState(() => _railExtended = !_railExtended)
-                            : null,
-                        section: _section,
-                        onSection: _select,
-                        plugins: plugins,
-                        active: active,
-                        onKind: (k) => _selectKind(plugins, k),
-                        onPlugin: (id) => _selectPlugin(plugins, id),
-                        onProfile: _profileMenu,
-                      )
-                    else ...[
-                      DesktopNavRail(
-                        extended: extended,
-                        labelSize: bp.railLabelSize,
-                        onToggleExtended: () =>
-                            setState(() => _railExtended = !_railExtended),
-                        section: _section,
-                        onSection: _select,
-                        plugins: plugins,
-                        activePluginId: active?.pluginId,
-                        onPluginSelect: (id) => setState(() {
-                          _activePluginId = id;
-                          _section = DesktopSection.home;
-                        }),
-                        onProfile: _profileMenu,
-                      ),
-                      const VerticalDivider(width: 1, color: AppTheme.border),
-                    ],
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          TickerMode(
-                            enabled: !covered,
-                            child: RepaintBoundary(
-                              child: IndexedStack(
-                                index: _section.index,
-                                children: [
-                                  // Every pane stays mounted here: the home's
-                                  // live-row poll has to be told when it stops
-                                  // being the one on screen.
-                                  _homePane(
+                    TickerMode(
+                      enabled: !covered,
+                      child: ExcludeSemantics(
+                          excluding: covered,
+                          child: RepaintBoundary(
+                            child: IndexedStack(
+                              index: _section.index,
+                              children: [
+                                // Every pane stays mounted here: the home's
+                                // live-row poll has to be told when it stops
+                                // being the one on screen.
+                                Padding(
+                                  padding: EdgeInsets.only(left: inset),
+                                  child: _homePane(
                                       ps,
                                       active,
                                       _section == DesktopSection.home &&
                                           !covered),
-                                  DesktopSearchScreen(
-                                      app: widget.app,
-                                      visible:
-                                          _section == DesktopSection.search,
-                                      visit:
-                                          _visits[DesktopSection.search] ?? 0,
-                                      homePluginId: active?.pluginId),
-                                  const DesktopMyListPane(),
-                                  // IndexedStack keeps every child's State
-                                  // alive, so leaving this pane mounted would
-                                  // leave its DownloadsListCubit polling
-                                  // ListDownloads every 3 s for the rest of
-                                  // the session (it is rebuilt on every visit
-                                  // anyway — see _visits).
-                                  if (_section == DesktopSection.downloads)
-                                    _lazyPane(
-                                        DesktopSection.downloads,
-                                        () =>
-                                            const DownloadsPage(embedded: true))
-                                  else
-                                    const SizedBox.shrink(),
-                                  _lazyPane(
-                                      DesktopSection.calendar,
-                                      () => const CalendarScreen(
-                                          embedded: true,
-                                          openLive: showDesktopLiveDialog)),
-                                  const DesktopSettingsPane(),
-                                  // It asks the TV how it is all the time:
-                                  // only while it's the one on screen.
-                                  if (_section == DesktopSection.remote)
-                                    const DesktopNarrowPage(
-                                        child: RemoteControlScreen())
-                                  else
-                                    const SizedBox.shrink(),
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (widget.app)
-                            Positioned.fill(
-                              child: IgnorePointer(
-                                ignoring: !covered,
-                                child: Navigator(
-                                  key: DesktopAudioUi.instance.pages,
-                                  observers: [_audioObserver],
-                                  onGenerateRoute: (_) =>
-                                      PageRouteBuilder<void>(
-                                          opaque: false,
-                                          pageBuilder: (_, __, ___) =>
-                                              const SizedBox.shrink()),
                                 ),
-                              ),
+                                DesktopSearchScreen(
+                                    app: widget.app,
+                                    visible: _section == DesktopSection.search,
+                                    visit: _visits[DesktopSection.search] ?? 0,
+                                    homePluginId: active?.pluginId),
+                                const DesktopMyListPane(),
+                                // IndexedStack keeps every child's State
+                                // alive, so leaving this pane mounted would
+                                // leave its DownloadsListCubit polling
+                                // ListDownloads every 3 s for the rest of
+                                // the session (it is rebuilt on every visit
+                                // anyway — see _visits).
+                                if (_section == DesktopSection.downloads)
+                                  _lazyPane(DesktopSection.downloads,
+                                      () => const DownloadsPage(embedded: true))
+                                else
+                                  const SizedBox.shrink(),
+                                _lazyPane(
+                                    DesktopSection.calendar,
+                                    () => const CalendarScreen(
+                                        embedded: true,
+                                        openLive: showDesktopLiveDialog)),
+                                const DesktopSettingsPane(),
+                                // It asks the TV how it is all the time:
+                                // only while it's the one on screen.
+                                if (_section == DesktopSection.remote)
+                                  const DesktopNarrowPage(
+                                      child: RemoteControlScreen())
+                                else
+                                  const SizedBox.shrink(),
+                              ],
                             ),
-                          const Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 20,
-                              child: Center(child: OfflineBanner())),
-                        ],
-                      ),
+                          )),
                     ),
+                    if (widget.app)
+                      _audioLayer(
+                          covered, _section == DesktopSection.home ? inset : 0),
+                    const Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 20,
+                        child: Center(child: OfflineBanner())),
                   ],
                 );
+                if (widget.app) return _appFrame(plugins, active, content);
+                return Row(children: [
+                  DesktopNavRail(
+                    extended: extended,
+                    labelSize: bp.railLabelSize,
+                    onToggleExtended: () =>
+                        setState(() => _railExtended = !_railExtended),
+                    section: _section,
+                    onSection: _select,
+                    plugins: plugins,
+                    activePluginId: active?.pluginId,
+                    onPluginSelect: (id) => setState(() {
+                      _activePluginId = id;
+                      _section = DesktopSection.home;
+                    }),
+                    onProfile: _profileMenu,
+                  ),
+                  const VerticalDivider(width: 1, color: AppTheme.border),
+                  Expanded(child: content),
+                ]);
               },
             );
           },

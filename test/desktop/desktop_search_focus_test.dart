@@ -19,7 +19,7 @@ import 'package:pileus/desktop/audio/desktop_audio_frame.dart';
 import 'package:pileus/desktop/desktop_search_screen.dart';
 import 'package:pileus/desktop/desktop_shell.dart';
 import 'package:pileus/desktop/widgets/desktop_nav_rail.dart';
-import 'package:pileus/desktop/widgets/desktop_sidebar.dart';
+import 'package:pileus/desktop/widgets/desktop_top_bar.dart';
 import 'package:pileus/features/audio/audio_controller.dart';
 import 'package:pileus/features/audio/audio_track.dart';
 import 'package:pileus/features/auth/bloc/auth_bloc.dart';
@@ -123,7 +123,8 @@ void main() {
   bool focused(WidgetTester tester) =>
       tester.widget<EditableText>(field()).focusNode.hasFocus;
   Future<void> choose(WidgetTester tester, String section) async {
-    await tester.tap(find.text(section));
+    await tester
+        .tap(section == 'Video' ? find.text(section) : find.byTooltip(section));
     await tester.pump();
     await tester.pump();
   }
@@ -137,8 +138,8 @@ void main() {
     expect(focused(tester), isTrue);
 
     // Away without a click outside the field, which alone takes it away.
-    final sidebar = tester.widget<DesktopSidebar>(find.byType(DesktopSidebar));
-    sidebar.onSection(DesktopSection.home);
+    final bar = tester.widget<DesktopTopBar>(find.byType(DesktopTopBar));
+    bar.onSection(DesktopSection.home);
     await tester.pump();
     await tester.pump();
     expect(focused(tester), isFalse);

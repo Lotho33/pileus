@@ -8,6 +8,7 @@ import '../../features/audio/audio_controller.dart';
 import '../../features/audio/audio_track.dart';
 import '../../features/audio/presentation/audio_host.dart';
 import '../../features/audio/presentation/now_playing_screen.dart';
+import '../widgets/desktop_top_bar.dart';
 import 'desktop_player_bar.dart';
 
 enum AudioPanel { queue, lyrics }
@@ -53,6 +54,21 @@ class DesktopAudioUi extends ChangeNotifier {
     if (router.canPop()) router.go('/home');
     pages.currentState?.push(page);
   }
+}
+
+/// How much of the home's width the panel takes: the shell leaves it free under
+/// its top bar, which stays whole.
+class DesktopPanelInset extends InheritedWidget {
+  final double width;
+  const DesktopPanelInset(
+      {super.key, required this.width, required super.child});
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DesktopPanelInset>()?.width ??
+      0;
+
+  @override
+  bool updateShouldNotify(DesktopPanelInset old) => width != old.width;
 }
 
 /// Around every page of the signed-in app: the player bar below while there is
@@ -134,25 +150,27 @@ class _DesktopAudioFrameState extends State<DesktopAudioFrame> {
                   which: which,
                   track: track!,
                   onClose: () => _ui.toggle(which, narrow: narrow));
+          final beside =
+              panel != null && !narrow ? DesktopAudioFrame.panelWidth : 0.0;
+          final home = widget.path == '/home';
           // The page keeps its place in the tree whatever is around it.
           return ColoredBox(
             color: AppTheme.bg,
             child: Column(children: [
               Expanded(
-                child: Row(children: [
-                  Expanded(
-                    child: Stack(children: [
-                      Positioned.fill(child: child!),
-                      if (panel != null && narrow)
-                        Positioned(
-                          top: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: Material(elevation: 16, child: panel),
-                        ),
-                    ]),
+                child: Stack(children: [
+                  Positioned.fill(
+                    right: home ? 0 : beside,
+                    child: DesktopPanelInset(
+                        width: home ? beside : 0, child: child!),
                   ),
-                  if (panel != null && !narrow) panel,
+                  if (panel != null)
+                    Positioned(
+                      top: home ? DesktopTopBar.height : 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Material(elevation: narrow ? 16 : 0, child: panel),
+                    ),
                 ]),
               ),
               if (track != null) const DesktopPlayerBar(),
