@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/widgets.dart';
 
 import 'motion.dart';
 
@@ -85,7 +84,3 @@ mixin SmoothWheel on GestureBinding, SchedulerBinding {
     }
   }
 }
-
-/// The computer app's binding: in place of WidgetsFlutterBinding, before
-/// anything else asks for it.
-class SmoothWheelBinding extends WidgetsFlutterBinding with SmoothWheel {}

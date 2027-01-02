@@ -7,11 +7,12 @@ import 'core/app_lifecycle.dart';
 import 'core/di/injection.dart';
 import 'core/motion.dart';
 import 'core/perf_profile.dart';
-import 'core/smooth_wheel.dart';
+import 'core/ui_scale.dart';
 import 'core/utils/error_hooks.dart';
 import 'core/utils/metrics.dart';
 import 'core/utils/perf_log.dart';
 import 'desktop/desktop_app.dart';
+import 'desktop/desktop_binding.dart';
 import 'features/audio/desktop_audio_engine.dart';
 import 'features/player/android_video_settings.dart';
 import 'features/settings/data/settings_repository.dart';
@@ -31,13 +32,13 @@ void main() => runDesktopApp();
 
 Future<void> runDesktopApp() async {
   Metrics.markAppStart();
-  SmoothWheelBinding();
+  DesktopBinding();
   installErrorHooks();
 
   await windowManager.ensureInitialized();
   windowManager.waitUntilReadyToShow(
-    const WindowOptions(
-      minimumSize: Size(880, 560),
+    WindowOptions(
+      minimumSize: const Size(880, 560) * desktopUiScale,
       titleBarStyle: TitleBarStyle.normal,
     ),
     () async {
@@ -55,7 +56,7 @@ Future<void> runDesktopApp() async {
   try {
     await configureDependencies();
   } catch (e, st) {
-    runApp(_DesktopStartupError(error: e, trace: st));
+    _run(_DesktopStartupError(error: e, trace: st));
     return;
   }
 
@@ -72,8 +73,11 @@ Future<void> runDesktopApp() async {
 
   DesktopAudioEngine.register();
 
-  runApp(const PileusDesktopApp());
+  _run(const PileusDesktopApp());
 }
+
+void _run(Widget app) =>
+    runApp(UiScaleMedia(scale: desktopUiScale, child: app));
 
 class _DesktopStartupError extends StatelessWidget {
   final Object error;

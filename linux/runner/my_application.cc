@@ -5,6 +5,7 @@
 #include <gdk/gdkx.h>
 #endif
 
+#include "display_backend.h"
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
@@ -52,7 +53,16 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "Pileus");
   }
 
-  gtk_window_set_default_size(window, 1280, 720);
+  // Before the Dart side starts: it reads the result from PILEUS_SCALE.
+  const double ui_scale = pileus_ui_scale(gtk_window_get_screen(window));
+  gtk_window_set_default_size(window, static_cast<int>(1280 * ui_scale),
+                              static_cast<int>(720 * ui_scale));
+  // Here and not only in main_desktop.dart: window_manager tells GDK, and GTK
+  // overwrites it at the first resize.
+  GdkGeometry smallest = {};
+  smallest.min_width = static_cast<int>(880 * ui_scale);
+  smallest.min_height = static_cast<int>(560 * ui_scale);
+  gtk_window_set_geometry_hints(window, nullptr, &smallest, GDK_HINT_MIN_SIZE);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

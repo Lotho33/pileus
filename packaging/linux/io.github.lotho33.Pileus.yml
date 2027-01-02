@@ -34,7 +34,9 @@ command: pileus
 
 finish-args:
   - --share=ipc
-  - --socket=fallback-x11
+  # x11, not fallback-x11: on KDE with a fractional scale the app picks X11
+  # even in a Wayland session (linux/runner/display_backend.cc).
+  - --socket=x11
   - --socket=wayland
   - --socket=pulseaudio
   - --share=network

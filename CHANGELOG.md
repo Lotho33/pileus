@@ -9,7 +9,7 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 - Linux and Windows: music and podcasts, with pages made for a window, a
-  listening bar at the bottom, the queue at the side and the media keys.
+  listening bar at the bottom and the queue at the side.
 - Linux and Windows: the settings of a single plugin open from the plugin
   list.
 
@@ -19,12 +19,17 @@ and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   a column that can shrink to icons only.
 - Linux and Windows: one notch of the mouse wheel scrolls the page smoothly
   instead of jumping. Touchpads, and animations turned off, work as before.
+- Linux, KDE Plasma with a fractional screen scale (120%, 150%…): the app
+  draws exactly the pixels of the screen instead of twice as many, so it
+  moves much more smoothly. It does so through X11; `PILEUS_BACKEND=wayland`
+  goes back, `PILEUS_BACKEND=x11` asks for it anywhere.
 - A new version is announced only when it has a file for this device.
 
 ### Fixed
 - Linux and Windows: the screen no longer goes black after choosing an entry
   from the menu of a "Continua a guardare" card.
 - Linux and Windows: low volume levels can be heard, in music and video.
+- Linux: the window can no longer be made too small for its contents.
 - Linux and Windows: "Cerca" opens with the cursor in the field.
 - Linux and Windows: a profile without a picture shows its initial, and the
   home banner uses the poster when a title has no background image.
