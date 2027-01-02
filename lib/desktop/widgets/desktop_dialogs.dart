@@ -25,17 +25,22 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 
 /// Centered surface used by all the desktop dialogs — replaces the mobile
 /// bottom sheets, which read wrong in a window.
-Future<T?> _panel<T>(BuildContext context, Widget child, {double maxW = 520}) {
+///
+/// [builder] gets the dialog's own context: the one to close it with. The
+/// caller's is in the navigator under the player bar (ShellRoute), where a
+/// pop takes the page away and leaves a black window.
+Future<T?> _panel<T>(BuildContext context, WidgetBuilder builder,
+    {double maxW = 520}) {
   return showDialog<T>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: 0.6),
-    builder: (_) => Dialog(
+    builder: (dialog) => Dialog(
       backgroundColor: AppTheme.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxW, maxHeight: 640),
-        child: child,
+        child: builder(dialog),
       ),
     ),
   );
@@ -61,7 +66,7 @@ Future<String?> showDesktopActionDialog(
 }) {
   return _panel<String>(
     context,
-    Padding(
+    (dialog) => Padding(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -85,7 +90,7 @@ Future<String?> showDesktopActionDialog(
                       color: a.danger
                           ? const Color(0xFFFF6B6B)
                           : AppTheme.textHigh)),
-              onTap: () => Navigator.of(context).pop(a.id),
+              onTap: () => Navigator.of(dialog).pop(a.id),
             ),
           // A plain way out besides Esc / a click outside, as on the TV.
           ListTile(
@@ -93,7 +98,7 @@ Future<String?> showDesktopActionDialog(
             leading: const Icon(Icons.close_rounded, color: AppTheme.textMid),
             title: const Text('Annulla',
                 style: TextStyle(color: AppTheme.textHigh)),
-            onTap: () => Navigator.of(context).pop(),
+            onTap: () => Navigator.of(dialog).pop(),
           ),
         ],
       ),
@@ -108,7 +113,7 @@ Future<String?> showDesktopActionDialog(
 /// the mobile `showItemSheet` bottom sheet).
 Future<void> showDesktopItemDialog(
     BuildContext context, String pluginId, CatalogItem item) {
-  return _panel(context, _ItemPanel(pluginId: pluginId, item: item));
+  return _panel(context, (_) => _ItemPanel(pluginId: pluginId, item: item));
 }
 
 class _ItemPanel extends StatefulWidget {
@@ -321,7 +326,8 @@ class _ItemPanelState extends State<_ItemPanel> {
 /// separate "info" vs "play" surface.
 Future<void> showDesktopLiveDialog(
     BuildContext context, String pluginId, CatalogItem item) {
-  return _panel(context, _LivePanel(pluginId: pluginId, item: item), maxW: 460);
+  return _panel(context, (_) => _LivePanel(pluginId: pluginId, item: item),
+      maxW: 460);
 }
 
 class _LivePanel extends StatefulWidget {

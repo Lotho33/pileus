@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use, material_ui migration pending (docs/FLUTTER_UPGRADE.md)
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -46,7 +48,7 @@ Page<void> _forward(GoRouterState state, Widget child) =>
 /// desktop task) — meanwhile `/browse` is registered below so the shared
 /// openCatalogItem() push a card makes for a directory item lands on a real
 /// page instead of the "Pagina non trovata" error screen.
-final GoRouter desktopRouter = GoRouter(
+final GoRouter desktopRouter = _neverEmpty(GoRouter(
   initialLocation: '/splash',
   routes: [
     GoRoute(path: '/splash', builder: (_, __) => const DesktopSplashScreen()),
@@ -166,4 +168,15 @@ final GoRouter desktopRouter = GoRouter(
     ),
   ),
   redirect: (context, state) => authGuardRedirect(state),
-);
+));
+
+// A pop too many takes the last page away: a black window with no way out.
+// The home comes back instead.
+GoRouter _neverEmpty(GoRouter router) {
+  final pages = router.routerDelegate;
+  pages.addListener(() {
+    if (pages.currentConfiguration.isNotEmpty) return;
+    scheduleMicrotask(() => router.go('/home'));
+  });
+  return router;
+}

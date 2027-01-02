@@ -29,7 +29,9 @@ class _ServerInfoDialog extends StatefulWidget {
 class _ServerInfoDialogState extends State<_ServerInfoDialog> {
   late Future<ServerDiagnostics> _load = loadServerDiagnostics();
 
-  void _reload() => setState(() => _load = loadServerDiagnostics());
+  void _reload() => setState(() {
+        _load = loadServerDiagnostics();
+      });
 
   @override
   Widget build(BuildContext context) {
