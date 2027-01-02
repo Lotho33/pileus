@@ -1692,8 +1692,15 @@ class MediaRepository {
 
   Future<List<PluginSettingField>> getPluginSettings(
       String pluginId, String profileId) async {
-    final resp = await _client.getPluginSettings(pluginId, profileId);
-    return resp.fields;
+    try {
+      final resp = await _client.getPluginSettings(pluginId, profileId);
+      return resp.fields;
+    } on GrpcError catch (e) {
+      // A server without this call has no settings to give: not a failure to
+      // retry.
+      if (e.code == StatusCode.unimplemented) return const [];
+      rethrow;
+    }
   }
 
   Future<bool> savePluginSetting(
