@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 
+import '../../core/utils/mpv_volume.dart';
 import '../../core/utils/perf_log.dart';
 
 /// just_audio has no player of its own for Linux and Windows: this one is
@@ -28,6 +29,10 @@ class DesktopAudioEngine extends JustAudioPlatform {
   static String? output;
 
   final _players = <String, _MpvAudio>{};
+
+  /// What mpv was told, in its own percent.
+  @visibleForTesting
+  double get mpvLevel => _players.values.last._mpv.state.volume;
 
   @override
   Future<AudioPlayerPlatform> init(InitRequest request) async {
@@ -419,7 +424,7 @@ class _MpvAudio extends AudioPlayerPlatform {
 
   @override
   Future<SetVolumeResponse> setVolume(SetVolumeRequest r) async {
-    await _do((m) => m.setVolume(r.volume * 100));
+    await _do((m) => m.setVolume(mpvVolume(r.volume * 100)));
     return SetVolumeResponse();
   }
 

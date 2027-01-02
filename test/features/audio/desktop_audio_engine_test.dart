@@ -10,6 +10,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio_platform_interface/just_audio_platform_interface.dart'
+    show JustAudioPlatform;
 import 'package:pileus/core/di/injection.dart';
 import 'package:pileus/core/grpc/auth_interceptor.dart';
 import 'package:pileus/core/grpc/clients/media_client.dart'
@@ -317,6 +319,9 @@ void main() {
     await c.play([song('a')]);
     await c.setVolume(.4);
     expect(c.volume, .4);
+    // Not 40: mpv cubes it (mpv_volume.dart).
+    final engine = JustAudioPlatform.instance as DesktopAudioEngine;
+    await until(() => (engine.mpvLevel - 63.2).abs() < .1, 'mpv at 63.2');
     await c.setVolume(3);
     expect(c.volume, 1);
   });

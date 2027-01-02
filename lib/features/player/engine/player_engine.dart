@@ -10,6 +10,7 @@ import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart' as mkv;
 
 import '../../../core/utils/metrics.dart';
+import '../../../core/utils/mpv_volume.dart';
 import '../../../core/utils/perf_log.dart';
 import '../live_sync.dart';
 import 'buffer_policy.dart';
@@ -1156,7 +1157,8 @@ class _MpvPlayerEngine extends PlayerEngine {
       _track = t;
       _emit();
     }));
-    _subs.add(_player.stream.volume.listen((v) {
+    _subs.add(_player.stream.volume.listen((mpv) {
+      final v = kIsWeb ? mpv : volumeFromMpv(mpv);
       if ((v - _volume).abs() > 0.5) {
         _volume = v;
         _emit();
@@ -1388,7 +1390,8 @@ class _MpvPlayerEngine extends PlayerEngine {
   @override
   Future<void> setVolume(double percent) {
     _volume = percent.clamp(0, maxVolume);
-    return _player.setVolume(_volume);
+    // A browser's <video> has no curve of its own.
+    return _player.setVolume(kIsWeb ? _volume : mpvVolume(_volume));
   }
 
   @override
